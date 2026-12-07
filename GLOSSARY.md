@@ -45,7 +45,7 @@ _Avoid_: emisión, facturación
 ## Catálogo
 
 **Producto**:
-Un artículo del catálogo, identificado por su **SKU**, con su clave de producto SAT, clave de unidad y descripción. Es la fuente para elegir **Conceptos** en la captura manual.
+Un artículo del catálogo, identificado por su **SKU**, con su clave de producto SAT, clave de unidad, unidad y descripción. Es la fuente para elegir **Conceptos** en la captura manual.
 _Avoid_: artículo, item, mercancía
 
 **SKU**:

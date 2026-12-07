@@ -129,10 +129,44 @@ else
 <div class="card mb-4">
     <div class="card-header">Agregar Concepto</div>
     <div class="card-body">
-        <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
-            <partial name="_DraftConceptFields" model="Model.NewConcept" />
-            <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
+        <form asp-action="Edit" asp-route-id="@Model.Draft.Id" method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-md-8">
+                <label class="form-label" for="search">Buscar Producto</label>
+                <input id="search" name="search" value="@Model.ProductSearch" class="form-control"
+                       placeholder="SKU o descripción" autocomplete="off" />
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-outline-secondary">Buscar</button>
+                @if (!string.IsNullOrEmpty(Model.ProductSearch))
+                {
+                    <a class="btn btn-link" asp-action="Edit" asp-route-id="@Model.Draft.Id">Limpiar</a>
+                }
+            </div>
         </form>
+
+        @if (Model.Productos.Count == 0)
+        {
+            <div class="alert alert-warning mb-0" role="alert">
+                @if (string.IsNullOrEmpty(Model.ProductSearch))
+                {
+                    <span>
+                        Todavía no hay Productos.
+                        <a asp-controller="Productos" asp-action="Create">Da de alta uno</a> para poder agregar Conceptos.
+                    </span>
+                }
+                else
+                {
+                    <span>No hay Productos que coincidan con la búsqueda.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
+                <partial name="_DraftConceptFields" model="Model" />
+                <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
+            </form>
+        }
     </div>
 </div>
 

@@ -1,6 +1,7 @@
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
+using Facturas.Domain.Productos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Facturas.Web.Data;
@@ -10,6 +11,8 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
     public DbSet<Emisor> Emisores => Set<Emisor>();
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
+
+    public DbSet<Producto> Productos => Set<Producto>();
 
     public DbSet<DraftInvoiceRecord> DraftInvoices => Set<DraftInvoiceRecord>();
 
@@ -37,6 +40,16 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         cliente.Property(c => c.RegimenFiscal).HasMaxLength(3).IsRequired();
         cliente.Property(c => c.UsoCfdi).HasMaxLength(4).IsRequired();
         cliente.Property(c => c.Email).HasMaxLength(Cliente.MaxEmailLength).IsRequired();
+
+        var producto = modelBuilder.Entity<Producto>();
+        producto.ToTable("Productos");
+        producto.HasKey(p => p.Id);
+        producto.HasIndex(p => p.Sku).IsUnique();
+        producto.Property(p => p.Sku).HasMaxLength(Producto.MaxSkuLength).IsRequired();
+        producto.Property(p => p.ProductSatKey).HasMaxLength(Producto.ProductSatKeyLength).IsRequired();
+        producto.Property(p => p.UnitKey).HasMaxLength(Producto.MaxUnitKeyLength).IsRequired();
+        producto.Property(p => p.Description).HasMaxLength(Producto.MaxDescriptionLength).IsRequired();
+        producto.Property(p => p.Unit).HasMaxLength(Producto.MaxUnitLength).IsRequired();
 
         var draft = modelBuilder.Entity<DraftInvoiceRecord>();
         draft.ToTable("BorradoresFactura");

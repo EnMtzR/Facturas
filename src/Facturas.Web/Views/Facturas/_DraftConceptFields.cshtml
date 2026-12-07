@@ -1,29 +1,25 @@
-@model DraftConceptFormModel
+@model DraftEditorViewModel
 
 <div class="row g-2">
-    <div class="col-md-2">
-        <label asp-for="ProductSatKey" class="form-label"></label>
-        <input asp-for="ProductSatKey" class="form-control" maxlength="8" inputmode="numeric" />
-        <span asp-validation-for="ProductSatKey" class="text-danger"></span>
+    <div class="col-md-6">
+        <label asp-for="NewConcept.ProductoId" class="form-label"></label>
+        <select asp-for="NewConcept.ProductoId" class="form-select">
+            <option value="">— Selecciona un Producto —</option>
+            @foreach (var producto in Model.Productos)
+            {
+                <option value="@producto.Id">@producto.Sku — @producto.Description</option>
+            }
+        </select>
+        <span asp-validation-for="NewConcept.ProductoId" class="text-danger"></span>
     </div>
-    <div class="col-md-2">
-        <label asp-for="UnitKey" class="form-label"></label>
-        <input asp-for="UnitKey" class="form-control" maxlength="20" />
-        <span asp-validation-for="UnitKey" class="text-danger"></span>
+    <div class="col-md-3">
+        <label asp-for="NewConcept.Quantity" class="form-label"></label>
+        <input asp-for="NewConcept.Quantity" class="form-control" type="number" step="0.000001" />
+        <span asp-validation-for="NewConcept.Quantity" class="text-danger"></span>
     </div>
-    <div class="col-md-4">
-        <label asp-for="Description" class="form-label"></label>
-        <input asp-for="Description" class="form-control" maxlength="@DraftConcept.MaxDescriptionLength" />
-        <span asp-validation-for="Description" class="text-danger"></span>
-    </div>
-    <div class="col-md-2">
-        <label asp-for="Quantity" class="form-label"></label>
-        <input asp-for="Quantity" class="form-control" type="number" step="0.000001" />
-        <span asp-validation-for="Quantity" class="text-danger"></span>
-    </div>
-    <div class="col-md-2">
-        <label asp-for="UnitValue" class="form-label"></label>
-        <input asp-for="UnitValue" class="form-control" type="number" step="0.000001" />
-        <span asp-validation-for="UnitValue" class="text-danger"></span>
+    <div class="col-md-3">
+        <label asp-for="NewConcept.UnitValue" class="form-label"></label>
+        <input asp-for="NewConcept.UnitValue" class="form-control" type="number" step="0.000001" />
+        <span asp-validation-for="NewConcept.UnitValue" class="text-danger"></span>
     </div>
 </div>

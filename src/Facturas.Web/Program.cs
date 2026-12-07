@@ -1,6 +1,7 @@
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
+using Facturas.Domain.Productos;
 using Facturas.Domain.Timbrado;
 using Facturas.Web.Data;
 using Facturas.Web.Timbrado;
@@ -17,6 +18,7 @@ var connectionString = builder.Configuration.GetConnectionString("Facturas")
 builder.Services.AddDbContext<FacturasDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.AddScoped<IEmisorRepository, EfEmisorRepository>();
 builder.Services.AddScoped<IClienteRepository, EfClienteRepository>();
+builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();
 builder.Services.AddScoped<IIssuedInvoiceRepository, EfIssuedInvoiceRepository>();
 builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();

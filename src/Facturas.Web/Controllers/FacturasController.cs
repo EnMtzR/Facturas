@@ -2,6 +2,7 @@ using Facturas.Domain;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
+using Facturas.Domain.Productos;
 using Facturas.Domain.Timbrado;
 using Facturas.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,7 @@ public class FacturasController(
     IDraftInvoiceRepository draftRepository,
     IIssuedInvoiceRepository issuedInvoiceRepository,
     IClienteRepository clienteRepository,
+    IProductoRepository productoRepository,
     IEmisorRepository emisorRepository,
     IStampProvider stampProvider) : Controller
 {
@@ -31,10 +33,10 @@ public class FacturasController(
     }
 
     [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken) =>
-        await EditViewAsync(id, cancellationToken);
+    public async Task<IActionResult> Edit(int id, string? search, CancellationToken cancellationToken) =>
+        await EditViewAsync(id, search, cancellationToken);
 
-    private async Task<IActionResult> EditViewAsync(int id, CancellationToken cancellationToken)
+    private async Task<IActionResult> EditViewAsync(int id, string? search, CancellationToken cancellationToken)
     {
         var draft = await draftRepository.GetAsync(id, cancellationToken);
         if (draft is null)
@@ -43,12 +45,15 @@ public class FacturasController(
         }
 
         var clientes = await clienteRepository.ListAsync(cancellationToken);
+        var productos = await productoRepository.ListAsync(search, cancellationToken);
         var emisor = await emisorRepository.GetAsync(cancellationToken);
 
         return View("Edit", new DraftEditorViewModel
         {
             Draft = draft,
             Clientes = clientes,
+            Productos = productos,
+            ProductSearch = search?.Trim() ?? string.Empty,
             HasEmisor = emisor is not null,
         });
     }
@@ -76,7 +81,10 @@ public class FacturasController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddConcept(int id, DraftConceptFormModel line, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddConcept(
+        int id,
+        [Bind(Prefix = "NewConcept")] DraftConceptFormModel line,
+        CancellationToken cancellationToken)
     {
         var draft = await draftRepository.GetAsync(id, cancellationToken);
         if (draft is null)
@@ -84,7 +92,20 @@ public class FacturasController(
             return NotFound();
         }
 
-        var result = draft.AddConcept(line.ToData());
+        var producto = await productoRepository.GetAsync(line.ProductoId, cancellationToken);
+        if (producto is null)
+        {
+            TempData["Error"] = "Selecciona un Producto del catálogo.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var result = draft.AddConcept(new DraftConceptData(
+            producto.ProductSatKey,
+            producto.UnitKey,
+            producto.Description,
+            line.Quantity,
+            line.UnitValue));
+
         if (!result.IsSuccess)
         {
             TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Message));
@@ -181,7 +202,7 @@ public class FacturasController(
 
         if (!ModelState.IsValid)
         {
-            return await EditViewAsync(id, cancellationToken);
+            return await EditViewAsync(id, search: null, cancellationToken);
         }
 
         var request = BuildStampRequest(draft, emisor!, cliente!);
@@ -207,7 +228,7 @@ public class FacturasController(
                 ModelState.AddModelError(string.Empty, error.Message);
             }
 
-            return await EditViewAsync(id, cancellationToken);
+            return await EditViewAsync(id, search: null, cancellationToken);
         }
 
         await issuedInvoiceRepository.AddAsync(issued.Value!, cancellationToken);
