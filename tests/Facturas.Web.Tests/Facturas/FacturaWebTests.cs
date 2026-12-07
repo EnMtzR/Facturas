@@ -2,8 +2,6 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
-using Facturas.Domain.Productos;
-using Facturas.Web.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,7 +29,7 @@ public class FacturaWebTests
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await SeedProductoAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
         await AddConceptAsync(client, draftId, producto.Id, "3", "10.005");
@@ -71,9 +69,9 @@ public class FacturaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        await SeedProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
-        await SeedProductoAsync(factory, sku: "DESTORNILLADOR", description: "Destornillador plano");
-        await SeedProductoAsync(factory, sku: "BATERIA", description: "Batería recargable");
+        await TestSeed.ProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
+        await TestSeed.ProductoAsync(factory, sku: "DESTORNILLADOR", description: "Destornillador plano");
+        await TestSeed.ProductoAsync(factory, sku: "BATERIA", description: "Batería recargable");
         var draftId = await CreateDraftAsync(client);
 
         var all = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
@@ -99,8 +97,8 @@ public class FacturaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        await SeedProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
-        await SeedProductoAsync(factory, sku: "BATERIA", description: "Batería recargable", blacklisted: true);
+        await TestSeed.ProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
+        await TestSeed.ProductoAsync(factory, sku: "BATERIA", description: "Batería recargable", blacklisted: true);
         var draftId = await CreateDraftAsync(client);
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
@@ -114,7 +112,7 @@ public class FacturaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var producto = await SeedProductoAsync(factory, blacklisted: true);
+        var producto = await TestSeed.ProductoAsync(factory, blacklisted: true);
         var draftId = await CreateDraftAsync(client);
 
         var response = await PostFormAsync(client, $"/Facturas/AddConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
@@ -135,7 +133,7 @@ public class FacturaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var producto = await SeedProductoAsync(
+        var producto = await TestSeed.ProductoAsync(
             factory,
             sku: "TALADRO",
             description: "Taladro inalámbrico",
@@ -179,7 +177,7 @@ public class FacturaWebTests
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cliente = await SeedEmisorAndClienteAsync(factory, withEmisor: false);
-        var producto = await SeedProductoAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
         await AddConceptAsync(client, draftId, producto.Id, "1", "100");
@@ -198,7 +196,7 @@ public class FacturaWebTests
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await SeedProductoAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
         await AddConceptAsync(client, draftId, producto.Id, "1", "100");
@@ -234,7 +232,7 @@ public class FacturaWebTests
         {
             using var client = firstRun.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             var cliente = await SeedEmisorAndClienteAsync(firstRun);
-            var producto = await SeedProductoAsync(firstRun);
+            var producto = await TestSeed.ProductoAsync(firstRun);
             draftId = await CreateDraftAsync(client);
             await SetClienteAsync(client, draftId, cliente.Id);
             await AddConceptAsync(client, draftId, producto.Id, "3", "10.005");
@@ -261,7 +259,7 @@ public class FacturaWebTests
         {
             using var client = firstRun.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             var cliente = await SeedEmisorAndClienteAsync(firstRun);
-            var producto = await SeedProductoAsync(firstRun);
+            var producto = await TestSeed.ProductoAsync(firstRun);
             var draftId = await CreateDraftAsync(client);
             await SetClienteAsync(client, draftId, cliente.Id);
             await AddConceptAsync(client, draftId, producto.Id, "1", "100");
@@ -348,29 +346,5 @@ public class FacturaWebTests
             Email: "cliente@example.com")).Value!;
         await scope.ServiceProvider.GetRequiredService<IClienteRepository>().SaveAsync(cliente);
         return cliente;
-    }
-
-    private static async Task<Producto> SeedProductoAsync(
-        FacturasWebFactory factory,
-        string sku = "MARTILLO",
-        string description = "Martillo de acero",
-        string productSatKey = "01010101",
-        string unitKey = "H87",
-        bool blacklisted = false)
-    {
-        using var scope = factory.Services.CreateScope();
-        var producto = Producto.Create(new ProductoData(
-            Sku: sku,
-            ProductSatKey: productSatKey,
-            UnitKey: unitKey,
-            Description: description,
-            Unit: "Pieza")).Value!;
-        if (blacklisted)
-        {
-            producto.AddToBlacklist();
-        }
-
-        await scope.ServiceProvider.GetRequiredService<IProductoRepository>().SaveAsync(producto);
-        return producto;
     }
 }

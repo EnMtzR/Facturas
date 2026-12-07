@@ -29,7 +29,7 @@ public sealed class Producto
     public string Unit { get; private set; } = string.Empty;
 
     /// <summary>
-    /// Un Producto en lista negra no se factura nunca, ni desde el catálogo ni desde un CFDI de origen.
+    /// Un Producto en lista negra no se factura y no debe aparecer en los selectores de facturación.
     /// </summary>
     public bool IsBlacklisted { get; private set; }
 

@@ -1,9 +1,15 @@
 @model ProductoFormModel
 @{
     ViewData["Title"] = "Editar Producto";
+    var isBlacklisted = ViewData["IsBlacklisted"] is true;
 }
 
 <h1>Editar Producto</h1>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
 
 <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="col-lg-8">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
@@ -16,16 +22,10 @@
     <h2 class="h5">Lista negra</h2>
     <p class="text-muted">
         Un Producto en lista negra no se factura nunca y no aparece en el selector de la factura manual.
-        @if (Model.IsBlacklisted)
+        @if (isBlacklisted)
         {
             <span class="badge text-bg-danger">En lista negra</span>
         }
     </p>
-    <form asp-action="SetBlacklist" asp-route-id="@Model.Id" method="post">
-        <input type="hidden" name="blacklisted" value="@(Model.IsBlacklisted ? "false" : "true")" />
-        <input type="hidden" name="returnTo" value="edit" />
-        <button type="submit" class="btn @(Model.IsBlacklisted ? "btn-outline-success" : "btn-outline-danger")">
-            @(Model.IsBlacklisted ? "Quitar de lista negra" : "Marcar en lista negra")
-        </button>
-    </form>
+    <partial name="_BlacklistToggle" model="new BlacklistToggleModel(Model.Id, isBlacklisted)" />
 </div>

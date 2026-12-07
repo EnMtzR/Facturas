@@ -24,6 +24,8 @@ Los datos se validan en el dominio y el mensaje de error se muestra en español,
 
 En **Productos** se da de alta y se edita el **SKU**, la clave de producto SAT, la clave de unidad, la unidad y la descripción. El **SKU** se guarda normalizado: sin espacios en los extremos, en mayúsculas y sin espacios dobles. No se permite repetirlo, y el mensaje de error indica el SKU que ya existe.
 
+Cada Producto se puede marcar en **Lista negra** desde la lista, desde su pantalla de edición o desde la vista **Lista negra**, que muestra solo los Productos marcados. Un Producto en lista negra no se factura: no aparece en el selector de la factura manual y el sistema rechaza agregarlo directamente a un **Borrador de factura**.
+
 ## Clientes y facturación manual
 
 En **Clientes** se da de alta y se edita el RFC, la razón social, el código postal, el régimen fiscal y el uso de CFDI. El correo es opcional.
@@ -38,7 +40,7 @@ El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega in
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
 
 ## Estructura
 

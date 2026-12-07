@@ -22,11 +22,6 @@ public sealed class ProductoFormModel
     [Display(Name = "Unidad")]
     public string Unit { get; set; } = string.Empty;
 
-    /// <summary>
-    /// Solo se muestra en la pantalla del producto; no forma parte de los datos editables.
-    /// </summary>
-    public bool IsBlacklisted { get; set; }
-
     public static ProductoFormModel From(Producto producto) => new()
     {
         Id = producto.Id,
@@ -35,7 +30,6 @@ public sealed class ProductoFormModel
         UnitKey = producto.UnitKey,
         Description = producto.Description,
         Unit = producto.Unit,
-        IsBlacklisted = producto.IsBlacklisted,
     };
 
     public ProductoData ToData() => new(

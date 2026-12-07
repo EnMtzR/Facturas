@@ -1,0 +1,11 @@
+@model BlacklistToggleModel
+@{
+    var label = Model.IsBlacklisted ? "Quitar de lista negra" : "Marcar en lista negra";
+    var buttonClass = Model.IsBlacklisted ? "btn-outline-success" : "btn-outline-danger";
+}
+
+<form asp-action="SetBlacklist" asp-route-id="@Model.ProductoId" method="post" class="d-inline">
+    <input type="hidden" name="isBlacklisted" value="@(Model.IsBlacklisted ? "false" : "true")" />
+    <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+    <button type="submit" class="btn btn-sm @buttonClass">@label</button>
+</form>

@@ -57,13 +57,7 @@ else
                     </td>
                     <td class="text-end text-nowrap">
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@producto.Id">Editar</a>
-                        <form asp-action="SetBlacklist" asp-route-id="@producto.Id" method="post" class="d-inline">
-                            <input type="hidden" name="blacklisted" value="@(producto.IsBlacklisted ? "false" : "true")" />
-                            <input type="hidden" name="returnTo" value="index" />
-                            <button type="submit" class="btn btn-sm @(producto.IsBlacklisted ? "btn-outline-success" : "btn-outline-danger")">
-                                @(producto.IsBlacklisted ? "Quitar de lista negra" : "Marcar en lista negra")
-                            </button>
-                        </form>
+                        <partial name="_BlacklistToggle" model="new BlacklistToggleModel(producto.Id, producto.IsBlacklisted)" />
                     </td>
                 </tr>
             }

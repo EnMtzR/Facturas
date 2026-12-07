@@ -1,9 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Facturas.Domain.Productos;
-using Facturas.Web.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Facturas.Web.Tests.Productos;
 
@@ -129,14 +126,14 @@ public class ProductoWebTests
     }
 
     [Fact]
-    public async Task Marking_a_producto_in_blacklist_shows_it_in_the_filtered_view()
+    public async Task Marking_a_producto_in_blacklist_shows_it_in_the_blacklist_view()
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var producto = await SeedProductoAsync(factory, "ANT2", "Antena para TV");
-        await SeedProductoAsync(factory, "BATERIA", "Batería recargable");
+        var producto = await TestSeed.ProductoAsync(factory, "ANT2", "Antena para TV");
+        await TestSeed.ProductoAsync(factory, "BATERIA", "Batería recargable");
 
-        var post = await SetBlacklistAsync(client, producto.Id, blacklisted: true, returnTo: "blacklist");
+        var post = await SetBlacklistAsync(client, producto.Id, isBlacklisted: true, returnUrl: "/Productos/Blacklist");
 
         Assert.Equal(HttpStatusCode.Redirect, post.StatusCode);
         Assert.Equal("/Productos/Blacklist", post.Headers.Location!.ToString());
@@ -147,22 +144,40 @@ public class ProductoWebTests
     }
 
     [Fact]
-    public async Task Removing_a_producto_from_blacklist_hides_it_from_the_filtered_view()
+    public async Task Removing_a_producto_from_blacklist_hides_it_from_the_blacklist_view()
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var producto = await SeedProductoAsync(factory, "ANT2", "Antena para TV");
+        var producto = await TestSeed.ProductoAsync(factory, "ANT2", "Antena para TV");
 
-        var marked = await SetBlacklistAsync(client, producto.Id, blacklisted: true, returnTo: "blacklist");
+        var marked = await SetBlacklistAsync(client, producto.Id, isBlacklisted: true, returnUrl: "/Productos/Blacklist");
         Assert.Equal(HttpStatusCode.Redirect, marked.StatusCode);
 
-        var unmarked = await SetBlacklistAsync(client, producto.Id, blacklisted: false, returnTo: "blacklist");
+        var unmarked = await SetBlacklistAsync(client, producto.Id, isBlacklisted: false, returnUrl: "/Productos/Blacklist");
         Assert.Equal(HttpStatusCode.Redirect, unmarked.StatusCode);
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Productos/Blacklist"));
         Assert.Contains("El Producto se quitó de la lista negra.", html);
         Assert.Contains("No hay Productos en lista negra.", html);
         Assert.DoesNotContain("ANT2", html);
+    }
+
+    [Fact]
+    public async Task Marking_a_producto_in_blacklist_from_its_edit_screen_confirms_and_stays_there()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var producto = await TestSeed.ProductoAsync(factory, "ANT2", "Antena para TV");
+        var editPath = $"/Productos/Edit/{producto.Id}";
+
+        var post = await SetBlacklistAsync(client, producto.Id, isBlacklisted: true, returnUrl: editPath);
+
+        Assert.Equal(HttpStatusCode.Redirect, post.StatusCode);
+        Assert.Equal(editPath, post.Headers.Location!.ToString());
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync(editPath));
+        Assert.Contains("El Producto se marcó en lista negra.", html);
+        Assert.Contains("En lista negra", html);
+        Assert.Contains("Quitar de lista negra", html);
     }
 
     private static async Task<Dictionary<string, string>> FormWithTokenAsync(HttpClient client, string path)
@@ -175,23 +190,15 @@ public class ProductoWebTests
     private static async Task<HttpResponseMessage> SetBlacklistAsync(
         HttpClient client,
         int productoId,
-        bool blacklisted,
-        string returnTo)
+        bool isBlacklisted,
+        string returnUrl)
     {
         var form = new Dictionary<string, string>
         {
-            ["blacklisted"] = blacklisted ? "true" : "false",
-            ["returnTo"] = returnTo,
+            ["isBlacklisted"] = isBlacklisted ? "true" : "false",
+            ["returnUrl"] = returnUrl,
             ["__RequestVerificationToken"] = await HtmlTest.TokenAsync(client, $"/Productos/Edit/{productoId}"),
         };
         return await client.PostAsync($"/Productos/SetBlacklist/{productoId}", new FormUrlEncodedContent(form));
-    }
-
-    private static async Task<Producto> SeedProductoAsync(FacturasWebFactory factory, string sku, string description)
-    {
-        using var scope = factory.Services.CreateScope();
-        var producto = Producto.Create(new ProductoData(sku, "43221703", "H87", description, "Pieza")).Value!;
-        await scope.ServiceProvider.GetRequiredService<IProductoRepository>().SaveAsync(producto);
-        return producto;
     }
 }
