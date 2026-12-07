@@ -1,0 +1,96 @@
+using Facturas.Domain.Clientes;
+using Facturas.Domain.Facturacion;
+using Facturas.Domain.Timbrado;
+
+namespace Facturas.Domain.Tests.Facturacion;
+
+public class IssuedInvoiceTests
+{
+    private static readonly DateTime CreatedAt = new(2026, 12, 6, 10, 0, 0);
+    private static readonly DateTime IssuedAt = new(2026, 12, 6, 11, 0, 0);
+
+    [Fact]
+    public void Create_takes_uuid_folio_client_and_totals_from_the_stamped_draft()
+    {
+        var draft = StampableDraft();
+        var cliente = ValidCliente();
+        var stamp = StampResult.Stamped("9F1C1B2A-1111-4A4A-8B8B-1234567890AB", "F-000123");
+
+        var result = IssuedInvoice.Create(draft, cliente, stamp, IssuedAt);
+
+        Assert.True(result.IsSuccess);
+        var invoice = result.Value!;
+        Assert.Equal("9F1C1B2A-1111-4A4A-8B8B-1234567890AB", invoice.Uuid);
+        Assert.Equal("F-000123", invoice.Folio);
+        Assert.Equal(IssuedAt, invoice.IssuedAt);
+        Assert.Equal("Comercializadora del Valle, S.A. de C.V.", invoice.ClienteLegalName);
+        Assert.Equal("XAXX010101000", invoice.ClienteRfc);
+        Assert.Equal(100m, invoice.Subtotal);
+        Assert.Equal(16m, invoice.Taxes);
+        Assert.Equal(116m, invoice.Total);
+    }
+
+    [Fact]
+    public void Create_rejects_a_rejected_stamp()
+    {
+        var result = IssuedInvoice.Create(
+            StampableDraft(),
+            ValidCliente(),
+            StampResult.Rejected("El RFC del receptor no es válido."),
+            IssuedAt);
+
+        Assert.False(result.IsSuccess);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Timbrado", error.Field);
+        Assert.Equal("El timbrado no fue exitoso.", error.Message);
+    }
+
+    [Fact]
+    public void Create_rejects_a_draft_without_client_even_if_the_stamp_succeeded()
+    {
+        var draft = DraftInvoice.Create(CreatedAt);
+        draft.AddLine(new DraftLineData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+
+        var result = IssuedInvoice.Create(
+            draft,
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.ClienteId));
+    }
+
+    [Fact]
+    public void Create_rejects_a_draft_without_concepts_even_if_the_stamp_succeeded()
+    {
+        var draft = DraftInvoice.Create(CreatedAt);
+        draft.SetCliente(7);
+
+        var result = IssuedInvoice.Create(
+            draft,
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.Lines));
+    }
+
+    private static DraftInvoice StampableDraft()
+    {
+        var draft = DraftInvoice.Create(CreatedAt);
+        draft.SetCliente(7);
+        draft.AddLine(new DraftLineData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        return draft;
+    }
+
+    private static Cliente ValidCliente() =>
+        Cliente.Create(new ClienteData(
+            Rfc: "XAXX010101000",
+            LegalName: "Comercializadora del Valle, S.A. de C.V.",
+            PostalCode: "64000",
+            RegimenFiscal: "601",
+            UsoCfdi: "G03",
+            Email: "cliente@example.com")).Value!;
+}

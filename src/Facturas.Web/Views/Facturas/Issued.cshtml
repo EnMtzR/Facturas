@@ -1,0 +1,45 @@
+@model IssuedInvoice
+@using System.Globalization
+@{
+    ViewData["Title"] = "Factura timbrada";
+}
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+<h1>Factura timbrada</h1>
+
+<div class="card col-lg-8 mb-4">
+    <div class="card-header">Resultado del Timbrado</div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">UUID</dt>
+            <dd class="col-sm-8"><code>@Model.Uuid</code></dd>
+
+            <dt class="col-sm-4">Folio</dt>
+            <dd class="col-sm-8">@Model.Folio</dd>
+
+            <dt class="col-sm-4">Fecha</dt>
+            <dd class="col-sm-8">@Model.IssuedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+
+            <dt class="col-sm-4">Cliente</dt>
+            <dd class="col-sm-8">
+                @Model.ClienteLegalName
+                <div class="small text-muted">@Model.ClienteRfc</div>
+            </dd>
+
+            <dt class="col-sm-4">Subtotal</dt>
+            <dd class="col-sm-8">@Model.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+
+            <dt class="col-sm-4">Impuestos</dt>
+            <dd class="col-sm-8">@Model.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+
+            <dt class="col-sm-4 fw-bold">Total</dt>
+            <dd class="col-sm-8 fw-bold">@Model.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+        </dl>
+    </div>
+</div>
+
+<a class="btn btn-outline-secondary" asp-action="Index">Ver historial</a>

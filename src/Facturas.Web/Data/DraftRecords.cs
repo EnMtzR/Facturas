@@ -1,0 +1,39 @@
+namespace Facturas.Web.Data;
+
+/// <summary>
+/// Registro persistido de un Borrador de factura. La lógica vive en el dominio.
+/// </summary>
+public sealed class DraftInvoiceRecord
+{
+    public int Id { get; set; }
+
+    public int? ClienteId { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public List<DraftLineRecord> Lines { get; set; } = [];
+}
+
+/// <summary>
+/// Registro persistido de un Concepto del Borrador de factura.
+/// </summary>
+public sealed class DraftLineRecord
+{
+    public Guid Id { get; set; }
+
+    public int DraftInvoiceRecordId { get; set; }
+
+    public int Position { get; set; }
+
+    public string ProductSatKey { get; set; } = string.Empty;
+
+    public string UnitKey { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+
+    public decimal Quantity { get; set; }
+
+    public decimal UnitValue { get; set; }
+
+    public decimal TaxRate { get; set; }
+}

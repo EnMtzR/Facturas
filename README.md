@@ -20,13 +20,21 @@ En la pantalla **Emisor** se capturan una sola vez el RFC, la razón social, el 
 
 Los datos se validan en el dominio y el mensaje de error se muestra en español, junto al campo que lo provocó.
 
+## Clientes y facturación manual
+
+En **Clientes** se da de alta y se edita el RFC, la razón social, el código postal, el régimen fiscal y el uso de CFDI. El correo es opcional.
+
+En **Facturas** se crea un **Borrador de factura** y se abre el editor. Ahí se elige un Cliente, se agregan Conceptos capturados a mano, se ajusta su cantidad y su valor unitario, y se eliminan. El subtotal, los impuestos y el total se recalculan en cada edición con dos decimales.
+
+El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega incluye un proveedor simulado que devuelve un UUID y un folio de prueba, para recorrer el flujo completo sin depender de Fiscalapi. Al timbrar, la Factura aparece en el historial con fecha, Cliente y total.
+
 ## Pruebas
 
 ```powershell
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio y la persistencia contra una base SQLite temporal, incluida la migración automática y la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, el cálculo de totales, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Cliente, captura del borrador, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
 
 ## Estructura
 

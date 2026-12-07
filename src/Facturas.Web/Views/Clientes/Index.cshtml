@@ -1,0 +1,53 @@
+@model IReadOnlyList<Cliente>
+@{
+    ViewData["Title"] = "Clientes";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Clientes</h1>
+    <a class="btn btn-primary" asp-action="Create">Nuevo Cliente</a>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info" role="alert">
+        Todavía no hay Clientes. Da de alta uno para poder facturarle.
+    </div>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>RFC</th>
+                <th>Razón social</th>
+                <th>Código postal</th>
+                <th>Régimen fiscal</th>
+                <th>Uso de CFDI</th>
+                <th>Correo</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var cliente in Model)
+            {
+                <tr>
+                    <td>@cliente.Rfc</td>
+                    <td>@cliente.LegalName</td>
+                    <td>@cliente.PostalCode</td>
+                    <td>@cliente.RegimenFiscal</td>
+                    <td>@cliente.UsoCfdi</td>
+                    <td>@cliente.Email</td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@cliente.Id">Editar</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

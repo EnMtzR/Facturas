@@ -1,13 +1,9 @@
-using System.Text.RegularExpressions;
+using Facturas.Domain.Common;
 
 namespace Facturas.Domain.Emisores;
 
 internal static class EmisorValidator
 {
-    private static readonly Regex RfcFormat = new(
-        "^[A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3}$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     public static EmisorData Normalize(EmisorData data) => new(
         (data.Rfc ?? string.Empty).Trim().ToUpperInvariant(),
         (data.LegalName ?? string.Empty).Trim(),
@@ -23,7 +19,7 @@ internal static class EmisorValidator
         {
             errors.Add(new(nameof(Emisor.Rfc), "El RFC es obligatorio."));
         }
-        else if (!RfcFormat.IsMatch(data.Rfc) || !HasValidDatePart(data.Rfc))
+        else if (!RfcValidator.IsValid(data.Rfc))
         {
             errors.Add(new(nameof(Emisor.Rfc), "El RFC no tiene un formato válido."));
         }
@@ -62,23 +58,5 @@ internal static class EmisorValidator
         }
 
         return errors;
-    }
-
-    /// <summary>
-    /// El RFC lleva YYMMDD en las posiciones 4-9 (persona moral) o 5-10 (persona física).
-    /// </summary>
-    private static bool HasValidDatePart(string rfc)
-    {
-        var dateStart = rfc.Length == 12 ? 3 : 4;
-        var month = int.Parse(rfc.AsSpan(dateStart + 2, 2));
-        var day = int.Parse(rfc.AsSpan(dateStart + 4, 2));
-
-        if (month is < 1 or > 12)
-        {
-            return false;
-        }
-
-        // El año de dos dígitos no define el siglo; se usa un año bisiesto para admitir el 29 de febrero.
-        return day >= 1 && day <= DateTime.DaysInMonth(2000, month);
     }
 }
