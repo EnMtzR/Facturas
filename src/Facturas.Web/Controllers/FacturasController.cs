@@ -1,3 +1,4 @@
+using System.Globalization;
 using Facturas.Domain;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
@@ -90,6 +91,81 @@ public class FacturasController(
             ProductSearch = search?.Trim() ?? string.Empty,
             HasEmisor = emisor is not null,
         });
+    }
+
+    /// <summary>
+    /// Descarta el borrador actual y lo reemplaza por uno nuevo cargado desde el XML.
+    /// Es la única salida cuando el Factor ya se aplicó por error.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReloadCfdi(int id, IFormFile? file, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        if (draft.Origin != DraftOrigin.Cfdi)
+        {
+            TempData["Error"] = "Solo los borradores de origen XML se pueden recargar desde un CFDI.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            TempData["Error"] = "Selecciona un archivo XML del CFDI de origen.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        using var stream = file.OpenReadStream();
+        var parsed = CfdiParser.Parse(stream);
+        if (!parsed.IsSuccess)
+        {
+            SetLoadError(parsed.Errors);
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
+        if (!imported.IsSuccess)
+        {
+            SetLoadError(imported.Errors);
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await draftRepository.DeleteAsync(draft.Id, cancellationToken);
+        TempData["Success"] = $"{BuildLoadMessage(imported.Value!)} Se descartó el borrador anterior.";
+        return RedirectToAction(nameof(Edit), new { id = imported.Value!.Draft.Id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApplyFactor(int id, bool applyFactor, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        if (!applyFactor)
+        {
+            TempData["Error"] = "Marca la casilla para aplicar el Factor.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var result = draft.ApplyFactor();
+        if (!result.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        TempData["Success"] =
+            $"Se aplicó el Factor {FormatFactor(draft.FactorValue)} a todos los Conceptos del borrador.";
+        return RedirectToAction(nameof(Edit), new { id });
     }
 
     [HttpPost]
@@ -289,6 +365,9 @@ public class FacturasController(
 
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
         TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
+
+    private static string FormatFactor(decimal? factor) =>
+        factor?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
 
     /// <summary>
     /// Informa cuántos Conceptos entraron al Borrador y, si hubo Lista negra, cuáles se

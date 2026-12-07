@@ -5,9 +5,20 @@ namespace Facturas.Web.Data;
 
 public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraftInvoiceRepository
 {
-    public async Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default)
+    public Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default) =>
+        CreateAsync(DraftOrigin.Manual, factorValue: null, cancellationToken);
+
+    public async Task<DraftInvoice> CreateAsync(
+        DraftOrigin origin,
+        decimal? factorValue,
+        CancellationToken cancellationToken = default)
     {
-        var record = new DraftInvoiceRecord { CreatedAt = DateTime.Now };
+        var record = new DraftInvoiceRecord
+        {
+            CreatedAt = DateTime.Now,
+            Origin = origin,
+            FactorValue = factorValue,
+        };
         context.DraftInvoices.Add(record);
         await context.SaveChangesAsync(cancellationToken);
 
@@ -36,6 +47,9 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         }
 
         record.ClienteId = draft.ClienteId;
+        record.Origin = draft.Origin;
+        record.FactorValue = draft.FactorValue;
+        record.IsFactorApplied = draft.IsFactorApplied;
 
         foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
@@ -63,6 +77,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
             existing.Unit = line.Unit;
             existing.Quantity = line.Quantity;
             existing.UnitValue = line.UnitValue;
+            existing.OriginalUnitValue = line.OriginalUnitValue;
             existing.TaxRate = line.TaxRate;
             position++;
         }
@@ -86,6 +101,9 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.Id,
         record.ClienteId,
         record.CreatedAt,
+        record.Origin,
+        record.FactorValue,
+        record.IsFactorApplied,
         record.Concepts
             .OrderBy(line => line.Position)
             .ThenBy(line => line.Id)
@@ -97,7 +115,8 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.Quantity,
                 line.UnitValue,
                 line.TaxRate,
-                line.Unit)));
+                line.Unit,
+                line.OriginalUnitValue)));
 
     private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {
@@ -108,6 +127,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         Unit = line.Unit,
         Quantity = line.Quantity,
         UnitValue = line.UnitValue,
+        OriginalUnitValue = line.OriginalUnitValue,
         TaxRate = line.TaxRate,
     };
 }

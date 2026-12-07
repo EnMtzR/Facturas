@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Configuracion;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
@@ -18,6 +19,7 @@ var connectionString = builder.Configuration.GetConnectionString("Facturas")
     ?? $"Data Source={Path.Combine(builder.Environment.ContentRootPath, "facturas.db")}";
 builder.Services.AddDbContext<FacturasDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.AddScoped<IEmisorRepository, EfEmisorRepository>();
+builder.Services.AddScoped<IFactorRepository, EfFactorRepository>();
 builder.Services.AddScoped<IClienteRepository, EfClienteRepository>();
 builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();

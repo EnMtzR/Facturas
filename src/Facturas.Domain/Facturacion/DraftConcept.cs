@@ -28,6 +28,12 @@ public sealed class DraftConcept
 
     public decimal UnitValue { get; private set; }
 
+    /// <summary>
+    /// Valor unitario con el que el Concepto entró al borrador, antes de aplicar el Factor.
+    /// Una edición manual del valor unitario lo reemplaza.
+    /// </summary>
+    public decimal OriginalUnitValue { get; private set; }
+
     public decimal TaxRate { get; private set; }
 
     /// <summary>
@@ -60,6 +66,7 @@ public sealed class DraftConcept
         Unit = state.Unit,
         Quantity = state.Quantity,
         UnitValue = state.UnitValue,
+        OriginalUnitValue = state.OriginalUnitValue,
         TaxRate = state.TaxRate,
     };
 
@@ -81,9 +88,15 @@ public sealed class DraftConcept
         Unit = normalized.Unit;
         Quantity = normalized.Quantity;
         UnitValue = normalized.UnitValue;
+        OriginalUnitValue = normalized.UnitValue;
         TaxRate = normalized.TaxRate;
         return errors;
     }
+
+    /// <summary>
+    /// Aplica el Factor sobre el valor unitario original del Concepto.
+    /// </summary>
+    internal void ApplyFactor(decimal factor) => UnitValue = FactorCalculator.Apply(OriginalUnitValue, factor);
 
     private static DraftConceptData Normalize(DraftConceptData data) => new(
         (data.ProductSatKey ?? string.Empty).Trim(),

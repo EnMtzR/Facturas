@@ -6,9 +6,17 @@ namespace Facturas.Domain.Facturacion;
 public interface IDraftInvoiceRepository
 {
     /// <summary>
-    /// Crea y guarda un borrador vacío.
+    /// Crea y guarda un borrador vacío de captura manual.
     /// </summary>
     Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Crea y guarda un borrador vacío con su origen y el valor del Factor vigente.
+    /// </summary>
+    Task<DraftInvoice> CreateAsync(
+        DraftOrigin origin,
+        decimal? factorValue,
+        CancellationToken cancellationToken = default);
 
     Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default);
 

@@ -20,7 +20,7 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 ### En la aplicación
 
 6. Configurar el **Emisor**: RFC, razón social, régimen fiscal, código postal de expedición y serie.
-7. Configurar el **Factor**: el multiplicador único que se aplicará al valor unitario cuando se marque la casilla.
+7. Configurar el **Factor** en **Configuración**: el multiplicador único que se aplicará al valor unitario cuando se marque la casilla en un borrador de origen XML.
 8. Dar de alta los **Clientes** en la pantalla **Clientes**: RFC, razón social, código postal, régimen fiscal, uso de CFDI y correo. El correo es obligatorio si quieres enviar la factura.
 9. Llenar la **Lista negra** con los SKU que no se facturan. Para empezar, los servicios de envío de tus proveedores (en las muestras aparecen como `ENVIOXX` y `00165`). Al cargar un CFDI de origen, esos Conceptos se retiran del **Borrador de factura** y se informan con su SKU y descripción; si todos se retiran, el borrador no se puede timbrar.
 10. Revisar el **Catálogo de productos**: claves de producto y de unidad SAT. Los productos se dan de alta solos al cargar un CFDI de origen, y también se pueden agregar o corregir a mano en **Productos**. Una clave mal copiada del proveedor se factura mal.

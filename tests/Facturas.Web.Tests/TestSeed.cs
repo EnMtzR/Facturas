@@ -1,3 +1,4 @@
+using Facturas.Domain.Configuracion;
 using Facturas.Domain.Productos;
 using Facturas.Web.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,5 +32,19 @@ internal static class TestSeed
 
         await scope.ServiceProvider.GetRequiredService<IProductoRepository>().SaveAsync(producto);
         return producto;
+    }
+
+    public static async Task FactorAsync(FacturasWebFactory factory, decimal value)
+    {
+        using var scope = factory.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFactorRepository>();
+        var existing = await repository.GetAsync();
+        var factor = existing ?? Factor.Create(value).Value!;
+        if (existing is not null)
+        {
+            factor.Update(value);
+        }
+
+        await repository.SaveAsync(factor);
     }
 }

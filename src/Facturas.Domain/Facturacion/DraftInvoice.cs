@@ -14,6 +14,19 @@ public sealed class DraftInvoice
 
     public DateTime CreatedAt { get; private set; }
 
+    /// <summary>
+    /// Origen del borrador. Solo los borradores de origen XML aceptan el Factor.
+    /// </summary>
+    public DraftOrigin Origin { get; private set; }
+
+    /// <summary>
+    /// Valor del Factor vigente al crear el borrador. Los cambios posteriores de la
+    /// configuración solo aplican a borradores nuevos.
+    /// </summary>
+    public decimal? FactorValue { get; private set; }
+
+    public bool IsFactorApplied { get; private set; }
+
     public IReadOnlyList<DraftConcept> Concepts => _concepts;
 
     public decimal Subtotal => _concepts.Sum(line => line.Amount);
@@ -26,7 +39,15 @@ public sealed class DraftInvoice
     {
     }
 
-    public static DraftInvoice Create(DateTime createdAt) => new() { CreatedAt = createdAt };
+    public static DraftInvoice Create(
+        DateTime createdAt,
+        DraftOrigin origin = DraftOrigin.Manual,
+        decimal? factorValue = null) => new()
+        {
+            CreatedAt = createdAt,
+            Origin = origin,
+            FactorValue = factorValue,
+        };
 
     /// <summary>
     /// Reconstruye un borrador ya persistido, conservando la identidad de sus partidas.
@@ -35,6 +56,9 @@ public sealed class DraftInvoice
         int id,
         int? clienteId,
         DateTime createdAt,
+        DraftOrigin origin,
+        decimal? factorValue,
+        bool isFactorApplied,
         IEnumerable<DraftConceptState> concepts)
     {
         var draft = new DraftInvoice
@@ -42,6 +66,9 @@ public sealed class DraftInvoice
             Id = id,
             ClienteId = clienteId,
             CreatedAt = createdAt,
+            Origin = origin,
+            FactorValue = factorValue,
+            IsFactorApplied = isFactorApplied,
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
@@ -56,8 +83,46 @@ public sealed class DraftInvoice
             return result;
         }
 
+        if (IsFactorApplied)
+        {
+            result.Value!.ApplyFactor(FactorValue!.Value);
+        }
+
         _concepts.Add(result.Value!);
         return result;
+    }
+
+    /// <summary>
+    /// Aplica el Factor al valor unitario de todos los Conceptos del borrador. Una vez
+    /// aplicado no se puede retirar: la única salida es recargar el CFDI de origen.
+    /// </summary>
+    public Result<DraftInvoice> ApplyFactor()
+    {
+        if (Origin != DraftOrigin.Cfdi)
+        {
+            return Result<DraftInvoice>.Failure(
+                [new(nameof(Origin), "El Factor solo aplica a borradores de origen XML.")]);
+        }
+
+        if (IsFactorApplied)
+        {
+            return Result<DraftInvoice>.Failure(
+                [new(nameof(IsFactorApplied), "El Factor ya se aplicó a este borrador y no se puede deshacer.")]);
+        }
+
+        if (FactorValue is not decimal factor || factor <= 0m)
+        {
+            return Result<DraftInvoice>.Failure(
+                [new(nameof(FactorValue), "Configura el valor del Factor antes de aplicarlo.")]);
+        }
+
+        foreach (var concept in _concepts)
+        {
+            concept.ApplyFactor(factor);
+        }
+
+        IsFactorApplied = true;
+        return Result<DraftInvoice>.Success(this);
     }
 
     public IReadOnlyList<ValidationError> UpdateConcept(Guid conceptId, DraftConceptData data)

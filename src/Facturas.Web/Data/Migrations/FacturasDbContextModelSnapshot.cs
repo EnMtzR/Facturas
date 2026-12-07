@@ -58,6 +58,21 @@ namespace Facturas.Web.Data.Migrations
                     b.ToTable("Clientes", (string)null);
                 });
 
+            modelBuilder.Entity("Facturas.Domain.Configuracion.Factor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Factores", (string)null);
+                });
+
             modelBuilder.Entity("Facturas.Domain.Emisores.Emisor", b =>
                 {
                     b.Property<int>("Id")
@@ -202,6 +217,10 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<int>("DraftInvoiceRecordId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("OriginalUnitValue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
@@ -250,6 +269,16 @@ namespace Facturas.Web.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("FactorValue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsFactorApplied")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

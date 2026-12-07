@@ -1,4 +1,5 @@
 using Facturas.Domain;
+using Facturas.Domain.Configuracion;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
 
@@ -12,7 +13,8 @@ namespace Facturas.Web.Facturacion;
 /// </summary>
 public sealed class CfdiImportService(
     IProductoRepository productoRepository,
-    IDraftInvoiceRepository draftRepository)
+    IDraftInvoiceRepository draftRepository,
+    IFactorRepository factorRepository)
 {
     public async Task<Result<CfdiImportResult>> ImportAsync(
         IReadOnlyList<SourceConcept> concepts,
@@ -90,7 +92,10 @@ public sealed class CfdiImportService(
             products[concept.Sku] = existing;
         }
 
-        var draft = await draftRepository.CreateAsync(cancellationToken);
+        // El Factor vigente se guarda en el borrador para que un cambio posterior en la
+        // configuración solo afecte a los borradores nuevos.
+        var factor = (await factorRepository.GetAsync(cancellationToken))?.Value ?? Factor.DefaultValue;
+        var draft = await draftRepository.CreateAsync(DraftOrigin.Cfdi, factor, cancellationToken);
         foreach (var concept in draftConcepts)
         {
             var added = draft.AddConcept(concept.ToDraftConceptData());

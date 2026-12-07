@@ -2,6 +2,7 @@
 @using System.Globalization
 @{
     ViewData["Title"] = "Borrador de factura";
+    var factorText = Model.Draft.FactorValue?.ToString("0.######", CultureInfo.InvariantCulture) ?? "—";
 }
 
 <h1>Borrador de factura</h1>
@@ -57,6 +58,67 @@
         }
     </div>
 </div>
+
+@if (Model.Draft.Origin == DraftOrigin.Cfdi)
+{
+    <div class="card mb-4">
+        <div class="card-header">Factor</div>
+        <div class="card-body">
+            @if (Model.Draft.IsFactorApplied)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="factorApplied" checked disabled />
+                    <label class="form-check-label" for="factorApplied">
+                        Factor <strong>@factorText</strong> aplicado a todos los Conceptos.
+                    </label>
+                </div>
+                <p class="text-muted mb-0 mt-2">
+                    Una vez aplicado no se puede deshacer. Para corregirlo, recarga el CFDI de origen
+                    y vuelve a empezar.
+                </p>
+            }
+            else
+            {
+                <form asp-action="ApplyFactor" asp-route-id="@Model.Draft.Id" method="post">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="applyFactor" name="applyFactor"
+                               value="true" required />
+                        <label class="form-check-label" for="applyFactor">
+                            Aplicar el <strong>Factor @factorText</strong> al valor unitario de todos los Conceptos.
+                        </label>
+                    </div>
+                    <p class="text-muted small">
+                        El valor unitario se multiplica por el Factor y se redondea hacia arriba a una
+                        décima de peso. Aplica también a las líneas que agregues a mano. Una vez aplicado
+                        no se puede deshacer: la única salida es recargar el CFDI de origen.
+                    </p>
+                    <button type="submit" class="btn btn-outline-warning">Aplicar Factor</button>
+                </form>
+            }
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Recargar CFDI de origen</div>
+        <div class="card-body">
+            <p class="text-muted">
+                Descarta este borrador y vuelve a empezar desde el XML. Es la única forma de corregir
+                un Factor ya aplicado; se pierden las ediciones hechas en el borrador.
+            </p>
+            <form asp-action="ReloadCfdi" asp-route-id="@Model.Draft.Id" method="post" enctype="multipart/form-data"
+                  class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label class="form-label" for="reloadFile">Archivo XML</label>
+                    <input id="reloadFile" name="file" type="file" class="form-control"
+                           accept=".xml,text/xml,application/xml" required />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-outline-danger">Recargar XML y descartar borrador</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
 
 @if (Model.Draft.Concepts.Count == 0)
 {
@@ -182,6 +244,12 @@ else
         {
             <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
                 <partial name="_DraftConceptFields" model="Model" />
+                @if (Model.Draft.IsFactorApplied)
+                {
+                    <div class="form-text mt-2">
+                        El Factor también se aplicará al valor unitario de este Concepto.
+                    </div>
+                }
                 <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
             </form>
         }

@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Configuracion;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
@@ -9,6 +10,8 @@ namespace Facturas.Web.Data;
 public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> options) : DbContext(options)
 {
     public DbSet<Emisor> Emisores => Set<Emisor>();
+
+    public DbSet<Factor> Factores => Set<Factor>();
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
 
@@ -30,6 +33,11 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         emisor.Property(e => e.RegimenFiscal).HasMaxLength(3).IsRequired();
         emisor.Property(e => e.ExpeditionPostalCode).HasMaxLength(Emisor.PostalCodeLength).IsRequired();
         emisor.Property(e => e.Serie).HasMaxLength(Emisor.MaxSerieLength).IsRequired();
+
+        var factor = modelBuilder.Entity<Factor>();
+        factor.ToTable("Factores");
+        factor.HasKey(f => f.Id);
+        factor.Property(f => f.Value).HasPrecision(18, 6).IsRequired();
 
         var cliente = modelBuilder.Entity<Cliente>();
         cliente.ToTable("Clientes");
@@ -56,6 +64,9 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.ToTable("BorradoresFactura");
         draft.HasKey(d => d.Id);
         draft.Property(d => d.CreatedAt).IsRequired();
+        draft.Property(d => d.Origin).IsRequired();
+        draft.Property(d => d.FactorValue).HasPrecision(18, 6);
+        draft.Property(d => d.IsFactorApplied).IsRequired();
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)
@@ -70,6 +81,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         concept.Property(c => c.Unit).HasMaxLength(DraftConcept.MaxUnitLength).IsRequired();
         concept.Property(c => c.Quantity).HasPrecision(18, 6);
         concept.Property(c => c.UnitValue).HasPrecision(18, 6);
+        concept.Property(c => c.OriginalUnitValue).HasPrecision(18, 6);
         concept.Property(c => c.TaxRate).HasPrecision(5, 4);
 
         var issued = modelBuilder.Entity<IssuedInvoice>();

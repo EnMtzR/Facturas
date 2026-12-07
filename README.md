@@ -26,6 +26,12 @@ En **Productos** se da de alta y se edita el **SKU**, la clave de producto SAT, 
 
 Cada Producto se puede marcar en **Lista negra** desde la lista, desde su pantalla de edición o desde la vista **Lista negra**, que muestra solo los Productos marcados. Un Producto en lista negra no se factura: no aparece en el selector de la factura manual y el sistema rechaza agregarlo directamente a un **Borrador de factura**.
 
+## Factor
+
+En **Configuración** se captura el valor único del **Factor**: el multiplicador que se aplica al valor unitario de los Conceptos de un Borrador de factura de origen XML. Un cambio de Factor aplica solo a los borradores nuevos; los borradores y facturas que ya existen conservan el valor con el que nacieron.
+
+En el editor de un borrador de origen XML aparece una casilla con el valor vigente del Factor. Al marcarla, el valor unitario de todos los Conceptos —incluidos los agregados a mano— se multiplica por el Factor y se redondea hacia arriba a una décima de peso; el importe se reconstruye como cantidad × valor unitario. La casilla no existe en la captura manual y, una vez aplicada, no se puede desmarcar. La única salida es **Recargar XML y descartar borrador**, que reemplaza el borrador por uno nuevo cargado desde el archivo.
+
 ## Cargar CFDI de origen
 
 En **Facturas** se sube un CFDI 4.0 de ingreso desde disco. Cada **Concepto** del archivo se copia al **Borrador de factura**, conservando cantidad, clave de producto SAT, clave de unidad, unidad, descripción, valor unitario y tasa de IVA. Los **Productos** nuevos se dan de alta solos y los existentes se actualizan por **SKU**, sin duplicarse. Si el `NoIdentificacion` viene vacío, la llave del Producto cae a clave de producto SAT + clave de unidad + descripción normalizada (ver ADR-0001); si esa llave excede el límite del SKU, se acorta con un hash estable de la llave completa.
@@ -48,7 +54,7 @@ El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega in
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
 
 ## Estructura
 

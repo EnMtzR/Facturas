@@ -1,3 +1,5 @@
+using Facturas.Domain.Facturacion;
+
 namespace Facturas.Web.Data;
 
 /// <summary>
@@ -10,6 +12,12 @@ public sealed class DraftInvoiceRecord
     public int? ClienteId { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public DraftOrigin Origin { get; set; }
+
+    public decimal? FactorValue { get; set; }
+
+    public bool IsFactorApplied { get; set; }
 
     public List<DraftConceptRecord> Concepts { get; set; } = [];
 }
@@ -36,6 +44,8 @@ public sealed class DraftConceptRecord
     public decimal Quantity { get; set; }
 
     public decimal UnitValue { get; set; }
+
+    public decimal OriginalUnitValue { get; set; }
 
     public decimal TaxRate { get; set; }
 }
