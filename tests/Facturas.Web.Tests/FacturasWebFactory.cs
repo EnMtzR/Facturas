@@ -5,12 +5,24 @@ using Microsoft.Data.Sqlite;
 namespace Facturas.Web.Tests;
 
 /// <summary>
-/// Levanta la aplicación completa contra una base SQLite temporal y la borra al terminar.
+/// Levanta la aplicación completa contra una base SQLite temporal.
 /// </summary>
 public sealed class FacturasWebFactory : WebApplicationFactory<Program>
 {
-    public string DatabasePath { get; } =
-        Path.Combine(Path.GetTempPath(), $"facturas-web-tests-{Guid.NewGuid():N}.db");
+    private readonly bool _deleteDatabaseOnDispose;
+
+    public FacturasWebFactory()
+        : this(NewDatabasePath(), deleteDatabaseOnDispose: true)
+    {
+    }
+
+    public FacturasWebFactory(string databasePath, bool deleteDatabaseOnDispose)
+    {
+        DatabasePath = databasePath;
+        _deleteDatabaseOnDispose = deleteDatabaseOnDispose;
+    }
+
+    public string DatabasePath { get; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -20,6 +32,11 @@ public sealed class FacturasWebFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+        if (!_deleteDatabaseOnDispose)
+        {
+            return;
+        }
+
         SqliteConnection.ClearAllPools();
         foreach (var path in new[] { DatabasePath, $"{DatabasePath}-shm", $"{DatabasePath}-wal" })
         {
@@ -29,4 +46,7 @@ public sealed class FacturasWebFactory : WebApplicationFactory<Program>
             }
         }
     }
+
+    private static string NewDatabasePath() =>
+        Path.Combine(Path.GetTempPath(), $"facturas-web-tests-{Guid.NewGuid():N}.db");
 }

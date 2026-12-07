@@ -9,13 +9,13 @@ public sealed class EmisorFormModel
     public string Rfc { get; set; } = string.Empty;
 
     [Display(Name = "Razón social")]
-    public string RazonSocial { get; set; } = string.Empty;
+    public string LegalName { get; set; } = string.Empty;
 
     [Display(Name = "Régimen fiscal")]
     public string RegimenFiscal { get; set; } = string.Empty;
 
     [Display(Name = "Código postal de expedición")]
-    public string CodigoPostalExpedicion { get; set; } = string.Empty;
+    public string ExpeditionPostalCode { get; set; } = string.Empty;
 
     [Display(Name = "Serie")]
     public string Serie { get; set; } = string.Empty;
@@ -23,16 +23,16 @@ public sealed class EmisorFormModel
     public static EmisorFormModel From(Emisor emisor) => new()
     {
         Rfc = emisor.Rfc,
-        RazonSocial = emisor.RazonSocial,
+        LegalName = emisor.LegalName,
         RegimenFiscal = emisor.RegimenFiscal,
-        CodigoPostalExpedicion = emisor.CodigoPostalExpedicion,
+        ExpeditionPostalCode = emisor.ExpeditionPostalCode,
         Serie = emisor.Serie,
     };
 
     public EmisorData ToData() => new(
         Rfc,
-        RazonSocial,
+        LegalName,
         RegimenFiscal,
-        CodigoPostalExpedicion,
+        ExpeditionPostalCode,
         Serie);
 }

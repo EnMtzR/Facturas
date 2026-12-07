@@ -17,9 +17,9 @@ namespace Facturas.Web.Data.Migrations
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
                     Rfc = table.Column<string>(type: "TEXT", maxLength: 13, nullable: false),
-                    RazonSocial = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
+                    LegalName = table.Column<string>(type: "TEXT", maxLength: 254, nullable: false),
                     RegimenFiscal = table.Column<string>(type: "TEXT", maxLength: 3, nullable: false),
-                    CodigoPostalExpedicion = table.Column<string>(type: "TEXT", maxLength: 5, nullable: false),
+                    ExpeditionPostalCode = table.Column<string>(type: "TEXT", maxLength: 5, nullable: false),
                     Serie = table.Column<string>(type: "TEXT", maxLength: 25, nullable: false)
                 },
                 constraints: table =>

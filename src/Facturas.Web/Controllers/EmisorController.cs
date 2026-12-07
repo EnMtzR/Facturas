@@ -6,14 +6,14 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace Facturas.Web.Controllers;
 
-public class EmisorController(IEmisorRepository repository) : Controller
+public class EmisorController(IEmisorRepository emisorRepository) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var emisor = await repository.GetAsync(cancellationToken);
+        var emisor = await emisorRepository.GetAsync(cancellationToken);
         var model = emisor is null ? new EmisorFormModel() : EmisorFormModel.From(emisor);
-        PrepareRegimenesFiscales(model);
+        PrepareRegimenFiscalOptions(model);
         return View(model);
     }
 
@@ -21,51 +21,42 @@ public class EmisorController(IEmisorRepository repository) : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(EmisorFormModel model, CancellationToken cancellationToken)
     {
-        var emisor = await repository.GetAsync(cancellationToken);
+        var emisor = await emisorRepository.GetAsync(cancellationToken);
         IReadOnlyList<ValidationError> errors;
 
         if (emisor is null)
         {
             var result = Emisor.Create(model.ToData());
-            if (!result.IsSuccess)
-            {
-                AddErrors(result.Errors);
-                PrepareRegimenesFiscales(model);
-                return View(model);
-            }
-
-            emisor = result.Value!;
+            emisor = result.Value;
+            errors = result.Errors;
         }
         else
         {
             errors = emisor.Update(model.ToData());
-            if (errors.Count > 0)
-            {
-                AddErrors(errors);
-                PrepareRegimenesFiscales(model);
-                return View(model);
-            }
         }
 
-        await repository.SaveAsync(emisor, cancellationToken);
+        if (errors.Count > 0)
+        {
+            foreach (var error in errors)
+            {
+                ModelState.AddModelError(error.Field, error.Message);
+            }
+
+            PrepareRegimenFiscalOptions(model);
+            return View(model);
+        }
+
+        await emisorRepository.SaveAsync(emisor!, cancellationToken);
         TempData["Success"] = "Los datos del Emisor se guardaron.";
         return RedirectToAction(nameof(Index));
     }
 
-    private void AddErrors(IReadOnlyList<ValidationError> errors)
+    private void PrepareRegimenFiscalOptions(EmisorFormModel model)
     {
-        foreach (var error in errors)
-        {
-            ModelState.AddModelError(error.Field, error.Message);
-        }
-    }
-
-    private void PrepareRegimenesFiscales(EmisorFormModel model)
-    {
-        ViewData["RegimenesFiscales"] = new SelectList(
-            RegimenFiscalCatalog.All.Select(r => new { r.Codigo, Texto = $"{r.Codigo} — {r.Descripcion}" }),
-            "Codigo",
-            "Texto",
+        ViewData["RegimenFiscalOptions"] = new SelectList(
+            RegimenFiscalCatalog.All.Select(r => new { r.Code, Text = $"{r.Code} — {r.Description}" }),
+            "Code",
+            "Text",
             model.RegimenFiscal);
     }
 }

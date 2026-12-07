@@ -5,15 +5,23 @@ namespace Facturas.Domain.Emisores;
 /// </summary>
 public sealed class Emisor
 {
+    public const int MaxRfcLength = 13;
+
+    public const int MaxLegalNameLength = 254;
+
+    public const int PostalCodeLength = 5;
+
+    public const int MaxSerieLength = 25;
+
     public int Id { get; private set; }
 
     public string Rfc { get; private set; } = string.Empty;
 
-    public string RazonSocial { get; private set; } = string.Empty;
+    public string LegalName { get; private set; } = string.Empty;
 
     public string RegimenFiscal { get; private set; } = string.Empty;
 
-    public string CodigoPostalExpedicion { get; private set; } = string.Empty;
+    public string ExpeditionPostalCode { get; private set; } = string.Empty;
 
     public string Serie { get; private set; } = string.Empty;
 
@@ -41,9 +49,9 @@ public sealed class Emisor
         }
 
         Rfc = normalized.Rfc;
-        RazonSocial = normalized.RazonSocial;
+        LegalName = normalized.LegalName;
         RegimenFiscal = normalized.RegimenFiscal;
-        CodigoPostalExpedicion = normalized.CodigoPostalExpedicion;
+        ExpeditionPostalCode = normalized.ExpeditionPostalCode;
         Serie = normalized.Serie;
         return errors;
     }

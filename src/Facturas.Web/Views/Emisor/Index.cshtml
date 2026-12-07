@@ -18,34 +18,35 @@
 
     <div class="mb-3">
         <label asp-for="Rfc" class="form-label"></label>
-        <input asp-for="Rfc" class="form-control" autocomplete="off" placeholder="ABC120101AB1" />
+        <input asp-for="Rfc" class="form-control" autocomplete="off" maxlength="@Emisor.MaxRfcLength" placeholder="ABC120101AB1" />
         <span asp-validation-for="Rfc" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label asp-for="RazonSocial" class="form-label"></label>
-        <input asp-for="RazonSocial" class="form-control" autocomplete="off" />
-        <span asp-validation-for="RazonSocial" class="text-danger"></span>
+        <label asp-for="LegalName" class="form-label"></label>
+        <input asp-for="LegalName" class="form-control" autocomplete="off" maxlength="@Emisor.MaxLegalNameLength" />
+        <span asp-validation-for="LegalName" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="RegimenFiscal" class="form-label"></label>
-        <select asp-for="RegimenFiscal" asp-items="ViewBag.RegimenesFiscales" class="form-select">
+        <select asp-for="RegimenFiscal" asp-items="ViewBag.RegimenFiscalOptions" class="form-select">
             <option value="">— Selecciona un régimen —</option>
         </select>
         <span asp-validation-for="RegimenFiscal" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label asp-for="CodigoPostalExpedicion" class="form-label"></label>
-        <input asp-for="CodigoPostalExpedicion" class="form-control" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="64000" />
-        <span asp-validation-for="CodigoPostalExpedicion" class="text-danger"></span>
+        <label asp-for="ExpeditionPostalCode" class="form-label"></label>
+        <input asp-for="ExpeditionPostalCode" class="form-control" autocomplete="off" inputmode="numeric"
+               maxlength="@Emisor.PostalCodeLength" placeholder="64000" />
+        <span asp-validation-for="ExpeditionPostalCode" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="Serie" class="form-label"></label>
-        <input asp-for="Serie" class="form-control" autocomplete="off" maxlength="25" />
-        <div class="form-text">Prefijo que llevarán las facturas emitidas.</div>
+        <input asp-for="Serie" class="form-control" autocomplete="off" maxlength="@Emisor.MaxSerieLength" />
+        <div class="form-text">Prefijo opcional que llevarán las facturas emitidas.</div>
         <span asp-validation-for="Serie" class="text-danger"></span>
     </div>
 

@@ -22,12 +22,12 @@ namespace Facturas.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("CodigoPostalExpedicion")
+                    b.Property<string>("ExpeditionPostalCode")
                         .IsRequired()
                         .HasMaxLength(5)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("RazonSocial")
+                    b.Property<string>("LegalName")
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("TEXT");

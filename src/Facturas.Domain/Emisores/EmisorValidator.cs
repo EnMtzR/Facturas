@@ -8,15 +8,11 @@ internal static class EmisorValidator
         "^[A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public const int MaxRazonSocialLength = 254;
-
-    public const int MaxSerieLength = 25;
-
     public static EmisorData Normalize(EmisorData data) => new(
         (data.Rfc ?? string.Empty).Trim().ToUpperInvariant(),
-        (data.RazonSocial ?? string.Empty).Trim(),
+        (data.LegalName ?? string.Empty).Trim(),
         (data.RegimenFiscal ?? string.Empty).Trim(),
-        (data.CodigoPostalExpedicion ?? string.Empty).Trim(),
+        (data.ExpeditionPostalCode ?? string.Empty).Trim(),
         (data.Serie ?? string.Empty).Trim());
 
     public static IReadOnlyList<ValidationError> Validate(EmisorData data)
@@ -27,47 +23,62 @@ internal static class EmisorValidator
         {
             errors.Add(new(nameof(Emisor.Rfc), "El RFC es obligatorio."));
         }
-        else if (!RfcFormat.IsMatch(data.Rfc))
+        else if (!RfcFormat.IsMatch(data.Rfc) || !HasValidDatePart(data.Rfc))
         {
             errors.Add(new(nameof(Emisor.Rfc), "El RFC no tiene un formato válido."));
         }
 
-        if (string.IsNullOrEmpty(data.RazonSocial))
+        if (string.IsNullOrEmpty(data.LegalName))
         {
-            errors.Add(new(nameof(Emisor.RazonSocial), "La razón social es obligatoria."));
+            errors.Add(new(nameof(Emisor.LegalName), "La razón social es obligatoria."));
         }
-        else if (data.RazonSocial.Length > MaxRazonSocialLength)
+        else if (data.LegalName.Length > Emisor.MaxLegalNameLength)
         {
-            errors.Add(new(nameof(Emisor.RazonSocial), $"La razón social no debe exceder {MaxRazonSocialLength} caracteres."));
+            errors.Add(new(nameof(Emisor.LegalName), $"La razón social no debe exceder {Emisor.MaxLegalNameLength} caracteres."));
         }
 
         if (string.IsNullOrEmpty(data.RegimenFiscal))
         {
             errors.Add(new(nameof(Emisor.RegimenFiscal), "El régimen fiscal es obligatorio."));
         }
-        else if (!RegimenFiscalCatalog.Codigos.Contains(data.RegimenFiscal))
+        else if (!RegimenFiscalCatalog.Codes.Contains(data.RegimenFiscal))
         {
             errors.Add(new(nameof(Emisor.RegimenFiscal), "El régimen fiscal no es válido."));
         }
 
-        if (string.IsNullOrEmpty(data.CodigoPostalExpedicion))
+        if (string.IsNullOrEmpty(data.ExpeditionPostalCode))
         {
-            errors.Add(new(nameof(Emisor.CodigoPostalExpedicion), "El código postal de expedición es obligatorio."));
+            errors.Add(new(nameof(Emisor.ExpeditionPostalCode), "El código postal de expedición es obligatorio."));
         }
-        else if (data.CodigoPostalExpedicion.Length != 5 || !data.CodigoPostalExpedicion.All(char.IsAsciiDigit))
+        else if (data.ExpeditionPostalCode.Length != Emisor.PostalCodeLength ||
+                 !data.ExpeditionPostalCode.All(char.IsAsciiDigit))
         {
-            errors.Add(new(nameof(Emisor.CodigoPostalExpedicion), "El código postal de expedición debe tener 5 dígitos."));
+            errors.Add(new(nameof(Emisor.ExpeditionPostalCode), "El código postal de expedición debe tener 5 dígitos."));
         }
 
-        if (string.IsNullOrEmpty(data.Serie))
+        if (data.Serie.Length > Emisor.MaxSerieLength)
         {
-            errors.Add(new(nameof(Emisor.Serie), "La serie es obligatoria."));
-        }
-        else if (data.Serie.Length > MaxSerieLength)
-        {
-            errors.Add(new(nameof(Emisor.Serie), $"La serie no debe exceder {MaxSerieLength} caracteres."));
+            errors.Add(new(nameof(Emisor.Serie), $"La serie no debe exceder {Emisor.MaxSerieLength} caracteres."));
         }
 
         return errors;
+    }
+
+    /// <summary>
+    /// El RFC lleva YYMMDD en las posiciones 4-9 (persona moral) o 5-10 (persona física).
+    /// </summary>
+    private static bool HasValidDatePart(string rfc)
+    {
+        var dateStart = rfc.Length == 12 ? 3 : 4;
+        var month = int.Parse(rfc.AsSpan(dateStart + 2, 2));
+        var day = int.Parse(rfc.AsSpan(dateStart + 4, 2));
+
+        if (month is < 1 or > 12)
+        {
+            return false;
+        }
+
+        // El año de dos dígitos no define el siglo; se usa un año bisiesto para admitir el 29 de febrero.
+        return day >= 1 && day <= DateTime.DaysInMonth(2000, month);
     }
 }

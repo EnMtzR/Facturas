@@ -23,7 +23,7 @@ _Avoid_: línea, partida, producto
 ## Actores
 
 **Emisor**:
-La persona moral a cuyo nombre se emite la **Factura**, con su RFC, régimen fiscal, domicilio y CSD.
+La persona moral a cuyo nombre se emite la **Factura**, con su RFC, régimen fiscal y domicilio fiscal. El CSD no se guarda en la aplicación: vive en el **Proveedor de timbrado** (ver ADR-0002).
 _Avoid_: empresa, contribuyente, issuer
 
 **Cliente**:

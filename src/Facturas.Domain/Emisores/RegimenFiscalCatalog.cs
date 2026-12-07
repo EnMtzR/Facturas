@@ -3,7 +3,7 @@ namespace Facturas.Domain.Emisores;
 /// <summary>
 /// Catálogo c_RegimenFiscal del SAT: los regímenes con los que se puede emitir una factura.
 /// </summary>
-public sealed record RegimenFiscalSat(string Codigo, string Descripcion);
+public sealed record RegimenFiscalSat(string Code, string Description);
 
 public static class RegimenFiscalCatalog
 {
@@ -15,6 +15,7 @@ public static class RegimenFiscalCatalog
         new("606", "Arrendamiento"),
         new("607", "Régimen de Enajenación o Adquisición de Bienes"),
         new("608", "Demás ingresos"),
+        new("609", "Consolidación"),
         new("610", "Residentes en el Extranjero sin Establecimiento Permanente en México"),
         new("611", "Ingresos por Dividendos (socios y accionistas)"),
         new("612", "Personas Físicas con Actividades Empresariales y Profesionales"),
@@ -28,7 +29,10 @@ public static class RegimenFiscalCatalog
         new("624", "Coordinados"),
         new("625", "Régimen de las Actividades Empresariales con ingresos a través de Plataformas Tecnológicas"),
         new("626", "Régimen Simplificado de Confianza"),
+        new("628", "Hidrocarburos"),
+        new("629", "De los Regímenes Fiscales Preferentes y de las Empresas Multinacionales"),
+        new("630", "Enajenación de acciones en bolsa de valores"),
     ];
 
-    public static IReadOnlySet<string> Codigos { get; } = All.Select(r => r.Codigo).ToHashSet(StringComparer.Ordinal);
+    public static IReadOnlySet<string> Codes { get; } = All.Select(r => r.Code).ToHashSet(StringComparer.Ordinal);
 }

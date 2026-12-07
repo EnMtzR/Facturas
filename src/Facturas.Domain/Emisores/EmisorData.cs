@@ -5,7 +5,7 @@ namespace Facturas.Domain.Emisores;
 /// </summary>
 public sealed record EmisorData(
     string Rfc,
-    string RazonSocial,
+    string LegalName,
     string RegimenFiscal,
-    string CodigoPostalExpedicion,
+    string ExpeditionPostalCode,
     string Serie);

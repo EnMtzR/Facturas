@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// La validación vive en el dominio: no generamos reglas implícitas en inglés desde MVC.
+// Servicios de la aplicación.
 builder.Services.AddControllersWithViews(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 
@@ -21,7 +21,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<FacturasDbContext>().Database.Migrate();
 }
 
-// Configure the HTTP request pipeline.
+// Tubería de peticiones HTTP.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");

@@ -24,7 +24,7 @@ public sealed class EmisorPersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task Repository_has_no_emitter_before_configuration()
+    public async Task Repository_has_no_emisor_before_configuration()
     {
         await using var context = await MigratedContextAsync();
         var repository = new EfEmisorRepository(context);
@@ -33,7 +33,7 @@ public sealed class EmisorPersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task Saved_emitter_survives_an_application_restart()
+    public async Task Saved_emisor_survives_an_application_restart()
     {
         var emisor = Emisor.Create(ValidData()).Value!;
         await using (var context = await MigratedContextAsync())
@@ -46,14 +46,14 @@ public sealed class EmisorPersistenceTests : IDisposable
 
         Assert.NotNull(reloaded);
         Assert.Equal("ABC120101AB1", reloaded.Rfc);
-        Assert.Equal("Distribuidora del Norte, S.A. de C.V.", reloaded.RazonSocial);
+        Assert.Equal("Distribuidora del Norte, S.A. de C.V.", reloaded.LegalName);
         Assert.Equal("601", reloaded.RegimenFiscal);
-        Assert.Equal("64000", reloaded.CodigoPostalExpedicion);
+        Assert.Equal("64000", reloaded.ExpeditionPostalCode);
         Assert.Equal("F", reloaded.Serie);
     }
 
     [Fact]
-    public async Task Saving_the_emitter_again_updates_the_single_row()
+    public async Task Saving_the_emisor_again_updates_the_single_row()
     {
         var emisor = Emisor.Create(ValidData()).Value!;
         await using (var context = await MigratedContextAsync())
@@ -65,14 +65,14 @@ public sealed class EmisorPersistenceTests : IDisposable
         {
             var repository = new EfEmisorRepository(context);
             var saved = await repository.GetAsync();
-            saved!.Update(ValidData() with { RazonSocial = "Distribuidora del Sur", Serie = "G" });
+            saved!.Update(ValidData() with { LegalName = "Distribuidora del Sur", Serie = "G" });
             await repository.SaveAsync(saved);
         }
 
         await using var restartedContext = NewContext();
         var reloaded = await new EfEmisorRepository(restartedContext).GetAsync();
 
-        Assert.Equal("Distribuidora del Sur", reloaded!.RazonSocial);
+        Assert.Equal("Distribuidora del Sur", reloaded!.LegalName);
         Assert.Equal("G", reloaded.Serie);
         Assert.Equal(1, await restartedContext.Emisores.CountAsync());
     }
@@ -106,8 +106,8 @@ public sealed class EmisorPersistenceTests : IDisposable
 
     private static EmisorData ValidData() => new(
         Rfc: "ABC120101AB1",
-        RazonSocial: "Distribuidora del Norte, S.A. de C.V.",
+        LegalName: "Distribuidora del Norte, S.A. de C.V.",
         RegimenFiscal: "601",
-        CodigoPostalExpedicion: "64000",
+        ExpeditionPostalCode: "64000",
         Serie: "F");
 }
