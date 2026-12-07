@@ -79,6 +79,36 @@ public class FactorApplicationTests
     }
 
     [Fact]
+    public void A_price_corrected_before_applying_the_factor_is_the_one_used()
+    {
+        var draft = DraftInvoice.Create(CreatedAt, DraftOrigin.Cfdi, 1.35m);
+        var concept = draft.AddConcept(new DraftConceptData("43221703", "H87", "Antena", 1m, 10m, 0.16m)).Value!;
+
+        draft.UpdateConcept(concept.Id, new DraftConceptData("43221703", "H87", "Antena", 1m, 20m, 0.16m));
+        draft.ApplyFactor();
+
+        Assert.Equal(20m, concept.OriginalUnitValue);
+        Assert.Equal(27m, concept.UnitValue);
+    }
+
+    [Fact]
+    public void Editing_a_line_after_applying_the_factor_keeps_the_original_value()
+    {
+        var draft = DraftInvoice.Create(CreatedAt, DraftOrigin.Cfdi, 1.35m);
+        var concept = draft.AddConcept(new DraftConceptData(
+            "43221703", "H87", "Antena", 6m, 23.706897m, 0.16m)).Value!;
+        draft.ApplyFactor();
+
+        var errors = draft.UpdateConcept(concept.Id, new DraftConceptData(
+            "43221703", "H87", "Antena", 7m, 32.1m, 0.16m));
+
+        Assert.Empty(errors);
+        Assert.Equal(32.1m, concept.UnitValue);
+        Assert.Equal(23.706897m, concept.OriginalUnitValue);
+        Assert.Equal(224.70m, concept.Amount);
+    }
+
+    [Fact]
     public void Applying_the_factor_twice_is_rejected_and_keeps_the_applied_values()
     {
         var draft = DraftInvoice.Create(CreatedAt, DraftOrigin.Cfdi, 1.35m);

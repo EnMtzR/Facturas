@@ -6,11 +6,6 @@ namespace Facturas.Domain.Configuracion;
 /// </summary>
 public sealed class Factor
 {
-    /// <summary>
-    /// Valor inicial mientras la persona configura el Factor en la aplicación.
-    /// </summary>
-    public const decimal DefaultValue = 1.35m;
-
     public int Id { get; private set; }
 
     public decimal Value { get; private set; }
@@ -25,12 +20,6 @@ public sealed class Factor
         var errors = factor.Update(value);
         return errors.Count == 0 ? Result<Factor>.Success(factor) : Result<Factor>.Failure(errors);
     }
-
-    /// <summary>
-    /// Devuelve el valor vigente sin persistir, para mostrar el Factor antes de que
-    /// exista una configuración guardada.
-    /// </summary>
-    public static Factor Default() => new() { Value = DefaultValue };
 
     /// <summary>
     /// Valida y aplica el nuevo valor. Si hay errores, conserva el anterior.

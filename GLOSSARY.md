@@ -59,5 +59,5 @@ _Avoid_: exclusión, bloqueo, filtro
 ## Cálculo
 
 **Factor**:
-Multiplicador único y global que, cuando el usuario lo activa en un **Borrador de factura**, se aplica al valor unitario de cada **Concepto** proveniente de un **CFDI de origen**. El resultado se redondea hacia arriba a una décima de peso. Una vez aplicado a un borrador de origen XML, no se retira. Nunca aplica a la captura manual.
+Multiplicador único y global que, cuando el usuario lo activa en un **Borrador de factura** de origen XML, se aplica al valor unitario de cada **Concepto**, incluidas las líneas agregadas a mano. El resultado se redondea hacia arriba a una décima de peso. Una vez aplicado a un borrador de origen XML, no se retira. Nunca aplica a un **Borrador de factura** de captura manual.
 _Avoid_: margen, markup, utilidad, porcentaje

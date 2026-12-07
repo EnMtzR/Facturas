@@ -27,6 +27,8 @@ public sealed class DraftInvoice
 
     public bool IsFactorApplied { get; private set; }
 
+    public bool IsFromCfdi => Origin == DraftOrigin.Cfdi;
+
     public IReadOnlyList<DraftConcept> Concepts => _concepts;
 
     public decimal Subtotal => _concepts.Sum(line => line.Amount);
@@ -83,9 +85,9 @@ public sealed class DraftInvoice
             return result;
         }
 
-        if (IsFactorApplied)
+        if (IsFactorApplied && FactorValue is decimal factor)
         {
-            result.Value!.ApplyFactor(FactorValue!.Value);
+            result.Value!.ApplyFactor(factor);
         }
 
         _concepts.Add(result.Value!);
@@ -98,7 +100,7 @@ public sealed class DraftInvoice
     /// </summary>
     public Result<DraftInvoice> ApplyFactor()
     {
-        if (Origin != DraftOrigin.Cfdi)
+        if (!IsFromCfdi)
         {
             return Result<DraftInvoice>.Failure(
                 [new(nameof(Origin), "El Factor solo aplica a borradores de origen XML.")]);
@@ -133,7 +135,7 @@ public sealed class DraftInvoice
             return [new("conceptId", "El Concepto ya no existe en el borrador.")];
         }
 
-        return concept.Update(data);
+        return concept.Update(data, keepOriginalUnitValue: IsFactorApplied);
     }
 
     public bool RemoveConcept(Guid conceptId)

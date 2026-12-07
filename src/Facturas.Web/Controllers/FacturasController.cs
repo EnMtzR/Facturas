@@ -45,15 +45,7 @@ public class FacturasController(
             return RedirectToAction(nameof(Index));
         }
 
-        using var stream = file.OpenReadStream();
-        var parsed = CfdiParser.Parse(stream);
-        if (!parsed.IsSuccess)
-        {
-            SetLoadError(parsed.Errors);
-            return RedirectToAction(nameof(Index));
-        }
-
-        var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
+        var imported = await ImportCfdiAsync(file, cancellationToken);
         if (!imported.IsSuccess)
         {
             SetLoadError(imported.Errors);
@@ -107,7 +99,7 @@ public class FacturasController(
             return NotFound();
         }
 
-        if (draft.Origin != DraftOrigin.Cfdi)
+        if (!draft.IsFromCfdi)
         {
             TempData["Error"] = "Solo los borradores de origen XML se pueden recargar desde un CFDI.";
             return RedirectToAction(nameof(Edit), new { id });
@@ -119,15 +111,7 @@ public class FacturasController(
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        using var stream = file.OpenReadStream();
-        var parsed = CfdiParser.Parse(stream);
-        if (!parsed.IsSuccess)
-        {
-            SetLoadError(parsed.Errors);
-            return RedirectToAction(nameof(Edit), new { id });
-        }
-
-        var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
+        var imported = await ImportCfdiAsync(file, cancellationToken);
         if (!imported.IsSuccess)
         {
             SetLoadError(imported.Errors);
@@ -361,6 +345,17 @@ public class FacturasController(
     {
         var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
         return invoice is null ? NotFound() : View(invoice);
+    }
+
+    private async Task<Result<CfdiImportResult>> ImportCfdiAsync(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        using var stream = file.OpenReadStream();
+        var parsed = CfdiParser.Parse(stream);
+        return parsed.IsSuccess
+            ? await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken)
+            : Result<CfdiImportResult>.Failure(parsed.Errors);
     }
 
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>

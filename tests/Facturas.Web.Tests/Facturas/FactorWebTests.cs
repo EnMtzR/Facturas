@@ -20,7 +20,7 @@ public class FactorWebTests
         var page = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Configuracion"));
         Assert.Contains("Factor", page);
         Assert.Contains("name=\"Value\"", page);
-        Assert.Contains("1.35", page);
+        Assert.Contains("Todavía no hay Factor configurado.", page);
 
         var response = await PostFormAsync(client, "/Configuracion", "/Configuracion", new()
         {
@@ -67,6 +67,34 @@ public class FactorWebTests
         Assert.DoesNotContain("Aplicar el Factor", manualEditor);
         Assert.DoesNotContain("name=\"applyFactor\"", manualEditor);
         Assert.DoesNotContain("Recargar CFDI de origen", manualEditor);
+    }
+
+    [Fact]
+    public async Task An_xml_draft_without_a_configured_factor_has_no_checkbox_and_points_to_configuration()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena" ValorUnitario="10">
+              <cfdi:Impuestos>
+                <cfdi:Traslados>
+                  <cfdi:Traslado Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" />
+                </cfdi:Traslados>
+              </cfdi:Impuestos>
+            </cfdi:Concepto>
+            """);
+
+        var draftId = DraftIdFrom(await UploadAsync(client, xml));
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+
+        Assert.Contains("Falta configurar el <strong>Factor</strong>", html);
+        Assert.Contains("/Configuracion", html);
+        Assert.DoesNotContain("name=\"applyFactor\"", html);
+
+        var draft = await GetDraftAsync(factory, draftId);
+        Assert.True(draft.IsFromCfdi);
+        Assert.Null(draft.FactorValue);
     }
 
     [Fact]

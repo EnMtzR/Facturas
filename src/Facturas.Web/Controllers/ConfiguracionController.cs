@@ -13,7 +13,7 @@ public class ConfiguracionController(IFactorRepository factorRepository) : Contr
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        var factor = await factorRepository.GetAsync(cancellationToken) ?? Factor.Default();
+        var factor = await factorRepository.GetAsync(cancellationToken);
         return View(FactorFormModel.From(factor));
     }
 

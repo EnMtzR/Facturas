@@ -37,6 +37,8 @@ namespace Facturas.Web.Data.Migrations
                 nullable: false,
                 defaultValue: false);
 
+            // Los borradores creados antes de esta entrega no guardaban su origen. Se dejan
+            // como captura manual para no ofrecer el Factor sobre borradores ya en curso.
             migrationBuilder.AddColumn<int>(
                 name: "Origin",
                 table: "BorradoresFactura",

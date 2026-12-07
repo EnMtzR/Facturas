@@ -36,9 +36,4 @@ public class FactorTests
         Assert.Equal(1.35m, factor.Value);
     }
 
-    [Fact]
-    public void Default_is_the_value_shown_before_the_factor_is_configured()
-    {
-        Assert.Equal(1.35m, Factor.Default().Value);
-    }
 }

@@ -28,7 +28,7 @@ Cada Producto se puede marcar en **Lista negra** desde la lista, desde su pantal
 
 ## Factor
 
-En **Configuración** se captura el valor único del **Factor**: el multiplicador que se aplica al valor unitario de los Conceptos de un Borrador de factura de origen XML. Un cambio de Factor aplica solo a los borradores nuevos; los borradores y facturas que ya existen conservan el valor con el que nacieron.
+En **Configuración** se captura el valor único del **Factor**: el multiplicador que se aplica al valor unitario de los Conceptos de un Borrador de factura de origen XML. Un cambio de Factor aplica solo a los borradores nuevos; los borradores y facturas que ya existen conservan el valor con el que nacieron. Mientras no se configure, los borradores de origen XML no ofrecen la casilla para aplicarlo.
 
 En el editor de un borrador de origen XML aparece una casilla con el valor vigente del Factor. Al marcarla, el valor unitario de todos los Conceptos —incluidos los agregados a mano— se multiplica por el Factor y se redondea hacia arriba a una décima de peso; el importe se reconstruye como cantidad × valor unitario. La casilla no existe en la captura manual y, una vez aplicada, no se puede desmarcar. La única salida es **Recargar XML y descartar borrador**, que reemplaza el borrador por uno nuevo cargado desde el archivo.
 

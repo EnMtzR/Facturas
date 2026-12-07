@@ -73,7 +73,7 @@ public sealed class DraftConcept
     /// <summary>
     /// Valida y aplica los datos. Si hay errores, la partida conserva sus valores anteriores.
     /// </summary>
-    internal IReadOnlyList<ValidationError> Update(DraftConceptData data)
+    internal IReadOnlyList<ValidationError> Update(DraftConceptData data, bool keepOriginalUnitValue = false)
     {
         var normalized = Normalize(data);
         var errors = Validate(normalized);
@@ -88,7 +88,11 @@ public sealed class DraftConcept
         Unit = normalized.Unit;
         Quantity = normalized.Quantity;
         UnitValue = normalized.UnitValue;
-        OriginalUnitValue = normalized.UnitValue;
+        if (!keepOriginalUnitValue)
+        {
+            OriginalUnitValue = normalized.UnitValue;
+        }
+
         TaxRate = normalized.TaxRate;
         return errors;
     }

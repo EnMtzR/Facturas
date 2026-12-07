@@ -8,5 +8,5 @@ public sealed class FactorFormModel
     [Display(Name = "Factor")]
     public decimal? Value { get; set; }
 
-    public static FactorFormModel From(Factor factor) => new() { Value = factor.Value };
+    public static FactorFormModel From(Factor? factor) => new() { Value = factor?.Value };
 }

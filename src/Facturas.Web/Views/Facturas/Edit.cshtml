@@ -59,12 +59,20 @@
     </div>
 </div>
 
-@if (Model.Draft.Origin == DraftOrigin.Cfdi)
+@if (Model.Draft.IsFromCfdi)
 {
     <div class="card mb-4">
         <div class="card-header">Factor</div>
         <div class="card-body">
-            @if (Model.Draft.IsFactorApplied)
+            @if (Model.Draft.FactorValue is null)
+            {
+                <p class="mb-0">
+                    Falta configurar el <strong>Factor</strong>.
+                    <a asp-controller="Configuracion" asp-action="Index">Configúralo</a> antes de
+                    aplicarlo a este borrador.
+                </p>
+            }
+            else if (Model.Draft.IsFactorApplied)
             {
                 <div class="form-check">
                     <input class="form-check-input" type="checkbox" id="factorApplied" checked disabled />

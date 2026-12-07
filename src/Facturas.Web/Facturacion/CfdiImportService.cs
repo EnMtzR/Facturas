@@ -93,8 +93,9 @@ public sealed class CfdiImportService(
         }
 
         // El Factor vigente se guarda en el borrador para que un cambio posterior en la
-        // configuración solo afecte a los borradores nuevos.
-        var factor = (await factorRepository.GetAsync(cancellationToken))?.Value ?? Factor.DefaultValue;
+        // configuración solo afecte a los borradores nuevos. Sin configuración queda nulo y
+        // el borrador no ofrece la casilla hasta que se configure.
+        var factor = (await factorRepository.GetAsync(cancellationToken))?.Value;
         var draft = await draftRepository.CreateAsync(DraftOrigin.Cfdi, factor, cancellationToken);
         foreach (var concept in draftConcepts)
         {
