@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sat.gob.mx/cfd/4 http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd" Version="4.0" Serie="LM" Folio="109359" Fecha="2026-11-27T11:57:39" Sello="000==" FormaPago="03" NoCertificado="00001000000000068920" Certificado="000=" SubTotal="3959.49" Descuento="0" Moneda="MXN" TipoCambio="1" Total="4592.99" TipoDeComprobante="I" Exportacion="01" MetodoPago="PUE" LugarExpedicion="42000">
+  <cfdi:Emisor Rfc="ABC000000000" Nombre="XXXXXXXX XXXXXXXXX" RegimenFiscal="601" />
+  <cfdi:Receptor Rfc="ABC000000000" Nombre="XXXXXXXX XXXXXXX XXXXXXX" DomicilioFiscalReceptor="2034026" RegimenFiscalReceptor="612" UsoCFDI="G01" />
+  <cfdi:Conceptos>
+    <cfdi:Concepto ClaveProdServ="30181804" NoIdentificacion="01509" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA SVX FREGADERO PALANCA C/FLEX NEGRA 82014N" ValorUnitario="145.61" Importe="436.83" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="436.83" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="69.89" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23271701" NoIdentificacion="01615" Cantidad="4" ClaveUnidad="H87" Unidad="Pieza" Descripcion="BOQUILLA FUMETAX SOPLETE METAL/LATON 1/4 VUELTA  44002" ValorUnitario="50" Importe="200.00" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="200.00" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="32.00" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23241615" NoIdentificacion="01491" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA SOLVEX FREGADERO FLEXIBLE PALANCAS 80013" ValorUnitario="151.28" Importe="453.84" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="453.84" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="72.61" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23241615" NoIdentificacion="00595" Cantidad="2" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA P/FREGADERO SOLVEX QUEEN SS8808/SP80006" ValorUnitario="111.65" Importe="223.30" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="223.30" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="35.73" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23241615" NoIdentificacion="01544" Cantidad="2" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA SIFLUSS FREGADERO PALANCA MODERNA 800806" ValorUnitario="198.27" Importe="396.54" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="396.54" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="63.45" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="78101802" NoIdentificacion="00165" Cantidad="1" ClaveUnidad="H87" Unidad="Pieza" Descripcion="GASTOS DE ENVIO POR CAJA ODM" ValorUnitario="198.27" Importe="198.27" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="198.27" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="31.72" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="30181804" NoIdentificacion="01679" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA BASIC FREGADERO CROMO PALANCA PATOA SF-82015" ValorUnitario="137.77" Importe="413.31" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="413.31" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="66.13" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23241615" NoIdentificacion="01700" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA FREGADERO SOLVEX PALANCAS SF-82006" ValorUnitario="139.48" Importe="418.44" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="418.44" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="66.95" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="40173508" NoIdentificacion="01480" Cantidad="5" ClaveUnidad="H87" Unidad="Pieza" Descripcion="TAPON PUSH UNIVERSAL P/CESP.LAVABO ABS CROMADO 70021" ValorUnitario="16.38" Importe="81.90" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="81.90" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="13.10" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="30181800" NoIdentificacion="00550" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="JUEGO MANERALES P/REGADERA ACRILICO TRANSP 40014/70077" ValorUnitario="55.6" Importe="166.80" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="166.80" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="26.69" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="23241615" NoIdentificacion="01532" Cantidad="2" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA FONTHY FREGADERO MANZANA 500280" ValorUnitario="159.92" Importe="319.84" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="319.84" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="51.17" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="30181804" NoIdentificacion="00945" Cantidad="2" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA P/LAVABO OXXO MANERAL PIRULI CUERPO ZAMAC SP40001-2" ValorUnitario="103.45" Importe="206.90" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="206.90" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="33.10" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+    <cfdi:Concepto ClaveProdServ="30181804" NoIdentificacion="01626" Cantidad="3" ClaveUnidad="H87" Unidad="Pieza" Descripcion="MEZCLADORA FONTHY MONOMANDO FREGADERO FLEX NEGRO 500626" ValorUnitario="147.84" Importe="443.52" Descuento="0" ObjetoImp="02">
+      <cfdi:Impuestos>
+        <cfdi:Traslados>
+          <cfdi:Traslado Base="443.52" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="70.96" />
+        </cfdi:Traslados>
+      </cfdi:Impuestos>
+    </cfdi:Concepto>
+  </cfdi:Conceptos>
+  <cfdi:Impuestos TotalImpuestosTrasladados="633.50">
+    <cfdi:Traslados>
+      <cfdi:Traslado Base="3959.49" Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="633.50" />
+    </cfdi:Traslados>
+  </cfdi:Impuestos>
+  <cfdi:Complemento>
+    <tfd:TimbreFiscalDigital xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xsi:schemaLocation="http://www.sat.gob.mx/TimbreFiscalDigital http://www.sat.gob.mx/sitio_internet/cfd/TimbreFiscalDigital/TimbreFiscalDigitalv11.xsd" Version="1.1" UUID="X0000X-3B99-4CA8-99B2-BXX00X036EC" FechaTimbrado="2026-11-27T11:57:42" RfcProvCertif="ABC00000" SelloCFD="000==" NoCertificadoSAT="0000100000000964008" SelloSAT="000==" />
+  </cfdi:Complemento>
+</cfdi:Comprobante>
