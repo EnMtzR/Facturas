@@ -15,6 +15,55 @@ public class ProductosController(IProductoRepository productoRepository) : Contr
         return View(productos);
     }
 
+    /// <summary>
+    /// Vista filtrada: solo los Productos que no se facturan.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> Blacklist(CancellationToken cancellationToken)
+    {
+        var productos = await productoRepository.ListAsync(
+            isBlacklisted: true,
+            cancellationToken: cancellationToken);
+        return View(productos);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetBlacklist(
+        int id,
+        bool blacklisted,
+        string? returnTo,
+        CancellationToken cancellationToken)
+    {
+        var producto = await productoRepository.GetAsync(id, cancellationToken);
+        if (producto is null)
+        {
+            return NotFound();
+        }
+
+        if (blacklisted)
+        {
+            producto.AddToBlacklist();
+        }
+        else
+        {
+            producto.RemoveFromBlacklist();
+        }
+
+        await productoRepository.SaveAsync(producto, cancellationToken);
+
+        TempData["Success"] = blacklisted
+            ? "El Producto se marcó en lista negra."
+            : "El Producto se quitó de la lista negra.";
+
+        return returnTo switch
+        {
+            "blacklist" => RedirectToAction(nameof(Blacklist)),
+            "edit" => RedirectToAction(nameof(Edit), new { id }),
+            _ => RedirectToAction(nameof(Index)),
+        };
+    }
+
     [HttpGet]
     public IActionResult Create() => View(new ProductoFormModel());
 
@@ -67,6 +116,7 @@ public class ProductosController(IProductoRepository productoRepository) : Contr
             return NotFound();
         }
 
+        model.IsBlacklisted = producto.IsBlacklisted;
         var duplicate = await productoRepository.GetBySkuAsync(model.Sku, cancellationToken);
         if (duplicate is not null && duplicate.Id != id)
         {

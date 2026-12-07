@@ -85,4 +85,44 @@ public class ProductoTests
         Assert.Equal("43221703", producto.ProductSatKey);
         Assert.Equal("Antena para TV de PVC modelo T 3 mts", producto.Description);
     }
+
+    [Fact]
+    public void A_new_producto_is_not_in_the_blacklist()
+    {
+        var producto = Producto.Create(ValidData()).Value!;
+
+        Assert.False(producto.IsBlacklisted);
+    }
+
+    [Fact]
+    public void AddToBlacklist_marks_the_producto()
+    {
+        var producto = Producto.Create(ValidData()).Value!;
+
+        producto.AddToBlacklist();
+
+        Assert.True(producto.IsBlacklisted);
+    }
+
+    [Fact]
+    public void RemoveFromBlacklist_unmarks_the_producto()
+    {
+        var producto = Producto.Create(ValidData()).Value!;
+        producto.AddToBlacklist();
+
+        producto.RemoveFromBlacklist();
+
+        Assert.False(producto.IsBlacklisted);
+    }
+
+    [Fact]
+    public void Updating_fiscal_data_keeps_the_blacklist_state()
+    {
+        var producto = Producto.Create(ValidData()).Value!;
+        producto.AddToBlacklist();
+
+        producto.Update(ValidData() with { Description = "Otra descripción" });
+
+        Assert.True(producto.IsBlacklisted);
+    }
 }

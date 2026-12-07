@@ -50,6 +50,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         producto.Property(p => p.UnitKey).HasMaxLength(Producto.MaxUnitKeyLength).IsRequired();
         producto.Property(p => p.Description).HasMaxLength(Producto.MaxDescriptionLength).IsRequired();
         producto.Property(p => p.Unit).HasMaxLength(Producto.MaxUnitLength).IsRequired();
+        producto.Property(p => p.IsBlacklisted).IsRequired();
 
         var draft = modelBuilder.Entity<DraftInvoiceRecord>();
         draft.ToTable("BorradoresFactura");

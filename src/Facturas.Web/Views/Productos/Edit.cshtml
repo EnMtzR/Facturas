@@ -11,3 +11,21 @@
     <button type="submit" class="btn btn-primary">Guardar</button>
     <a class="btn btn-outline-secondary" asp-action="Index">Cancelar</a>
 </form>
+
+<div class="col-lg-8 mt-4">
+    <h2 class="h5">Lista negra</h2>
+    <p class="text-muted">
+        Un Producto en lista negra no se factura nunca y no aparece en el selector de la factura manual.
+        @if (Model.IsBlacklisted)
+        {
+            <span class="badge text-bg-danger">En lista negra</span>
+        }
+    </p>
+    <form asp-action="SetBlacklist" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" name="blacklisted" value="@(Model.IsBlacklisted ? "false" : "true")" />
+        <input type="hidden" name="returnTo" value="edit" />
+        <button type="submit" class="btn @(Model.IsBlacklisted ? "btn-outline-success" : "btn-outline-danger")">
+            @(Model.IsBlacklisted ? "Quitar de lista negra" : "Marcar en lista negra")
+        </button>
+    </form>
+</div>

@@ -5,10 +5,18 @@ namespace Facturas.Web.Data;
 
 public sealed class EfProductoRepository(FacturasDbContext context) : IProductoRepository
 {
-    public async Task<IReadOnlyList<Producto>> ListAsync(string? search = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Producto>> ListAsync(
+        string? search = null,
+        bool? isBlacklisted = null,
+        CancellationToken cancellationToken = default)
     {
-        var productos = await context.Productos
-            .AsNoTracking()
+        var query = context.Productos.AsNoTracking();
+        if (isBlacklisted is bool blacklisted)
+        {
+            query = query.Where(producto => producto.IsBlacklisted == blacklisted);
+        }
+
+        var productos = await query
             .OrderBy(producto => producto.Sku)
             .ToListAsync(cancellationToken);
 

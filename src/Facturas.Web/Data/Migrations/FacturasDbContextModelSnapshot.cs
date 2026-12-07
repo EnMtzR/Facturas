@@ -157,6 +157,9 @@ namespace Facturas.Web.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsBlacklisted")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ProductSatKey")
                         .IsRequired()
                         .HasMaxLength(8)

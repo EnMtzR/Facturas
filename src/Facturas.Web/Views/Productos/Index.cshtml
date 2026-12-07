@@ -5,7 +5,10 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Productos</h1>
-    <a class="btn btn-primary" asp-action="Create">Nuevo Producto</a>
+    <div>
+        <a class="btn btn-outline-secondary" asp-action="Blacklist">Lista negra</a>
+        <a class="btn btn-primary" asp-action="Create">Nuevo Producto</a>
+    </div>
 </div>
 
 @if (TempData["Success"] is string success)
@@ -29,6 +32,7 @@ else
                 <th>Clave de unidad</th>
                 <th>Unidad</th>
                 <th>Descripción</th>
+                <th>Lista negra</th>
                 <th></th>
             </tr>
         </thead>
@@ -41,8 +45,25 @@ else
                     <td>@producto.UnitKey</td>
                     <td>@producto.Unit</td>
                     <td>@producto.Description</td>
-                    <td class="text-end">
+                    <td>
+                        @if (producto.IsBlacklisted)
+                        {
+                            <span class="badge text-bg-danger">Sí</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">No</span>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@producto.Id">Editar</a>
+                        <form asp-action="SetBlacklist" asp-route-id="@producto.Id" method="post" class="d-inline">
+                            <input type="hidden" name="blacklisted" value="@(producto.IsBlacklisted ? "false" : "true")" />
+                            <input type="hidden" name="returnTo" value="index" />
+                            <button type="submit" class="btn btn-sm @(producto.IsBlacklisted ? "btn-outline-success" : "btn-outline-danger")">
+                                @(producto.IsBlacklisted ? "Quitar de lista negra" : "Marcar en lista negra")
+                            </button>
+                        </form>
                     </td>
                 </tr>
             }

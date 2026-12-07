@@ -45,7 +45,10 @@ public class FacturasController(
         }
 
         var clientes = await clienteRepository.ListAsync(cancellationToken);
-        var productos = await productoRepository.ListAsync(search, cancellationToken);
+        var productos = await productoRepository.ListAsync(
+            search,
+            isBlacklisted: false,
+            cancellationToken);
         var emisor = await emisorRepository.GetAsync(cancellationToken);
 
         return View("Edit", new DraftEditorViewModel
@@ -96,6 +99,12 @@ public class FacturasController(
         if (producto is null)
         {
             TempData["Error"] = "Selecciona un Producto del catálogo.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        if (producto.IsBlacklisted)
+        {
+            TempData["Error"] = "El Producto está en lista negra y no se puede facturar.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 

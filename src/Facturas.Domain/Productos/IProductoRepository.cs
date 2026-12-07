@@ -6,9 +6,12 @@ namespace Facturas.Domain.Productos;
 public interface IProductoRepository
 {
     /// <summary>
-    /// Lista los productos, opcionalmente filtrados por SKU o descripción.
+    /// Lista los productos, opcionalmente filtrados por SKU o descripción y por su estado de lista negra.
     /// </summary>
-    Task<IReadOnlyList<Producto>> ListAsync(string? search = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Producto>> ListAsync(
+        string? search = null,
+        bool? isBlacklisted = null,
+        CancellationToken cancellationToken = default);
 
     Task<Producto?> GetAsync(int id, CancellationToken cancellationToken = default);
 

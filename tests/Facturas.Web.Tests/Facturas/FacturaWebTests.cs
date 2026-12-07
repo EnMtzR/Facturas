@@ -95,6 +95,42 @@ public class FacturaWebTests
     }
 
     [Fact]
+    public async Task Blacklisted_productos_do_not_appear_in_the_manual_invoice_selector()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SeedProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
+        await SeedProductoAsync(factory, sku: "BATERIA", description: "Batería recargable", blacklisted: true);
+        var draftId = await CreateDraftAsync(client);
+
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+
+        Assert.Contains("MARTILLO — Martillo de acero", html);
+        Assert.DoesNotContain("BATERIA — Batería recargable", html);
+    }
+
+    [Fact]
+    public async Task Posting_a_blacklisted_producto_as_a_concept_is_rejected()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var producto = await SeedProductoAsync(factory, blacklisted: true);
+        var draftId = await CreateDraftAsync(client);
+
+        var response = await PostFormAsync(client, $"/Facturas/AddConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
+        {
+            ["NewConcept.ProductoId"] = producto.Id.ToString(),
+            ["NewConcept.Quantity"] = "1",
+            ["NewConcept.UnitValue"] = "100",
+        });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("El Producto está en lista negra y no se puede facturar.", html);
+        Assert.Contains("El borrador no tiene Conceptos", html);
+    }
+
+    [Fact]
     public async Task Adding_a_concept_from_the_catalog_preloads_product_fiscal_data_and_keeps_quantity_and_price_editable()
     {
         await using var factory = new FacturasWebFactory();
@@ -319,7 +355,8 @@ public class FacturaWebTests
         string sku = "MARTILLO",
         string description = "Martillo de acero",
         string productSatKey = "01010101",
-        string unitKey = "H87")
+        string unitKey = "H87",
+        bool blacklisted = false)
     {
         using var scope = factory.Services.CreateScope();
         var producto = Producto.Create(new ProductoData(
@@ -328,6 +365,11 @@ public class FacturaWebTests
             UnitKey: unitKey,
             Description: description,
             Unit: "Pieza")).Value!;
+        if (blacklisted)
+        {
+            producto.AddToBlacklist();
+        }
+
         await scope.ServiceProvider.GetRequiredService<IProductoRepository>().SaveAsync(producto);
         return producto;
     }
