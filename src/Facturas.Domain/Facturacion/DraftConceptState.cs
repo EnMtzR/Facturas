@@ -10,4 +10,5 @@ public sealed record DraftConceptState(
     string Description,
     decimal Quantity,
     decimal UnitValue,
-    decimal TaxRate);
+    decimal TaxRate,
+    string Unit = "");

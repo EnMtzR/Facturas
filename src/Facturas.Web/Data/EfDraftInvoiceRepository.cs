@@ -60,6 +60,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
             existing.ProductSatKey = line.ProductSatKey;
             existing.UnitKey = line.UnitKey;
             existing.Description = line.Description;
+            existing.Unit = line.Unit;
             existing.Quantity = line.Quantity;
             existing.UnitValue = line.UnitValue;
             existing.TaxRate = line.TaxRate;
@@ -95,7 +96,8 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.Description,
                 line.Quantity,
                 line.UnitValue,
-                line.TaxRate)));
+                line.TaxRate,
+                line.Unit)));
 
     private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {
@@ -103,6 +105,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         ProductSatKey = line.ProductSatKey,
         UnitKey = line.UnitKey,
         Description = line.Description,
+        Unit = line.Unit,
         Quantity = line.Quantity,
         UnitValue = line.UnitValue,
         TaxRate = line.TaxRate,

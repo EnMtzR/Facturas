@@ -215,6 +215,11 @@ namespace Facturas.Web.Data.Migrations
                         .HasPrecision(5, 4)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("UnitKey")
                         .IsRequired()
                         .HasMaxLength(20)

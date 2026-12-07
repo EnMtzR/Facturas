@@ -31,6 +31,8 @@ public sealed class DraftConceptRecord
 
     public string Description { get; set; } = string.Empty;
 
+    public string Unit { get; set; } = string.Empty;
+
     public decimal Quantity { get; set; }
 
     public decimal UnitValue { get; set; }

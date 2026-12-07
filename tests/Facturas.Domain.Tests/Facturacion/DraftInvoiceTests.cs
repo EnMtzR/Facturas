@@ -20,6 +20,17 @@ public class DraftInvoiceTests
     }
 
     [Fact]
+    public void AddConcept_keeps_the_unit_from_the_product()
+    {
+        var draft = DraftInvoice.Create(CreatedAt);
+
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, Unit: " Pieza "));
+
+        var concept = Assert.Single(draft.Concepts);
+        Assert.Equal("Pieza", concept.Unit);
+    }
+
+    [Fact]
     public void Adding_a_second_concept_adds_its_rounded_amounts_to_the_totals()
     {
         var draft = DraftInvoice.Create(CreatedAt);

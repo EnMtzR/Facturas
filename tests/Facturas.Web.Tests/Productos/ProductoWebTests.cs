@@ -70,6 +70,36 @@ public class ProductoWebTests
     }
 
     [Fact]
+    public async Task Editing_a_producto_to_an_existing_sku_is_rejected_with_a_spanish_message()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var first = await FormWithTokenAsync(client, "/Productos/Create");
+        await client.PostAsync("/Productos/Create", new FormUrlEncodedContent(first));
+
+        var second = await FormWithTokenAsync(client, "/Productos/Create");
+        second["Sku"] = "BATERIA";
+        second["Description"] = "Batería recargable";
+        await client.PostAsync("/Productos/Create", new FormUrlEncodedContent(second));
+
+        var listHtml = await client.GetStringAsync("/Productos");
+        var editPaths = Regex.Matches(listHtml, "/Productos/Edit/(\\d+)");
+        Assert.Equal(2, editPaths.Count);
+        var editPath = editPaths[1].Value;
+
+        var form = await FormWithTokenAsync(client, editPath);
+        form["Sku"] = "  ant2  ";
+        var post = await client.PostAsync(editPath, new FormUrlEncodedContent(form));
+
+        Assert.Equal(HttpStatusCode.OK, post.StatusCode);
+        var html = await HtmlTest.ReadHtmlAsync(post);
+        Assert.Contains("Ya existe un Producto con el SKU ANT2.", html);
+
+        var list = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Productos"));
+        Assert.Contains("BATERIA", list);
+    }
+
+    [Fact]
     public async Task Editing_a_producto_updates_every_field()
     {
         await using var factory = new FacturasWebFactory();

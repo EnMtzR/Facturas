@@ -9,4 +9,5 @@ public sealed record DraftConceptData(
     string Description,
     decimal Quantity,
     decimal UnitValue,
-    decimal TaxRate = DraftConcept.DefaultTaxRate);
+    decimal TaxRate = DraftConcept.DefaultTaxRate,
+    string Unit = "");

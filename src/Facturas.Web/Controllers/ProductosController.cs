@@ -2,6 +2,7 @@ using Facturas.Domain;
 using Facturas.Domain.Productos;
 using Facturas.Web.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Facturas.Web.Controllers;
 
@@ -35,7 +36,11 @@ public class ProductosController(IProductoRepository productoRepository) : Contr
             return View(model);
         }
 
-        await productoRepository.SaveAsync(producto, cancellationToken);
+        if (!await TrySaveAsync(producto, cancellationToken))
+        {
+            return View(model);
+        }
+
         TempData["Success"] = "El Producto se guardó.";
         return RedirectToAction(nameof(Index));
     }
@@ -62,6 +67,13 @@ public class ProductosController(IProductoRepository productoRepository) : Contr
             return NotFound();
         }
 
+        var duplicate = await productoRepository.GetBySkuAsync(model.Sku, cancellationToken);
+        if (duplicate is not null && duplicate.Id != id)
+        {
+            ModelState.AddModelError(nameof(ProductoFormModel.Sku), DuplicateMessage(duplicate.Sku));
+            return View(model);
+        }
+
         var errors = producto.Update(model.ToData());
         if (errors.Count > 0)
         {
@@ -69,20 +81,40 @@ public class ProductosController(IProductoRepository productoRepository) : Contr
             return View(model);
         }
 
-        var duplicate = await productoRepository.GetBySkuAsync(producto.Sku, cancellationToken);
-        if (duplicate is not null && duplicate.Id != id)
+        if (!await TrySaveAsync(producto, cancellationToken))
         {
-            ModelState.AddModelError(nameof(ProductoFormModel.Sku), DuplicateMessage(producto.Sku));
             return View(model);
         }
 
-        await productoRepository.SaveAsync(producto, cancellationToken);
         TempData["Success"] = "Los datos del Producto se actualizaron.";
         return RedirectToAction(nameof(Index));
     }
 
     private static string DuplicateMessage(string sku) =>
         $"Ya existe un Producto con el SKU {sku}.";
+
+    /// <summary>
+    /// Guarda el producto. Si otra petición ganó la carrera por el mismo SKU, el índice único
+    /// rechaza la escritura y aquí se traduce al mismo mensaje del alta duplicada.
+    /// </summary>
+    private async Task<bool> TrySaveAsync(Producto producto, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await productoRepository.SaveAsync(producto, cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            if (await productoRepository.GetBySkuAsync(producto.Sku, cancellationToken) is null)
+            {
+                throw;
+            }
+
+            ModelState.AddModelError(nameof(ProductoFormModel.Sku), DuplicateMessage(producto.Sku));
+            return false;
+        }
+    }
 
     private void AddErrors(IReadOnlyList<ValidationError> errors)
     {

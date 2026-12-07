@@ -10,6 +10,8 @@ public sealed class DraftConcept
 {
     public const int MaxDescriptionLength = 1000;
 
+    public const int MaxUnitLength = 100;
+
     public const decimal DefaultTaxRate = 0.16m;
 
     public Guid Id { get; private set; }
@@ -19,6 +21,8 @@ public sealed class DraftConcept
     public string UnitKey { get; private set; } = string.Empty;
 
     public string Description { get; private set; } = string.Empty;
+
+    public string Unit { get; private set; } = string.Empty;
 
     public decimal Quantity { get; private set; }
 
@@ -53,6 +57,7 @@ public sealed class DraftConcept
         ProductSatKey = state.ProductSatKey,
         UnitKey = state.UnitKey,
         Description = state.Description,
+        Unit = state.Unit,
         Quantity = state.Quantity,
         UnitValue = state.UnitValue,
         TaxRate = state.TaxRate,
@@ -73,6 +78,7 @@ public sealed class DraftConcept
         ProductSatKey = normalized.ProductSatKey;
         UnitKey = normalized.UnitKey;
         Description = normalized.Description;
+        Unit = normalized.Unit;
         Quantity = normalized.Quantity;
         UnitValue = normalized.UnitValue;
         TaxRate = normalized.TaxRate;
@@ -85,7 +91,8 @@ public sealed class DraftConcept
         (data.Description ?? string.Empty).Trim(),
         data.Quantity,
         data.UnitValue,
-        data.TaxRate);
+        data.TaxRate,
+        (data.Unit ?? string.Empty).Trim());
 
     private static IReadOnlyList<ValidationError> Validate(DraftConceptData data)
     {
@@ -112,6 +119,11 @@ public sealed class DraftConcept
         else if (data.Description.Length > MaxDescriptionLength)
         {
             errors.Add(new(nameof(DraftConcept.Description), $"La descripción no debe exceder {MaxDescriptionLength} caracteres."));
+        }
+
+        if (data.Unit.Length > MaxUnitLength)
+        {
+            errors.Add(new(nameof(DraftConcept.Unit), $"La unidad no debe exceder {MaxUnitLength} caracteres."));
         }
 
         if (data.Quantity <= 0)

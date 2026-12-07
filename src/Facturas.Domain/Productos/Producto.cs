@@ -32,6 +32,11 @@ public sealed class Producto
     {
     }
 
+    /// <summary>
+    /// Normaliza el SKU: sin espacios en los extremos, en mayúsculas y sin espacios dobles.
+    /// </summary>
+    public static string NormalizeSku(string? sku) => ProductoValidator.NormalizeSku(sku);
+
     public static Result<Producto> Create(ProductoData data)
     {
         var producto = new Producto();

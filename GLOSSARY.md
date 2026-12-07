@@ -17,7 +17,7 @@ Conjunto editable de **Conceptos** y datos fiscales antes del **Timbrado**. Pued
 _Avoid_: vista previa, preview, resumen, carrito
 
 **Concepto**:
-Una partida de la **Factura**: clave de producto SAT, clave de unidad, cantidad, valor unitario, importe e impuestos.
+Una partida de la **Factura**: clave de producto SAT, clave de unidad, unidad, cantidad, valor unitario, importe e impuestos.
 _Avoid_: línea, partida, producto
 
 ## Actores

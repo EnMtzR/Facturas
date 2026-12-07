@@ -104,7 +104,8 @@ public class FacturasController(
             producto.UnitKey,
             producto.Description,
             line.Quantity,
-            line.UnitValue));
+            line.UnitValue,
+            Unit: producto.Unit));
 
         if (!result.IsSuccess)
         {
@@ -144,7 +145,8 @@ public class FacturasController(
             line.Description,
             quantity,
             unitValue,
-            line.TaxRate));
+            line.TaxRate,
+            line.Unit));
 
         if (errors.Count > 0)
         {
@@ -266,6 +268,7 @@ public class FacturasController(
                 concept.Description,
                 concept.Quantity,
                 concept.UnitValue,
-                concept.TaxRate))
+                concept.TaxRate,
+                concept.Unit))
             .ToList());
 }

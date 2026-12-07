@@ -66,6 +66,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         concept.Property(c => c.ProductSatKey).HasMaxLength(8).IsRequired();
         concept.Property(c => c.UnitKey).HasMaxLength(20).IsRequired();
         concept.Property(c => c.Description).HasMaxLength(DraftConcept.MaxDescriptionLength).IsRequired();
+        concept.Property(c => c.Unit).HasMaxLength(DraftConcept.MaxUnitLength).IsRequired();
         concept.Property(c => c.Quantity).HasPrecision(18, 6);
         concept.Property(c => c.UnitValue).HasPrecision(18, 6);
         concept.Property(c => c.TaxRate).HasPrecision(5, 4);

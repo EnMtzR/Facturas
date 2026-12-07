@@ -7,26 +7,32 @@ public sealed class EfProductoRepository(FacturasDbContext context) : IProductoR
 {
     public async Task<IReadOnlyList<Producto>> ListAsync(string? search = null, CancellationToken cancellationToken = default)
     {
-        var query = context.Productos.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var pattern = $"%{search.Trim()}%";
-            query = query.Where(producto =>
-                EF.Functions.Like(producto.Sku, pattern) ||
-                EF.Functions.Like(producto.Description, pattern));
-        }
-
-        return await query
+        var productos = await context.Productos
+            .AsNoTracking()
             .OrderBy(producto => producto.Sku)
             .ToListAsync(cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return productos;
+        }
+
+        var term = search.Trim();
+        return productos
+            .Where(producto =>
+                producto.Sku.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                producto.Description.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 
     public Task<Producto?> GetAsync(int id, CancellationToken cancellationToken = default) =>
         context.Productos.FirstOrDefaultAsync(producto => producto.Id == id, cancellationToken);
 
-    public Task<Producto?> GetBySkuAsync(string sku, CancellationToken cancellationToken = default) =>
-        context.Productos.FirstOrDefaultAsync(producto => producto.Sku == sku, cancellationToken);
+    public Task<Producto?> GetBySkuAsync(string sku, CancellationToken cancellationToken = default)
+    {
+        var normalized = Producto.NormalizeSku(sku);
+        return context.Productos.FirstOrDefaultAsync(producto => producto.Sku == normalized, cancellationToken);
+    }
 
     public async Task SaveAsync(Producto producto, CancellationToken cancellationToken = default)
     {

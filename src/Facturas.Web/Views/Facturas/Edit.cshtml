@@ -84,7 +84,7 @@ else
                     <td>
                         @line.Description
                         <div class="small text-muted">
-                            @line.ProductSatKey · @line.UnitKey · cantidad
+                            @line.ProductSatKey · @line.UnitKey@(string.IsNullOrEmpty(line.Unit) ? "" : $" · {line.Unit}") · cantidad
                             @line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)
                         </div>
                     </td>

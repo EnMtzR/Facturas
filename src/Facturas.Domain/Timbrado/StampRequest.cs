@@ -25,4 +25,5 @@ public sealed record StampRequestConcept(
     string Description,
     decimal Quantity,
     decimal UnitValue,
-    decimal TaxRate);
+    decimal TaxRate,
+    string Unit = "");

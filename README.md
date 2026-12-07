@@ -28,7 +28,7 @@ En **Productos** se da de alta y se edita el **SKU**, la clave de producto SAT, 
 
 En **Clientes** se da de alta y se edita el RFC, la razón social, el código postal, el régimen fiscal y el uso de CFDI. El correo es opcional.
 
-En **Facturas** se crea un **Borrador de factura** y se abre el editor. Ahí se elige un Cliente y se agregan Conceptos eligiendo un **Producto** del catálogo; el selector muestra el SKU y la descripción, y se puede buscar por cualquiera de los dos. Al agregarlo, el Concepto toma del Producto su clave de producto SAT, clave de unidad y descripción; la cantidad y el valor unitario se capturan y se pueden ajustar después. Los Conceptos también se eliminan. El subtotal, los impuestos y el total se recalculan en cada edición con dos decimales.
+En **Facturas** se crea un **Borrador de factura** y se abre el editor. Ahí se elige un Cliente y se agregan Conceptos eligiendo un **Producto** del catálogo; el selector muestra el SKU y la descripción, y se puede buscar por cualquiera de los dos. Al agregarlo, el Concepto toma del Producto su clave de producto SAT, clave de unidad, unidad y descripción; la cantidad y el valor unitario se capturan y se pueden ajustar después. Los Conceptos también se eliminan. El subtotal, los impuestos y el total se recalculan en cada edición con dos decimales.
 
 El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega incluye un proveedor simulado que devuelve un UUID y un folio de prueba, para recorrer el flujo completo sin depender de Fiscalapi. Al timbrar, la Factura aparece en el historial con fecha, Cliente y total.
 

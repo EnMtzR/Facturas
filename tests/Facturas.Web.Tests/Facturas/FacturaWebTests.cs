@@ -73,9 +73,11 @@ public class FacturaWebTests
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         await SeedProductoAsync(factory, sku: "MARTILLO", description: "Martillo de acero");
         await SeedProductoAsync(factory, sku: "DESTORNILLADOR", description: "Destornillador plano");
+        await SeedProductoAsync(factory, sku: "BATERIA", description: "Batería recargable");
         var draftId = await CreateDraftAsync(client);
 
         var all = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("name=\"NewConcept.ProductoId\"", all);
         Assert.Contains("MARTILLO — Martillo de acero", all);
         Assert.Contains("DESTORNILLADOR — Destornillador plano", all);
 
@@ -86,6 +88,10 @@ public class FacturaWebTests
         var byDescription = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}?search=plano"));
         Assert.Contains("DESTORNILLADOR — Destornillador plano", byDescription);
         Assert.DoesNotContain("MARTILLO — Martillo de acero", byDescription);
+
+        var withAccents = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}?search=BATERÍA"));
+        Assert.Contains("BATERIA — Batería recargable", withAccents);
+        Assert.DoesNotContain("MARTILLO — Martillo de acero", withAccents);
     }
 
     [Fact]
@@ -107,6 +113,7 @@ public class FacturaWebTests
         Assert.Contains("Taladro inalámbrico", html);
         Assert.Contains("43221703", html);
         Assert.Contains("E48", html);
+        Assert.Contains("Pieza", html);
         Assert.Contains("100.00", html);
         Assert.Contains("16.00", html);
         Assert.Contains("116.00", html);
