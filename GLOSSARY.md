@@ -1,0 +1,63 @@
+# Facturas
+
+Contexto único: la aplicación que convierte el CFDI de un proveedor —o una captura manual— en una factura propia, aplicando un factor al precio cuando el usuario lo pide.
+
+## Documentos
+
+**CFDI de origen**:
+El CFDI 4.0 de ingreso que emitió un proveedor y que el usuario carga como punto de partida. No es una **Factura** de este sistema: es la fuente de sus **Conceptos**.
+_Avoid_: XML, archivo, factura de compra, comprobante
+
+**Factura**:
+El CFDI que este sistema emite a nombre de un **Emisor**, dirigido a un **Receptor** y timbrado por el **Proveedor de timbrado**. Nace siempre de un **Borrador de factura**, nunca directamente de un archivo.
+_Avoid_: comprobante fiscal, documento, invoice
+
+**Borrador de factura**:
+Conjunto editable de **Conceptos** y datos fiscales antes del **Timbrado**. Puede originarse en un **CFDI de origen** o capturarse desde cero, y una vez abierto se edita igual en ambos casos.
+_Avoid_: vista previa, preview, resumen, carrito
+
+**Concepto**:
+Una partida de la **Factura**: clave de producto SAT, clave de unidad, cantidad, valor unitario, importe e impuestos.
+_Avoid_: línea, partida, producto
+
+## Actores
+
+**Emisor**:
+La persona moral a cuyo nombre se emite la **Factura**, con su RFC, régimen fiscal, domicilio y CSD.
+_Avoid_: empresa, contribuyente, issuer
+
+**Cliente**:
+La persona física o moral a la que se factura. Al emitir, juega el papel de **Receptor**.
+_Avoid_: cuenta, comprador, customer
+
+**Receptor**:
+El papel que juega un **Cliente** dentro de una **Factura** concreta: RFC, razón social, domicilio fiscal, régimen fiscal y uso de CFDI.
+_Avoid_: destinatario, receiver
+
+**Proveedor de timbrado**:
+El servicio externo que sella y timbra una **Factura** ante el SAT y devuelve su UUID. Fiscalapi es la implementación actual; la aplicación depende de una interfaz propia, no de él.
+_Avoid_: PAC, timbrador, Fiscalapi
+
+**Timbrado**:
+El acto de enviar una **Factura** al **Proveedor de timbrado** y obtener su UUID y sellos. Una **Factura** sin timbrar no existe fiscalmente.
+_Avoid_: emisión, facturación
+
+## Catálogo
+
+**Producto**:
+Un artículo del catálogo, identificado por su **SKU**, con su clave de producto SAT, clave de unidad y descripción. Es la fuente para elegir **Conceptos** en la captura manual.
+_Avoid_: artículo, item, mercancía
+
+**SKU**:
+El `NoIdentificacion` de un **Concepto** del **CFDI de origen**, normalizado: sin espacios en los extremos, en mayúsculas y sin espacios dobles. Si viene vacío, el **Producto** se identifica por clave de producto SAT, clave de unidad y descripción normalizada.
+_Avoid_: código, clave interna, NoIdentificacion
+
+**Lista negra**:
+Conjunto de **Productos** que no se facturan. Es una condición del **Producto**, no un catálogo aparte: un producto está o no está en lista negra. Cuando un **Concepto** de un **CFDI de origen** corresponde a un **Producto** en lista negra, ese **Concepto** se retira del **Borrador de factura**.
+_Avoid_: exclusión, bloqueo, filtro
+
+## Cálculo
+
+**Factor**:
+Multiplicador único y global que, cuando el usuario lo activa en un **Borrador de factura**, se aplica al valor unitario de cada **Concepto** proveniente de un **CFDI de origen**. El resultado se redondea hacia arriba a una décima de peso. Una vez aplicado a un borrador de origen XML, no se retira. Nunca aplica a la captura manual.
+_Avoid_: margen, markup, utilidad, porcentaje
