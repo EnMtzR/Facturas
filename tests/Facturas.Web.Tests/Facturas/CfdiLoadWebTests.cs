@@ -100,8 +100,10 @@ public class CfdiLoadWebTests
         Assert.Contains(products, product => product.Sku == "C1000");
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("Se cargó 1 Concepto del CFDI de origen.", html);
         Assert.Contains("Se retiró 1 Concepto por estar en Lista negra", html);
         Assert.Contains("ANT2 — Antena en lista negra", html);
+        Assert.DoesNotMatch("<button[^>]*disabled[^>]*>Timbrar factura</button>", html);
     }
 
     [Fact]
@@ -142,6 +144,12 @@ public class CfdiLoadWebTests
         Assert.Contains("C1000 — Cable", html);
         Assert.Contains("No queda nada que facturar en el borrador.", html);
         Assert.Matches("<button[^>]*disabled[^>]*>Timbrar factura</button>", html);
+
+        var reloadedHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains(
+            "El borrador no tiene Conceptos: no queda nada que facturar y no se puede timbrar.",
+            reloadedHtml);
+        Assert.Matches("<button[^>]*disabled[^>]*>Timbrar factura</button>", reloadedHtml);
 
         var token = await HtmlTest.TokenAsync(client, $"/Facturas/Edit/{draftId}");
         using var stampContent = new FormUrlEncodedContent(new Dictionary<string, string>

@@ -41,7 +41,7 @@ public sealed class CfdiImportService(
 
         // Valida los Conceptos que sí entran al Borrador antes de tocar Productos: si una
         // tasa o cantidad es inválida, la carga falla sin dejar cambios parciales en el
-        // catálogo. Un Concepto retirado no puede bloquear la carga.
+        // catálogo. Los datos propios del Concepto retirado no bloquean la carga.
         var validationDraft = DraftInvoice.Create(DateTime.Now);
         foreach (var concept in draftConcepts)
         {

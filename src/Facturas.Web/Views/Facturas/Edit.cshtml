@@ -61,7 +61,8 @@
 @if (Model.Draft.Concepts.Count == 0)
 {
     <div class="alert alert-info" role="alert">
-        El borrador no tiene Conceptos. Agrega al menos uno para poder timbrar.
+        El borrador no tiene Conceptos: no queda nada que facturar y no se puede timbrar.
+        Agrega al menos uno para continuar.
     </div>
 }
 else
@@ -190,8 +191,4 @@ else
 <form asp-action="Stamp" asp-route-id="@Model.Draft.Id" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
     <button type="submit" class="btn btn-success" disabled="@(Model.Draft.Concepts.Count == 0)">Timbrar factura</button>
-    @if (Model.Draft.Concepts.Count == 0)
-    {
-        <span class="text-muted">No se puede timbrar un borrador sin Conceptos.</span>
-    }
 </form>
