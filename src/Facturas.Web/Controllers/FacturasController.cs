@@ -36,7 +36,7 @@ public class FacturasController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Load(IFormFile? file, CancellationToken cancellationToken)
+    public async Task<IActionResult> LoadCfdi(IFormFile? file, CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
         {
@@ -48,14 +48,14 @@ public class FacturasController(
         var parsed = CfdiParser.Parse(stream);
         if (!parsed.IsSuccess)
         {
-            TempData["Error"] = string.Join(" ", parsed.Errors.Select(error => error.Message));
+            SetLoadError(parsed.Errors);
             return RedirectToAction(nameof(Index));
         }
 
         var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
         if (!imported.IsSuccess)
         {
-            TempData["Error"] = string.Join(" ", imported.Errors.Select(error => error.Message));
+            SetLoadError(imported.Errors);
             return RedirectToAction(nameof(Index));
         }
 
@@ -286,6 +286,9 @@ public class FacturasController(
         var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
         return invoice is null ? NotFound() : View(invoice);
     }
+
+    private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
+        TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
 
     private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente) => new(
         emisor.Rfc,

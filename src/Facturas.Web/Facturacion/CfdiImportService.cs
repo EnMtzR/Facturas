@@ -17,19 +17,26 @@ public sealed class CfdiImportService(
         IReadOnlyList<SourceConcept> concepts,
         CancellationToken cancellationToken = default)
     {
-        var productos = new Dictionary<string, Producto>(StringComparer.Ordinal);
+        // Valida todos los Conceptos antes de tocar Productos: si una tasa o cantidad
+        // es inválida, la carga falla sin dejar cambios parciales en el catálogo.
+        var validationDraft = DraftInvoice.Create(DateTime.Now);
         foreach (var concept in concepts)
         {
-            var data = new ProductoData(
-                concept.Sku,
-                concept.ProductSatKey,
-                concept.UnitKey,
-                concept.Description,
-                concept.Unit);
-
-            if (productos.TryGetValue(concept.Sku, out var repeated))
+            var check = validationDraft.AddConcept(concept.ToDraftConceptData());
+            if (!check.IsSuccess)
             {
-                var repeatedErrors = repeated.Update(data);
+                return Result<DraftInvoice>.Failure(check.Errors);
+            }
+        }
+
+        var products = new Dictionary<string, Producto>(StringComparer.Ordinal);
+        foreach (var concept in concepts)
+        {
+            var data = concept.ToProductoData();
+
+            if (products.TryGetValue(concept.Sku, out var repeated))
+            {
+                var repeatedErrors = repeated.Update(KeepUnitIfMissing(data, repeated));
                 if (repeatedErrors.Count > 0)
                 {
                     return Result<DraftInvoice>.Failure(repeatedErrors);
@@ -47,31 +54,23 @@ public sealed class CfdiImportService(
                     return Result<DraftInvoice>.Failure(created.Errors);
                 }
 
-                productos[concept.Sku] = created.Value!;
+                products[concept.Sku] = created.Value!;
                 continue;
             }
 
-            var errors = existing.Update(data);
+            var errors = existing.Update(KeepUnitIfMissing(data, existing));
             if (errors.Count > 0)
             {
                 return Result<DraftInvoice>.Failure(errors);
             }
 
-            productos[concept.Sku] = existing;
+            products[concept.Sku] = existing;
         }
 
         var draft = await draftRepository.CreateAsync(cancellationToken);
         foreach (var concept in concepts)
         {
-            var added = draft.AddConcept(new DraftConceptData(
-                concept.ProductSatKey,
-                concept.UnitKey,
-                concept.Description,
-                concept.Quantity,
-                concept.UnitValue,
-                concept.TaxRate,
-                concept.Unit));
-
+            var added = draft.AddConcept(concept.ToDraftConceptData());
             if (!added.IsSuccess)
             {
                 await draftRepository.DeleteAsync(draft.Id, cancellationToken);
@@ -79,12 +78,19 @@ public sealed class CfdiImportService(
             }
         }
 
-        foreach (var producto in productos.Values)
+        foreach (var product in products.Values)
         {
-            await productoRepository.SaveAsync(producto, cancellationToken);
+            await productoRepository.SaveAsync(product, cancellationToken);
         }
 
         await draftRepository.SaveAsync(draft, cancellationToken);
         return Result<DraftInvoice>.Success(draft);
     }
+
+    /// <summary>
+    /// El CFDI no siempre trae la Unidad escrita. Si viene vacía, se conserva la que ya
+    /// tenía el Producto en lugar de borrarla.
+    /// </summary>
+    private static ProductoData KeepUnitIfMissing(ProductoData data, Producto product) =>
+        data.Unit.Length > 0 ? data : data with { Unit = product.Unit };
 }

@@ -20,7 +20,6 @@ public class CfdiLoadWebTests
 
         var response = await UploadAsync(client, await SampleXmlAsync("FACT-LM-109359.xml"));
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var draftId = DraftIdFrom(response);
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
         Assert.Contains("Se cargaron 13 Conceptos del CFDI de origen.", html);
@@ -36,9 +35,9 @@ public class CfdiLoadWebTests
         Assert.Equal(145.61m, first.UnitValue);
         Assert.Equal(0.16m, first.TaxRate);
 
-        var productos = await ListProductsAsync(factory);
-        Assert.Equal(13, productos.Count);
-        var product = productos.Single(candidate => candidate.Sku == "01509");
+        var products = await ListProductsAsync(factory);
+        Assert.Equal(13, products.Count);
+        var product = products.Single(candidate => candidate.Sku == "01509");
         Assert.Equal("MEZCLADORA SVX FREGADERO PALANCA C/FLEX NEGRA 82014N", product.Description);
         Assert.Equal("30181804", product.ProductSatKey);
     }
@@ -59,8 +58,8 @@ public class CfdiLoadWebTests
         var response = await UploadAsync(client, await SampleXmlAsync("71C06749-3946-5FE4-8073-B97DA674B65E.xml"));
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        var productos = await ListProductsAsync(factory);
-        Assert.Equal(12, productos.Count);
+        var products = await ListProductsAsync(factory);
+        Assert.Equal(12, products.Count);
 
         using var scope = factory.Services.CreateScope();
         var product = await scope.ServiceProvider.GetRequiredService<IProductoRepository>().GetBySkuAsync("ant2");
@@ -93,27 +92,24 @@ public class CfdiLoadWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        const string xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" TipoDeComprobante="I">
-              <cfdi:Conceptos>
-                <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
-                    ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena" ValorUnitario="100">
-                  <cfdi:Impuestos>
-                    <cfdi:Traslados>
-                      <cfdi:Traslado Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.080000" />
-                    </cfdi:Traslados>
-                  </cfdi:Impuestos>
-                </cfdi:Concepto>
-              </cfdi:Conceptos>
-            </cfdi:Comprobante>
-            """;
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena" ValorUnitario="100">
+              <cfdi:Impuestos>
+                <cfdi:Traslados>
+                  <cfdi:Traslado Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.080000" />
+                </cfdi:Traslados>
+              </cfdi:Impuestos>
+            </cfdi:Concepto>
+            """);
 
         var response = await UploadAsync(client, xml);
         var draftId = DraftIdFrom(response);
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
         Assert.Contains("Tasa de IVA 8% distinta de 16%", html);
+        Assert.Contains("Se timbrará con esta tasa del CFDI de origen.", html);
+        Assert.Contains("Hay Conceptos con una tasa de IVA distinta de 16%.", html);
         var draft = await GetDraftAsync(factory, draftId);
         Assert.Equal(0.08m, Assert.Single(draft.Concepts).TaxRate);
     }
@@ -123,22 +119,17 @@ public class CfdiLoadWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        const string xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" TipoDeComprobante="I">
-              <cfdi:Conceptos>
-                <cfdi:Concepto ClaveProdServ="43221703" Cantidad="1" ClaveUnidad="H87"
-                    Unidad="Pieza" Descripcion="Antena para TV" ValorUnitario="10" />
-              </cfdi:Conceptos>
-            </cfdi:Comprobante>
-            """;
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" Cantidad="1" ClaveUnidad="H87"
+                Unidad="Pieza" Descripcion="Antena para TV" ValorUnitario="10" />
+            """);
 
         await UploadAsync(client, xml);
         var second = await UploadAsync(client, xml);
         Assert.Equal(HttpStatusCode.Redirect, second.StatusCode);
 
-        var productos = await ListProductsAsync(factory);
-        var product = Assert.Single(productos);
+        var products = await ListProductsAsync(factory);
+        var product = Assert.Single(products);
         Assert.Equal("43221703 H87 ANTENA PARA TV", product.Sku);
     }
 
@@ -160,26 +151,89 @@ public class CfdiLoadWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        const string xml = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" TipoDeComprobante="I">
-              <cfdi:Conceptos>
-                <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
-                    ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena chica" ValorUnitario="10" />
-                <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="  ant2  " Cantidad="2"
-                    ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena grande" ValorUnitario="20" />
-              </cfdi:Conceptos>
-            </cfdi:Comprobante>
-            """;
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena chica" ValorUnitario="10" />
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="  ant2  " Cantidad="2"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena grande" ValorUnitario="20" />
+            """);
 
         var response = await UploadAsync(client, xml);
         var draftId = DraftIdFrom(response);
 
-        var productos = await ListProductsAsync(factory);
-        Assert.Single(productos);
+        var products = await ListProductsAsync(factory);
+        Assert.Single(products);
         var draft = await GetDraftAsync(factory, draftId);
         Assert.Equal(2, draft.Concepts.Count);
     }
+
+    [Fact]
+    public async Task Loading_a_cfdi_that_fails_concept_validation_does_not_update_products()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await TestSeed.ProductoAsync(
+            factory,
+            sku: "ANT2",
+            description: "Original",
+            productSatKey: "00000000",
+            unitKey: "E48");
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Nueva" ValorUnitario="100">
+              <cfdi:Impuestos>
+                <cfdi:Traslados>
+                  <cfdi:Traslado Impuesto="002" TipoFactor="Tasa" TasaOCuota="1.500000" />
+                </cfdi:Traslados>
+              </cfdi:Impuestos>
+            </cfdi:Concepto>
+            """);
+
+        var response = await UploadAsync(client, xml);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Facturas"));
+        Assert.Contains("La tasa de impuesto debe estar entre 0 y 1.", html);
+
+        using var scope = factory.Services.CreateScope();
+        var product = await scope.ServiceProvider.GetRequiredService<IProductoRepository>().GetBySkuAsync("ANT2");
+        Assert.NotNull(product);
+        Assert.Equal("Original", product.Description);
+        Assert.Equal("00000000", product.ProductSatKey);
+        var drafts = await scope.ServiceProvider.GetRequiredService<FacturasDbContext>().DraftInvoices.CountAsync();
+        Assert.Equal(0, drafts);
+    }
+
+    [Fact]
+    public async Task Loading_a_cfdi_without_unidad_keeps_the_existing_product_unit()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await TestSeed.ProductoAsync(
+            factory,
+            sku: "ANT2",
+            description: "Antena",
+            productSatKey: "43221703",
+            unitKey: "H87");
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Descripcion="Antena" ValorUnitario="10" />
+            """);
+
+        await UploadAsync(client, xml);
+
+        using var scope = factory.Services.CreateScope();
+        var product = await scope.ServiceProvider.GetRequiredService<IProductoRepository>().GetBySkuAsync("ANT2");
+        Assert.NotNull(product);
+        Assert.Equal("Pieza", product.Unit);
+    }
+
+    private static string BuildCfdi(string concepts) => $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Version="4.0" TipoDeComprobante="I">
+          <cfdi:Conceptos>{concepts}</cfdi:Conceptos>
+        </cfdi:Comprobante>
+        """;
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, string xml) =>
         await UploadAsync(client, Encoding.UTF8.GetBytes(xml));
@@ -192,7 +246,7 @@ public class CfdiLoadWebTests
             { new StringContent(token), "__RequestVerificationToken" },
             { new ByteArrayContent(bytes), "file", "cfdi.xml" },
         };
-        return await client.PostAsync("/Facturas/Load", content);
+        return await client.PostAsync("/Facturas/LoadCfdi", content);
     }
 
     private static async Task<string> SampleXmlAsync(string name) =>

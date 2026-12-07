@@ -6,7 +6,7 @@ namespace Facturas.Domain.Tests.Facturacion;
 public class CfdiParserTests
 {
     [Fact]
-    public void Parsing_the_sample_with_13_concepts_returns_every_line()
+    public void Parsing_the_sample_with_13_concepts_returns_every_concept()
     {
         var result = ParseSample("FACT-LM-109359.xml");
 
@@ -44,11 +44,11 @@ public class CfdiParserTests
         Assert.Equal(23.706897m, antenna.UnitValue);
         Assert.Equal(0.16m, antenna.TaxRate);
 
-        var envio = concepts.Single(concept => concept.Sku == "ENVIOXX");
-        Assert.Equal("SX", envio.UnitKey);
-        Assert.Equal("Envio zona extendida", envio.Description);
-        Assert.Equal(2m, envio.Quantity);
-        Assert.Equal(301.724138m, envio.UnitValue);
+        var shipping = concepts.Single(concept => concept.Sku == "ENVIOXX");
+        Assert.Equal("SX", shipping.UnitKey);
+        Assert.Equal("Envio zona extendida", shipping.Description);
+        Assert.Equal(2m, shipping.Quantity);
+        Assert.Equal(301.724138m, shipping.UnitValue);
     }
 
     private static Result<IReadOnlyList<SourceConcept>> ParseSample(string name)
@@ -70,6 +70,22 @@ public class CfdiParserTests
     public void Parse_rejects_a_cfdi_that_is_not_version_4()
     {
         var result = ParseXml(Cfdi(Concept, version: "3.3"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("El archivo no es un CFDI 4.0: la versión es 3.3.", result.Errors.Select(error => error.Message));
+    }
+
+    [Fact]
+    public void Parse_rejects_a_cfdi_3_3_that_declares_its_own_namespace()
+    {
+        const string xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/3" Version="3.3" TipoDeComprobante="I">
+              <cfdi:Conceptos />
+            </cfdi:Comprobante>
+            """;
+
+        var result = ParseXml(xml);
 
         Assert.False(result.IsSuccess);
         Assert.Contains("El archivo no es un CFDI 4.0: la versión es 3.3.", result.Errors.Select(error => error.Message));
@@ -118,9 +134,9 @@ public class CfdiParserTests
         var result = ParseXml(Cfdi(concept));
 
         Assert.True(result.IsSuccess);
-        var line = Assert.Single(result.Value!);
-        Assert.Equal("43221703 H87 ANTENA PARA TV", line.Sku);
-        Assert.Equal("Antena   para TV", line.Description);
+        var parsedConcept = Assert.Single(result.Value!);
+        Assert.Equal("43221703 H87 ANTENA PARA TV", parsedConcept.Sku);
+        Assert.Equal("Antena   para TV", parsedConcept.Description);
     }
 
     [Fact]
@@ -144,7 +160,7 @@ public class CfdiParserTests
     }
 
     [Fact]
-    public void Parse_treats_an_exempt_concept_as_zero_tax()
+    public void Parse_rejects_an_exempt_concept_with_a_clear_message()
     {
         const string concept = """
             <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
@@ -159,8 +175,8 @@ public class CfdiParserTests
 
         var result = ParseXml(Cfdi(concept));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(0m, Assert.Single(result.Value!).TaxRate);
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Concepto 1: el IVA exento no está soportado.", result.Errors.Select(error => error.Message));
     }
 
     private static Result<IReadOnlyList<SourceConcept>> ParseXml(string xml)

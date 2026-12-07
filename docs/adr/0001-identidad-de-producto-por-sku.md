@@ -12,4 +12,4 @@ Un **Producto** se identifica por el `NoIdentificacion` de su **Concepto** de or
 
 - Un mismo artículo comprado a dos proveedores con SKU distinto aparece como dos **Productos**. Es el precio de usar el código del proveedor.
 - La **Lista negra** se mantiene por SKU, así que cada proveedor nuevo obliga a dar de alta sus propios códigos de exclusión.
-- Cuando el `NoIdentificacion` viene vacío (CFDI mal capturado), el producto se identifica por clave de producto SAT + clave de unidad + descripción normalizada.
+- Cuando el `NoIdentificacion` viene vacío (CFDI mal capturado), el producto se identifica por clave de producto SAT + clave de unidad + descripción normalizada. Si esa llave compuesta excede el límite de 100 caracteres del SKU, se acorta con un hash SHA-256 estable de la llave completa, para conservar la identidad determinista sin colisiones por truncamiento.

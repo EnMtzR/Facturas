@@ -66,6 +66,14 @@
 }
 else
 {
+    @if (Model.Draft.Concepts.Any(concept => concept.TaxRate != DraftConcept.DefaultTaxRate))
+    {
+        <div class="alert alert-warning" role="alert">
+            <strong>Hay Conceptos con una tasa de IVA distinta de 16%.</strong>
+            Se timbrarán con la tasa que trae el CFDI de origen. Revisa que sea la correcta antes de continuar.
+        </div>
+    }
+
     <table class="table align-middle">
         <thead>
             <tr>
@@ -89,9 +97,11 @@ else
                         </div>
                         @if (line.TaxRate != DraftConcept.DefaultTaxRate)
                         {
-                            <div class="small text-warning">
-                                Tasa de IVA @((line.TaxRate * 100).ToString("0.##", CultureInfo.InvariantCulture))% distinta de 16%.
-                                Revisa si la factura debe enviarse así.
+                            <div class="mt-1">
+                                <span class="badge text-bg-warning">
+                                    Tasa de IVA @((line.TaxRate * 100).ToString("0.##", CultureInfo.InvariantCulture))% distinta de 16%
+                                </span>
+                                <span class="small text-warning">Se timbrará con esta tasa del CFDI de origen.</span>
                             </div>
                         }
                     </td>

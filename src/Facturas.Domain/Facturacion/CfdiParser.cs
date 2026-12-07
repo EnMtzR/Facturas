@@ -36,26 +36,29 @@ public static class CfdiParser
         }
 
         var root = document.Root;
-        if (root is null || root.Name != Cfdi + "Comprobante")
+        if (root is null || root.Name.LocalName != "Comprobante")
         {
             return Failure(
                 "Comprobante",
                 "El archivo no es un CFDI 4.0: no se encontró el nodo Comprobante del SAT.");
         }
 
-        var version = Attribute(root, "Version");
-        if (version != "4.0")
+        if (root.Name != Cfdi + "Comprobante")
         {
-            return Failure(
-                "Version",
-                $"El archivo no es un CFDI 4.0: la versión es {Display(version)}.");
+            return WrongVersion(root);
         }
 
-        if (Attribute(root, "TipoDeComprobante") != "I")
+        if (Attribute(root, "Version") != "4.0")
         {
-            return Failure(
-                "TipoDeComprobante",
-                "El archivo no es un CFDI de ingreso (TipoDeComprobante I).");
+            return WrongVersion(root);
+        }
+
+        var tipo = Attribute(root, "TipoDeComprobante");
+        if (tipo != "I")
+        {
+            return tipo.Length == 0
+                ? Failure("TipoDeComprobante", "El archivo no es un CFDI de ingreso: falta TipoDeComprobante.")
+                : Failure("TipoDeComprobante", "El archivo no es un CFDI de ingreso (TipoDeComprobante I).");
         }
 
         var conceptNodes = root.Element(Cfdi + "Conceptos")?.Elements(Cfdi + "Concepto").ToList();
@@ -66,60 +69,13 @@ public static class CfdiParser
 
         var concepts = new List<SourceConcept>();
         var errors = new List<ValidationError>();
-
         for (var index = 0; index < conceptNodes.Count; index++)
         {
-            var node = conceptNodes[index];
-            var label = $"Concepto {index + 1}";
-            var errorsBefore = errors.Count;
-
-            var productSatKey = Attribute(node, "ClaveProdServ");
-            var unitKey = Attribute(node, "ClaveUnidad");
-            var description = Attribute(node, "Descripcion");
-            var unit = Attribute(node, "Unidad");
-            var quantityText = Attribute(node, "Cantidad");
-            var unitValueText = Attribute(node, "ValorUnitario");
-
-            if (productSatKey.Length == 0)
+            var concept = ReadConcept(conceptNodes[index], $"Concepto {index + 1}", errors);
+            if (concept is not null)
             {
-                errors.Add(new(label, $"{label}: falta la clave de producto SAT."));
+                concepts.Add(concept);
             }
-
-            if (unitKey.Length == 0)
-            {
-                errors.Add(new(label, $"{label}: falta la clave de unidad."));
-            }
-
-            if (description.Length == 0)
-            {
-                errors.Add(new(label, $"{label}: falta la descripción."));
-            }
-
-            if (!TryParseDecimal(quantityText, out var quantity))
-            {
-                errors.Add(new(label, $"{label}: la cantidad no es un número válido."));
-            }
-
-            if (!TryParseDecimal(unitValueText, out var unitValue))
-            {
-                errors.Add(new(label, $"{label}: el valor unitario no es un número válido."));
-            }
-
-            var taxRate = ReadTaxRate(node, label, errors);
-            if (errors.Count > errorsBefore)
-            {
-                continue;
-            }
-
-            concepts.Add(new SourceConcept(
-                Producto.ResolveSku(Attribute(node, "NoIdentificacion"), productSatKey, unitKey, description),
-                productSatKey,
-                unitKey,
-                description,
-                unit,
-                quantity,
-                unitValue,
-                taxRate));
         }
 
         return errors.Count > 0
@@ -128,41 +84,128 @@ public static class CfdiParser
     }
 
     /// <summary>
-    /// Toma la tasa de IVA (Impuesto 002) del Concepto. Sin traslado de IVA o con
-    /// TipoFactor Exento, la tasa es cero.
+    /// Lee y valida un Concepto. Devuelve null cuando acumuló errores en <paramref name="errors"/>.
     /// </summary>
-    private static decimal ReadTaxRate(XElement concept, string label, List<ValidationError> errors)
+    private static SourceConcept? ReadConcept(XElement node, string label, List<ValidationError> errors)
     {
-        var traslado = concept.Element(Cfdi + "Impuestos")?
+        var valid = true;
+
+        var productSatKey = Attribute(node, "ClaveProdServ");
+        var unitKey = Attribute(node, "ClaveUnidad");
+        var description = Attribute(node, "Descripcion");
+        var unit = Attribute(node, "Unidad");
+        var quantityText = Attribute(node, "Cantidad");
+        var unitValueText = Attribute(node, "ValorUnitario");
+
+        if (productSatKey.Length == 0)
+        {
+            errors.Add(new(label, $"{label}: falta la clave de producto SAT."));
+            valid = false;
+        }
+
+        if (unitKey.Length == 0)
+        {
+            errors.Add(new(label, $"{label}: falta la clave de unidad."));
+            valid = false;
+        }
+
+        if (description.Length == 0)
+        {
+            errors.Add(new(label, $"{label}: falta la descripción."));
+            valid = false;
+        }
+
+        if (!TryParseDecimal(quantityText, out var quantity))
+        {
+            errors.Add(new(label, $"{label}: la cantidad no es un número válido."));
+            valid = false;
+        }
+
+        if (!TryParseDecimal(unitValueText, out var unitValue))
+        {
+            errors.Add(new(label, $"{label}: el valor unitario no es un número válido."));
+            valid = false;
+        }
+
+        if (!TryReadTaxRate(node, label, errors, out var taxRate))
+        {
+            valid = false;
+        }
+
+        return valid
+            ? new SourceConcept(
+                Producto.ResolveSku(
+                    Attribute(node, "NoIdentificacion"),
+                    productSatKey,
+                    unitKey,
+                    description),
+                productSatKey,
+                unitKey,
+                description,
+                unit,
+                quantity,
+                unitValue,
+                taxRate)
+            : null;
+    }
+
+    /// <summary>
+    /// Toma la tasa de IVA (Impuesto 002) del Concepto. Sin traslado de IVA, la tasa es
+    /// cero. El IVA exento se rechaza porque el modelo solo maneja tasas.
+    /// </summary>
+    private static bool TryReadTaxRate(
+        XElement concept,
+        string label,
+        List<ValidationError> errors,
+        out decimal rate)
+    {
+        rate = 0m;
+
+        var traslado = IvaTraslado(concept);
+        if (traslado is null)
+        {
+            return true;
+        }
+
+        var factor = Attribute(traslado, "TipoFactor");
+        if (factor == "Exento")
+        {
+            errors.Add(new(label, $"{label}: el IVA exento no está soportado."));
+            return false;
+        }
+
+        if (factor.Length > 0 && factor != "Tasa")
+        {
+            errors.Add(new(label, $"{label}: el tipo de factor de IVA {factor} no está soportado."));
+            return false;
+        }
+
+        var rateText = Attribute(traslado, "TasaOCuota");
+        if (rateText.Length == 0)
+        {
+            errors.Add(new(label, $"{label}: falta la tasa de IVA."));
+            return false;
+        }
+
+        if (!TryParseDecimal(rateText, out rate))
+        {
+            errors.Add(new(label, $"{label}: la tasa de IVA no es un número válido."));
+            return false;
+        }
+
+        return true;
+    }
+
+    private static XElement? IvaTraslado(XElement concept) =>
+        concept.Element(Cfdi + "Impuestos")?
             .Element(Cfdi + "Traslados")?
             .Elements(Cfdi + "Traslado")
             .FirstOrDefault(candidate => Attribute(candidate, "Impuesto") == "002");
 
-        if (traslado is null || Attribute(traslado, "TipoFactor") == "Exento")
-        {
-            return 0m;
-        }
-
-        var factor = Attribute(traslado, "TipoFactor");
-        if (factor.Length > 0 && factor != "Tasa")
-        {
-            errors.Add(new(label, $"{label}: el tipo de factor de IVA {factor} no está soportado."));
-            return 0m;
-        }
-
-        if (!TryParseDecimal(Attribute(traslado, "TasaOCuota"), out var rate))
-        {
-            var rateText = Attribute(traslado, "TasaOCuota");
-            errors.Add(new(
-                label,
-                rateText.Length == 0
-                    ? $"{label}: falta la tasa de IVA."
-                    : $"{label}: la tasa de IVA no es un número válido."));
-            return 0m;
-        }
-
-        return rate;
-    }
+    private static Result<IReadOnlyList<SourceConcept>> WrongVersion(XElement root) =>
+        Failure(
+            "Version",
+            $"El archivo no es un CFDI 4.0: la versión es {OrUnknown(Attribute(root, "Version"))}.");
 
     private static string Attribute(XElement element, string name) =>
         ((string?)element.Attribute(name))?.Trim() ?? string.Empty;
@@ -170,7 +213,7 @@ public static class CfdiParser
     private static bool TryParseDecimal(string value, out decimal result) =>
         decimal.TryParse(value, DecimalStyles, CultureInfo.InvariantCulture, out result);
 
-    private static string Display(string value) => value.Length > 0 ? value : "desconocida";
+    private static string OrUnknown(string value) => value.Length > 0 ? value : "desconocida";
 
     private static Result<IReadOnlyList<SourceConcept>> Failure(string field, string message) =>
         Result<IReadOnlyList<SourceConcept>>.Failure([new ValidationError(field, message)]);

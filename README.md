@@ -28,9 +28,9 @@ Cada Producto se puede marcar en **Lista negra** desde la lista, desde su pantal
 
 ## Cargar CFDI de origen
 
-En **Facturas** se sube un CFDI 4.0 de ingreso desde disco. Cada línea del archivo se convierte en un **Concepto** del **Borrador de factura**, conservando cantidad, clave de producto SAT, clave de unidad, unidad, descripción, valor unitario y tasa de IVA. Los **Productos** nuevos se dan de alta solos y los existentes se actualizan por **SKU**, sin duplicarse. Si el `NoIdentificacion` viene vacío, la llave del Producto cae a clave de producto SAT + clave de unidad + descripción normalizada (ver ADR-0001).
+En **Facturas** se sube un CFDI 4.0 de ingreso desde disco. Cada **Concepto** del archivo se copia al **Borrador de factura**, conservando cantidad, clave de producto SAT, clave de unidad, unidad, descripción, valor unitario y tasa de IVA. Los **Productos** nuevos se dan de alta solos y los existentes se actualizan por **SKU**, sin duplicarse. Si el `NoIdentificacion` viene vacío, la llave del Producto cae a clave de producto SAT + clave de unidad + descripción normalizada (ver ADR-0001); si esa llave excede el límite del SKU, se acorta con un hash estable de la llave completa.
 
-Un archivo que no es un CFDI 4.0 de ingreso se rechaza con un mensaje en español que indica qué falta. Las líneas con una tasa de IVA distinta de 16% se marcan en el editor para que la persona decida si continúa.
+Un archivo que no es un CFDI 4.0 de ingreso se rechaza con un mensaje en español que indica qué falta. Los **Conceptos** con una tasa de IVA distinta de 16% se marcan en el editor para que la persona decida si continúa.
 
 ## Clientes y facturación manual
 

@@ -1,3 +1,5 @@
+using Facturas.Domain.Productos;
+
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
@@ -12,4 +14,11 @@ public sealed record SourceConcept(
     string Unit,
     decimal Quantity,
     decimal UnitValue,
-    decimal TaxRate);
+    decimal TaxRate)
+{
+    public ProductoData ToProductoData() =>
+        new(Sku, ProductSatKey, UnitKey, Description, Unit);
+
+    public DraftConceptData ToDraftConceptData() =>
+        new(ProductSatKey, UnitKey, Description, Quantity, UnitValue, TaxRate, Unit);
+}
