@@ -13,7 +13,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
 
     public DbSet<DraftInvoiceRecord> DraftInvoices => Set<DraftInvoiceRecord>();
 
-    public DbSet<DraftLineRecord> DraftLines => Set<DraftLineRecord>();
+    public DbSet<DraftConceptRecord> DraftConcepts => Set<DraftConceptRecord>();
 
     public DbSet<IssuedInvoice> IssuedInvoices => Set<IssuedInvoice>();
 
@@ -42,20 +42,20 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.ToTable("BorradoresFactura");
         draft.HasKey(d => d.Id);
         draft.Property(d => d.CreatedAt).IsRequired();
-        draft.HasMany(d => d.Lines)
+        draft.HasMany(d => d.Concepts)
             .WithOne()
-            .HasForeignKey(line => line.DraftInvoiceRecordId)
+            .HasForeignKey(concept => concept.DraftInvoiceRecordId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        var draftLine = modelBuilder.Entity<DraftLineRecord>();
-        draftLine.ToTable("ConceptosBorrador");
-        draftLine.HasKey(line => line.Id);
-        draftLine.Property(line => line.ProductSatKey).HasMaxLength(8).IsRequired();
-        draftLine.Property(line => line.UnitKey).HasMaxLength(20).IsRequired();
-        draftLine.Property(line => line.Description).HasMaxLength(DraftLine.MaxDescriptionLength).IsRequired();
-        draftLine.Property(line => line.Quantity).HasPrecision(18, 6);
-        draftLine.Property(line => line.UnitValue).HasPrecision(18, 6);
-        draftLine.Property(line => line.TaxRate).HasPrecision(5, 4);
+        var concept = modelBuilder.Entity<DraftConceptRecord>();
+        concept.ToTable("ConceptosBorrador");
+        concept.HasKey(c => c.Id);
+        concept.Property(c => c.ProductSatKey).HasMaxLength(8).IsRequired();
+        concept.Property(c => c.UnitKey).HasMaxLength(20).IsRequired();
+        concept.Property(c => c.Description).HasMaxLength(DraftConcept.MaxDescriptionLength).IsRequired();
+        concept.Property(c => c.Quantity).HasPrecision(18, 6);
+        concept.Property(c => c.UnitValue).HasPrecision(18, 6);
+        concept.Property(c => c.TaxRate).HasPrecision(5, 4);
 
         var issued = modelBuilder.Entity<IssuedInvoice>();
         issued.ToTable("FacturasEmitidas");

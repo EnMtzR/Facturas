@@ -1,9 +1,9 @@
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
-/// Estado persistido de un <see cref="DraftLine"/>, con su identidad ya asignada.
+/// Estado persistido de un <see cref="DraftConcept"/>, con su identidad ya asignada.
 /// </summary>
-public sealed record DraftLineState(
+public sealed record DraftConceptState(
     Guid Id,
     string ProductSatKey,
     string UnitKey,

@@ -3,7 +3,7 @@ using Facturas.Domain.Facturacion;
 
 namespace Facturas.Web.Models;
 
-public sealed class DraftLineFormModel
+public sealed class DraftConceptFormModel
 {
     [Display(Name = "Clave de producto SAT")]
     public string ProductSatKey { get; set; } = "01010101";
@@ -20,5 +20,5 @@ public sealed class DraftLineFormModel
     [Display(Name = "Valor unitario")]
     public decimal UnitValue { get; set; }
 
-    public DraftLineData ToData() => new(ProductSatKey, UnitKey, Description, Quantity, UnitValue);
+    public DraftConceptData ToData() => new(ProductSatKey, UnitKey, Description, Quantity, UnitValue);
 }

@@ -5,15 +5,21 @@ namespace Facturas.Domain.Timbrado;
 /// </summary>
 public sealed record StampRequest(
     string EmisorRfc,
+    string EmisorLegalName,
+    string EmisorRegimenFiscal,
+    string EmisorExpeditionPostalCode,
+    string EmisorSerie,
     string ReceptorRfc,
     string ReceptorLegalName,
+    string ReceptorPostalCode,
+    string ReceptorRegimenFiscal,
     string UsoCfdi,
     decimal Subtotal,
     decimal Taxes,
     decimal Total,
-    IReadOnlyList<StampRequestLine> Lines);
+    IReadOnlyList<StampRequestConcept> Concepts);
 
-public sealed record StampRequestLine(
+public sealed record StampRequestConcept(
     string ProductSatKey,
     string UnitKey,
     string Description,

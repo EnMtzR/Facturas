@@ -1,12 +1,12 @@
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
-/// Conjunto editable de <see cref="DraftLine"/> y datos fiscales antes del Timbrado.
+/// Conjunto editable de <see cref="DraftConcept"/> y datos fiscales antes del Timbrado.
 /// Es la única puerta de entrada para emitir una Factura.
 /// </summary>
 public sealed class DraftInvoice
 {
-    private readonly List<DraftLine> _lines = [];
+    private readonly List<DraftConcept> _concepts = [];
 
     public int Id { get; private set; }
 
@@ -14,11 +14,11 @@ public sealed class DraftInvoice
 
     public DateTime CreatedAt { get; private set; }
 
-    public IReadOnlyList<DraftLine> Lines => _lines;
+    public IReadOnlyList<DraftConcept> Concepts => _concepts;
 
-    public decimal Subtotal => _lines.Sum(line => line.Amount);
+    public decimal Subtotal => _concepts.Sum(line => line.Amount);
 
-    public decimal Taxes => _lines.Sum(line => line.Tax);
+    public decimal Taxes => _concepts.Sum(line => line.Tax);
 
     public decimal Total => Subtotal + Taxes;
 
@@ -35,7 +35,7 @@ public sealed class DraftInvoice
         int id,
         int? clienteId,
         DateTime createdAt,
-        IEnumerable<DraftLineState> lines)
+        IEnumerable<DraftConceptState> concepts)
     {
         var draft = new DraftInvoice
         {
@@ -44,37 +44,37 @@ public sealed class DraftInvoice
             CreatedAt = createdAt,
         };
 
-        draft._lines.AddRange(lines.Select(DraftLine.Restore));
+        draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
         return draft;
     }
 
-    public Result<DraftLine> AddLine(DraftLineData data)
+    public Result<DraftConcept> AddConcept(DraftConceptData data)
     {
-        var result = DraftLine.Create(data);
+        var result = DraftConcept.Create(data);
         if (!result.IsSuccess)
         {
             return result;
         }
 
-        _lines.Add(result.Value!);
+        _concepts.Add(result.Value!);
         return result;
     }
 
-    public IReadOnlyList<ValidationError> UpdateLine(Guid lineId, DraftLineData data)
+    public IReadOnlyList<ValidationError> UpdateConcept(Guid conceptId, DraftConceptData data)
     {
-        var line = _lines.FirstOrDefault(candidate => candidate.Id == lineId);
-        if (line is null)
+        var concept = _concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
+        if (concept is null)
         {
-            return [new("LineId", "El Concepto ya no existe en el borrador.")];
+            return [new("conceptId", "El Concepto ya no existe en el borrador.")];
         }
 
-        return line.Update(data);
+        return concept.Update(data);
     }
 
-    public bool RemoveLine(Guid lineId)
+    public bool RemoveConcept(Guid conceptId)
     {
-        var line = _lines.FirstOrDefault(candidate => candidate.Id == lineId);
-        return line is not null && _lines.Remove(line);
+        var concept = _concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
+        return concept is not null && _concepts.Remove(concept);
     }
 
     public void SetCliente(int clienteId) => ClienteId = clienteId;
@@ -91,9 +91,9 @@ public sealed class DraftInvoice
             errors.Add(new(nameof(ClienteId), "Selecciona un Cliente antes de timbrar."));
         }
 
-        if (_lines.Count == 0)
+        if (_concepts.Count == 0)
         {
-            errors.Add(new(nameof(Lines), "Agrega al menos un Concepto antes de timbrar."));
+            errors.Add(new(nameof(Concepts), "Agrega al menos un Concepto antes de timbrar."));
         }
 
         return errors;

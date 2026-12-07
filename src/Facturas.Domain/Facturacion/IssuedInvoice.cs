@@ -44,6 +44,11 @@ public sealed class IssuedInvoice
     {
         var errors = draft.GetStampBlockers().ToList();
 
+        if (draft.ClienteId is int draftClienteId && cliente.Id != 0 && draftClienteId != cliente.Id)
+        {
+            errors.Add(new(nameof(DraftInvoice.ClienteId), "El Cliente no coincide con el del borrador."));
+        }
+
         if (stamp.Status != StampStatus.Stamped || string.IsNullOrWhiteSpace(stamp.Uuid) || string.IsNullOrWhiteSpace(stamp.Folio))
         {
             errors.Add(new("Timbrado", "El timbrado no fue exitoso."));

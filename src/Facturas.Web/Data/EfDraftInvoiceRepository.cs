@@ -17,7 +17,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
     public async Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default)
     {
         var record = await context.DraftInvoices
-            .Include(draft => draft.Lines)
+            .Include(draft => draft.Concepts)
             .AsNoTracking()
             .FirstOrDefaultAsync(draft => draft.Id == id, cancellationToken);
 
@@ -27,7 +27,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
     public async Task SaveAsync(DraftInvoice draft, CancellationToken cancellationToken = default)
     {
         var record = await context.DraftInvoices
-            .Include(existing => existing.Lines)
+            .Include(existing => existing.Concepts)
             .FirstOrDefaultAsync(existing => existing.Id == draft.Id, cancellationToken);
 
         if (record is null)
@@ -37,21 +37,21 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
 
         record.ClienteId = draft.ClienteId;
 
-        foreach (var removed in record.Lines.Where(line => draft.Lines.All(candidate => candidate.Id != line.Id)).ToList())
+        foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
-            context.DraftLines.Remove(removed);
+            context.DraftConcepts.Remove(removed);
         }
 
         var position = 0;
-        foreach (var line in draft.Lines)
+        foreach (var line in draft.Concepts)
         {
-            var existing = record.Lines.FirstOrDefault(candidate => candidate.Id == line.Id);
+            var existing = record.Concepts.FirstOrDefault(candidate => candidate.Id == line.Id);
             if (existing is null)
             {
                 var newRecord = ToRecord(line);
                 newRecord.DraftInvoiceRecordId = record.Id;
                 newRecord.Position = position;
-                context.DraftLines.Add(newRecord);
+                context.DraftConcepts.Add(newRecord);
                 position++;
                 continue;
             }
@@ -85,10 +85,10 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.Id,
         record.ClienteId,
         record.CreatedAt,
-        record.Lines
+        record.Concepts
             .OrderBy(line => line.Position)
             .ThenBy(line => line.Id)
-            .Select(line => new DraftLineState(
+            .Select(line => new DraftConceptState(
                 line.Id,
                 line.ProductSatKey,
                 line.UnitKey,
@@ -97,7 +97,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.UnitValue,
                 line.TaxRate)));
 
-    private static DraftLineRecord ToRecord(DraftLine line) => new()
+    private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {
         Id = line.Id,
         ProductSatKey = line.ProductSatKey,

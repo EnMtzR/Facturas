@@ -6,7 +6,7 @@ namespace Facturas.Domain.Facturacion;
 /// Una partida del <see cref="DraftInvoice"/>: clave de producto SAT, clave de unidad,
 /// cantidad, valor unitario e impuestos.
 /// </summary>
-public sealed class DraftLine
+public sealed class DraftConcept
 {
     public const int MaxDescriptionLength = 1000;
 
@@ -36,18 +36,18 @@ public sealed class DraftLine
     /// </summary>
     public decimal Tax => Money.Round(Amount * TaxRate);
 
-    private DraftLine()
+    private DraftConcept()
     {
     }
 
-    internal static Result<DraftLine> Create(DraftLineData data)
+    internal static Result<DraftConcept> Create(DraftConceptData data)
     {
-        var line = new DraftLine { Id = Guid.NewGuid(), TaxRate = DefaultTaxRate };
+        var line = new DraftConcept { Id = Guid.NewGuid(), TaxRate = DefaultTaxRate };
         var errors = line.Update(data);
-        return errors.Count == 0 ? Result<DraftLine>.Success(line) : Result<DraftLine>.Failure(errors);
+        return errors.Count == 0 ? Result<DraftConcept>.Success(line) : Result<DraftConcept>.Failure(errors);
     }
 
-    internal static DraftLine Restore(DraftLineState state) => new()
+    internal static DraftConcept Restore(DraftConceptState state) => new()
     {
         Id = state.Id,
         ProductSatKey = state.ProductSatKey,
@@ -61,7 +61,7 @@ public sealed class DraftLine
     /// <summary>
     /// Valida y aplica los datos. Si hay errores, la partida conserva sus valores anteriores.
     /// </summary>
-    internal IReadOnlyList<ValidationError> Update(DraftLineData data)
+    internal IReadOnlyList<ValidationError> Update(DraftConceptData data)
     {
         var normalized = Normalize(data);
         var errors = Validate(normalized);
@@ -79,7 +79,7 @@ public sealed class DraftLine
         return errors;
     }
 
-    private static DraftLineData Normalize(DraftLineData data) => new(
+    private static DraftConceptData Normalize(DraftConceptData data) => new(
         (data.ProductSatKey ?? string.Empty).Trim(),
         (data.UnitKey ?? string.Empty).Trim().ToUpperInvariant(),
         (data.Description ?? string.Empty).Trim(),
@@ -87,46 +87,46 @@ public sealed class DraftLine
         data.UnitValue,
         data.TaxRate);
 
-    private static IReadOnlyList<ValidationError> Validate(DraftLineData data)
+    private static IReadOnlyList<ValidationError> Validate(DraftConceptData data)
     {
         var errors = new List<ValidationError>();
 
         if (string.IsNullOrEmpty(data.ProductSatKey))
         {
-            errors.Add(new(nameof(DraftLine.ProductSatKey), "La clave de producto SAT es obligatoria."));
+            errors.Add(new(nameof(DraftConcept.ProductSatKey), "La clave de producto SAT es obligatoria."));
         }
         else if (data.ProductSatKey.Length != 8 || !data.ProductSatKey.All(char.IsAsciiDigit))
         {
-            errors.Add(new(nameof(DraftLine.ProductSatKey), "La clave de producto SAT debe tener 8 dígitos."));
+            errors.Add(new(nameof(DraftConcept.ProductSatKey), "La clave de producto SAT debe tener 8 dígitos."));
         }
 
         if (string.IsNullOrEmpty(data.UnitKey))
         {
-            errors.Add(new(nameof(DraftLine.UnitKey), "La clave de unidad es obligatoria."));
+            errors.Add(new(nameof(DraftConcept.UnitKey), "La clave de unidad es obligatoria."));
         }
 
         if (string.IsNullOrEmpty(data.Description))
         {
-            errors.Add(new(nameof(DraftLine.Description), "La descripción es obligatoria."));
+            errors.Add(new(nameof(DraftConcept.Description), "La descripción es obligatoria."));
         }
         else if (data.Description.Length > MaxDescriptionLength)
         {
-            errors.Add(new(nameof(DraftLine.Description), $"La descripción no debe exceder {MaxDescriptionLength} caracteres."));
+            errors.Add(new(nameof(DraftConcept.Description), $"La descripción no debe exceder {MaxDescriptionLength} caracteres."));
         }
 
         if (data.Quantity <= 0)
         {
-            errors.Add(new(nameof(DraftLine.Quantity), "La cantidad debe ser mayor que cero."));
+            errors.Add(new(nameof(DraftConcept.Quantity), "La cantidad debe ser mayor que cero."));
         }
 
         if (data.UnitValue < 0)
         {
-            errors.Add(new(nameof(DraftLine.UnitValue), "El valor unitario no puede ser negativo."));
+            errors.Add(new(nameof(DraftConcept.UnitValue), "El valor unitario no puede ser negativo."));
         }
 
         if (data.TaxRate is < 0 or > 1)
         {
-            errors.Add(new(nameof(DraftLine.TaxRate), "La tasa de impuesto debe estar entre 0 y 1."));
+            errors.Add(new(nameof(DraftConcept.TaxRate), "La tasa de impuesto debe estar entre 0 y 1."));
         }
 
         return errors;

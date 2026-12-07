@@ -58,7 +58,7 @@
     </div>
 </div>
 
-@if (Model.Draft.Lines.Count == 0)
+@if (Model.Draft.Concepts.Count == 0)
 {
     <div class="alert alert-info" role="alert">
         El borrador no tiene Conceptos. Agrega al menos uno para poder timbrar.
@@ -78,7 +78,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var line in Model.Draft.Lines)
+            @foreach (var line in Model.Draft.Concepts)
             {
                 <tr>
                     <td>
@@ -92,8 +92,8 @@ else
                     <td class="text-end">@line.Tax.ToString("0.00", CultureInfo.InvariantCulture)</td>
                     <td class="text-end">@((line.Amount + line.Tax).ToString("0.00", CultureInfo.InvariantCulture))</td>
                     <td>
-                        <form asp-action="UpdateLine" asp-route-id="@Model.Draft.Id" method="post" class="d-flex gap-1">
-                            <input type="hidden" name="lineId" value="@line.Id" />
+                        <form asp-action="UpdateConcept" asp-route-id="@Model.Draft.Id" method="post" class="d-flex gap-1">
+                            <input type="hidden" name="conceptId" value="@line.Id" />
                             <input name="quantity" type="number" step="0.000001" class="form-control form-control-sm"
                                    value="@line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)" aria-label="Cantidad" />
                             <input name="unitValue" type="number" step="0.000001" class="form-control form-control-sm"
@@ -102,8 +102,8 @@ else
                         </form>
                     </td>
                     <td class="text-end">
-                        <form asp-action="RemoveLine" asp-route-id="@Model.Draft.Id" method="post">
-                            <input type="hidden" name="lineId" value="@line.Id" />
+                        <form asp-action="RemoveConcept" asp-route-id="@Model.Draft.Id" method="post">
+                            <input type="hidden" name="conceptId" value="@line.Id" />
                             <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                         </form>
                     </td>
@@ -129,8 +129,8 @@ else
 <div class="card mb-4">
     <div class="card-header">Agregar Concepto</div>
     <div class="card-body">
-        <form asp-action="AddLine" asp-route-id="@Model.Draft.Id" method="post">
-            <partial name="_DraftLineFields" model="Model.NewLine" />
+        <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
+            <partial name="_DraftConceptFields" model="Model.NewConcept" />
             <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
         </form>
     </div>

@@ -9,9 +9,7 @@ public sealed class DraftEditorViewModel
 
     public required IReadOnlyList<Cliente> Clientes { get; init; }
 
-    public Cliente? SelectedCliente { get; init; }
-
     public bool HasEmisor { get; init; }
 
-    public DraftLineFormModel NewLine { get; init; } = new();
+    public DraftConceptFormModel NewConcept { get; init; } = new();
 }

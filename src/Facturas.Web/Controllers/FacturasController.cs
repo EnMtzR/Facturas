@@ -43,16 +43,12 @@ public class FacturasController(
         }
 
         var clientes = await clienteRepository.ListAsync(cancellationToken);
-        var selectedCliente = draft.ClienteId is int clienteId
-            ? await clienteRepository.GetAsync(clienteId, cancellationToken)
-            : null;
         var emisor = await emisorRepository.GetAsync(cancellationToken);
 
         return View("Edit", new DraftEditorViewModel
         {
             Draft = draft,
             Clientes = clientes,
-            SelectedCliente = selectedCliente,
             HasEmisor = emisor is not null,
         });
     }
@@ -80,7 +76,7 @@ public class FacturasController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddLine(int id, DraftLineFormModel line, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddConcept(int id, DraftConceptFormModel line, CancellationToken cancellationToken)
     {
         var draft = await draftRepository.GetAsync(id, cancellationToken);
         if (draft is null)
@@ -88,7 +84,7 @@ public class FacturasController(
             return NotFound();
         }
 
-        var result = draft.AddLine(line.ToData());
+        var result = draft.AddConcept(line.ToData());
         if (!result.IsSuccess)
         {
             TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Message));
@@ -101,9 +97,9 @@ public class FacturasController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateLine(
+    public async Task<IActionResult> UpdateConcept(
         int id,
-        Guid lineId,
+        Guid conceptId,
         decimal quantity,
         decimal unitValue,
         CancellationToken cancellationToken)
@@ -114,14 +110,14 @@ public class FacturasController(
             return NotFound();
         }
 
-        var line = draft.Lines.FirstOrDefault(candidate => candidate.Id == lineId);
+        var line = draft.Concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
         if (line is null)
         {
             TempData["Error"] = "El Concepto ya no existe en el borrador.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        var errors = draft.UpdateLine(lineId, new DraftLineData(
+        var errors = draft.UpdateConcept(conceptId, new DraftConceptData(
             line.ProductSatKey,
             line.UnitKey,
             line.Description,
@@ -141,7 +137,7 @@ public class FacturasController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RemoveLine(int id, Guid lineId, CancellationToken cancellationToken)
+    public async Task<IActionResult> RemoveConcept(int id, Guid conceptId, CancellationToken cancellationToken)
     {
         var draft = await draftRepository.GetAsync(id, cancellationToken);
         if (draft is null)
@@ -149,7 +145,7 @@ public class FacturasController(
             return NotFound();
         }
 
-        draft.RemoveLine(lineId);
+        draft.RemoveConcept(conceptId);
         await draftRepository.SaveAsync(draft, cancellationToken);
         return RedirectToAction(nameof(Edit), new { id });
     }
@@ -192,7 +188,14 @@ public class FacturasController(
         var stamp = await stampProvider.StampAsync(request, cancellationToken);
         if (stamp.Status != StampStatus.Stamped)
         {
-            TempData["Error"] = stamp.Message ?? "El timbrado no fue exitoso. El borrador se conserva.";
+            TempData["Error"] = stamp.Status switch
+            {
+                StampStatus.Rejected => stamp.Message
+                    ?? "El Proveedor de timbrado rechazó la factura. El borrador se conserva para corregirlo.",
+                StampStatus.Uncertain =>
+                    "El timbrado quedó en duda: la factura pudo haberse timbrado. No vuelvas a timbrar hasta verificar el resultado con el Proveedor de timbrado.",
+                _ => "El timbrado no fue exitoso. El borrador se conserva.",
+            };
             return RedirectToAction(nameof(Edit), new { id });
         }
 
@@ -223,19 +226,25 @@ public class FacturasController(
 
     private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente) => new(
         emisor.Rfc,
+        emisor.LegalName,
+        emisor.RegimenFiscal,
+        emisor.ExpeditionPostalCode,
+        emisor.Serie,
         cliente.Rfc,
         cliente.LegalName,
+        cliente.PostalCode,
+        cliente.RegimenFiscal,
         cliente.UsoCfdi,
         draft.Subtotal,
         draft.Taxes,
         draft.Total,
-        draft.Lines
-            .Select(line => new StampRequestLine(
-                line.ProductSatKey,
-                line.UnitKey,
-                line.Description,
-                line.Quantity,
-                line.UnitValue,
-                line.TaxRate))
+        draft.Concepts
+            .Select(concept => new StampRequestConcept(
+                concept.ProductSatKey,
+                concept.UnitKey,
+                concept.Description,
+                concept.Quantity,
+                concept.UnitValue,
+                concept.TaxRate))
             .ToList());
 }

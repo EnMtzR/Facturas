@@ -11,13 +11,13 @@ public sealed class DraftInvoiceRecord
 
     public DateTime CreatedAt { get; set; }
 
-    public List<DraftLineRecord> Lines { get; set; } = [];
+    public List<DraftConceptRecord> Concepts { get; set; } = [];
 }
 
 /// <summary>
 /// Registro persistido de un Concepto del Borrador de factura.
 /// </summary>
-public sealed class DraftLineRecord
+public sealed class DraftConceptRecord
 {
     public Guid Id { get; set; }
 

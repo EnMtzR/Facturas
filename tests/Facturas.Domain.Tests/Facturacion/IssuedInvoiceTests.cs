@@ -49,7 +49,7 @@ public class IssuedInvoiceTests
     public void Create_rejects_a_draft_without_client_even_if_the_stamp_succeeded()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.AddLine(new DraftLineData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         var result = IssuedInvoice.Create(
             draft,
@@ -74,14 +74,14 @@ public class IssuedInvoiceTests
             IssuedAt);
 
         Assert.False(result.IsSuccess);
-        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.Lines));
+        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.Concepts));
     }
 
     private static DraftInvoice StampableDraft()
     {
         var draft = DraftInvoice.Create(CreatedAt);
         draft.SetCliente(7);
-        draft.AddLine(new DraftLineData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
         return draft;
     }
 

@@ -25,14 +25,14 @@ public class FacturaWebTests
     }
 
     [Fact]
-    public async Task Adding_a_line_calculates_totals_and_editing_or_removing_it_recalculates_them()
+    public async Task Adding_a_concept_calculates_totals_and_editing_or_removing_it_recalculates_them()
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         var cliente = await SeedEmisorAndClienteAsync(factory);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
-        await AddLineAsync(client, draftId, "Martillo", "3", "10.005");
+        await AddConceptAsync(client, draftId, "Martillo", "3", "10.005");
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
         Assert.Contains("Martillo", html);
@@ -40,10 +40,10 @@ public class FacturaWebTests
         Assert.Contains("4.80", html);
         Assert.Contains("34.82", html);
 
-        var lineId = Regex.Match(html, "name=\"lineId\" value=\"([^\"]+)\"").Groups[1].Value;
-        var update = await PostFormAsync(client, $"/Facturas/UpdateLine/{draftId}", $"/Facturas/Edit/{draftId}", new()
+        var conceptId = Regex.Match(html, "name=\"conceptId\" value=\"([^\"]+)\"").Groups[1].Value;
+        var update = await PostFormAsync(client, $"/Facturas/UpdateConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
         {
-            ["lineId"] = lineId,
+            ["conceptId"] = conceptId,
             ["quantity"] = "4",
             ["unitValue"] = "10.005",
         });
@@ -54,9 +54,9 @@ public class FacturaWebTests
         Assert.Contains("6.40", html);
         Assert.Contains("46.42", html);
 
-        var remove = await PostFormAsync(client, $"/Facturas/RemoveLine/{draftId}", $"/Facturas/Edit/{draftId}", new()
+        var remove = await PostFormAsync(client, $"/Facturas/RemoveConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
         {
-            ["lineId"] = lineId,
+            ["conceptId"] = conceptId,
         });
         Assert.Equal(HttpStatusCode.Redirect, remove.StatusCode);
 
@@ -88,7 +88,7 @@ public class FacturaWebTests
         var cliente = await SeedEmisorAndClienteAsync(factory, withEmisor: false);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
-        await AddLineAsync(client, draftId, "Martillo", "1", "100");
+        await AddConceptAsync(client, draftId, "Martillo", "1", "100");
 
         var response = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
         var html = await HtmlTest.ReadHtmlAsync(response);
@@ -106,7 +106,7 @@ public class FacturaWebTests
         var cliente = await SeedEmisorAndClienteAsync(factory);
         var draftId = await CreateDraftAsync(client);
         await SetClienteAsync(client, draftId, cliente.Id);
-        await AddLineAsync(client, draftId, "Martillo", "1", "100");
+        await AddConceptAsync(client, draftId, "Martillo", "1", "100");
 
         var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
 
@@ -141,7 +141,7 @@ public class FacturaWebTests
             var cliente = await SeedEmisorAndClienteAsync(firstRun);
             draftId = await CreateDraftAsync(client);
             await SetClienteAsync(client, draftId, cliente.Id);
-            await AddLineAsync(client, draftId, "Martillo", "3", "10.005");
+            await AddConceptAsync(client, draftId, "Martillo", "3", "10.005");
         }
 
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
@@ -167,7 +167,7 @@ public class FacturaWebTests
             var cliente = await SeedEmisorAndClienteAsync(firstRun);
             var draftId = await CreateDraftAsync(client);
             await SetClienteAsync(client, draftId, cliente.Id);
-            await AddLineAsync(client, draftId, "Martillo", "1", "100");
+            await AddConceptAsync(client, draftId, "Martillo", "1", "100");
             var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
             Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
         }
@@ -202,9 +202,9 @@ public class FacturaWebTests
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
     }
 
-    private static async Task AddLineAsync(HttpClient client, int draftId, string description, string quantity, string unitValue)
+    private static async Task AddConceptAsync(HttpClient client, int draftId, string description, string quantity, string unitValue)
     {
-        var response = await PostFormAsync(client, $"/Facturas/AddLine/{draftId}", $"/Facturas/Edit/{draftId}", new()
+        var response = await PostFormAsync(client, $"/Facturas/AddConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
         {
             ["ProductSatKey"] = "01010101",
             ["UnitKey"] = "H87",
