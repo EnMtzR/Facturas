@@ -23,7 +23,7 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 7. Configurar el **Factor**: el multiplicador único que se aplicará al valor unitario cuando se marque la casilla.
 8. Dar de alta los **Clientes** en la pantalla **Clientes**: RFC, razón social, código postal, régimen fiscal, uso de CFDI y correo. El correo es obligatorio si quieres enviar la factura.
 9. Llenar la **Lista negra** con los SKU que no se facturan. Para empezar, los servicios de envío de tus proveedores (en las muestras aparecen como `ENVIOXX` y `00165`).
-10. Revisar el **Catálogo de productos**: claves de producto y de unidad SAT. Los productos se dan de alta a mano en **Productos**; la carga automática desde CFDIs llega en una entrega posterior. Una clave mal copiada del proveedor se factura mal.
+10. Revisar el **Catálogo de productos**: claves de producto y de unidad SAT. Los productos se dan de alta solos al cargar un CFDI de origen, y también se pueden agregar o corregir a mano en **Productos**. Una clave mal copiada del proveedor se factura mal.
 
 > **Timbrado simulado.** En esta entrega el **Timbrado** usa un proveedor simulado: devuelve un UUID y un folio de prueba, no consume timbres ni tiene validez fiscal. El adaptador real de Fiscalapi llega en un ticket posterior.
 

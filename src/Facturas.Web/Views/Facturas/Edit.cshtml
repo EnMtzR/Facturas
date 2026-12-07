@@ -87,6 +87,13 @@ else
                             @line.ProductSatKey · @line.UnitKey@(string.IsNullOrEmpty(line.Unit) ? "" : $" · {line.Unit}") · cantidad
                             @line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)
                         </div>
+                        @if (line.TaxRate != DraftConcept.DefaultTaxRate)
+                        {
+                            <div class="small text-warning">
+                                Tasa de IVA @((line.TaxRate * 100).ToString("0.##", CultureInfo.InvariantCulture))% distinta de 16%.
+                                Revisa si la factura debe enviarse así.
+                            </div>
+                        }
                     </td>
                     <td class="text-end">@line.Amount.ToString("0.00", CultureInfo.InvariantCulture)</td>
                     <td class="text-end">@line.Tax.ToString("0.00", CultureInfo.InvariantCulture)</td>

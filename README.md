@@ -26,6 +26,12 @@ En **Productos** se da de alta y se edita el **SKU**, la clave de producto SAT, 
 
 Cada Producto se puede marcar en **Lista negra** desde la lista, desde su pantalla de edición o desde la vista **Lista negra**, que muestra solo los Productos marcados. Un Producto en lista negra no se factura: no aparece en el selector de la factura manual y el sistema rechaza agregarlo directamente a un **Borrador de factura**.
 
+## Cargar CFDI de origen
+
+En **Facturas** se sube un CFDI 4.0 de ingreso desde disco. Cada línea del archivo se convierte en un **Concepto** del **Borrador de factura**, conservando cantidad, clave de producto SAT, clave de unidad, unidad, descripción, valor unitario y tasa de IVA. Los **Productos** nuevos se dan de alta solos y los existentes se actualizan por **SKU**, sin duplicarse. Si el `NoIdentificacion` viene vacío, la llave del Producto cae a clave de producto SAT + clave de unidad + descripción normalizada (ver ADR-0001).
+
+Un archivo que no es un CFDI 4.0 de ingreso se rechaza con un mensaje en español que indica qué falta. Las líneas con una tasa de IVA distinta de 16% se marcan en el editor para que la persona decida si continúa.
+
 ## Clientes y facturación manual
 
 En **Clientes** se da de alta y se edita el RFC, la razón social, el código postal, el régimen fiscal y el uso de CFDI. El correo es opcional.
@@ -40,7 +46,7 @@ El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega in
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual, carga de un CFDI de origen con alta automática de Productos, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
 
 ## Estructura
 

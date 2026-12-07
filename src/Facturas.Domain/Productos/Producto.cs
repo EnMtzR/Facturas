@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Facturas.Domain.Productos;
 
 /// <summary>
@@ -41,6 +44,36 @@ public sealed class Producto
     /// Normaliza el SKU: sin espacios en los extremos, en mayúsculas y sin espacios dobles.
     /// </summary>
     public static string NormalizeSku(string? sku) => ProductoValidator.NormalizeSku(sku);
+
+    /// <summary>
+    /// Resuelve la identidad del Producto a partir de un Concepto del CFDI de origen. Usa el
+    /// NoIdentificacion normalizado; si viene vacío, cae a clave de producto SAT + clave de
+    /// unidad + descripción normalizada (ver ADR-0001). Si esa llave no cabe en el límite del
+    /// SKU, se acorta con un hash estable de la llave completa.
+    /// </summary>
+    public static string ResolveSku(
+        string? noIdentificacion,
+        string productSatKey,
+        string unitKey,
+        string description)
+    {
+        var sku = NormalizeSku(noIdentificacion);
+        if (sku.Length > 0)
+        {
+            return sku;
+        }
+
+        var productKey = NormalizeSku(productSatKey);
+        var unit = NormalizeSku(unitKey);
+        var fullKey = $"{productKey} {unit} {NormalizeSku(description)}";
+        if (fullKey.Length <= MaxSkuLength)
+        {
+            return fullKey;
+        }
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullKey)))[..32];
+        return $"{productKey} {unit} {hash}";
+    }
 
     public static Result<Producto> Create(ProductoData data)
     {

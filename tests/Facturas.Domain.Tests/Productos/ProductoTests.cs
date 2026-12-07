@@ -125,4 +125,34 @@ public class ProductoTests
 
         Assert.True(producto.IsBlacklisted);
     }
+
+    [Fact]
+    public void ResolveSku_normalizes_no_identificacion_when_present()
+    {
+        Assert.Equal(
+            "ANT 2",
+            Producto.ResolveSku("  ant   2 ", "43221703", "H87", "Antena"));
+    }
+
+    [Fact]
+    public void ResolveSku_falls_back_to_product_key_unit_and_description()
+    {
+        Assert.Equal(
+            "43221703 H87 ANTENA PARA TV",
+            Producto.ResolveSku(null, "43221703", "h87", "  Antena   para TV "));
+    }
+
+    [Fact]
+    public void ResolveSku_is_stable_and_bounded_for_long_descriptions()
+    {
+        var description = new string('A', 500);
+
+        var first = Producto.ResolveSku("", "43221703", "H87", description);
+        var second = Producto.ResolveSku("", "43221703", "H87", description);
+        var other = Producto.ResolveSku("", "43221703", "H87", description + "B");
+
+        Assert.Equal(first, second);
+        Assert.True(first.Length <= Producto.MaxSkuLength);
+        Assert.NotEqual(first, other);
+    }
 }

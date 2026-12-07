@@ -4,6 +4,7 @@ using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
 using Facturas.Domain.Timbrado;
+using Facturas.Web.Facturacion;
 using Facturas.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,7 +16,8 @@ public class FacturasController(
     IClienteRepository clienteRepository,
     IProductoRepository productoRepository,
     IEmisorRepository emisorRepository,
-    IStampProvider stampProvider) : Controller
+    IStampProvider stampProvider,
+    CfdiImportService cfdiImportService) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -30,6 +32,35 @@ public class FacturasController(
     {
         var draft = await draftRepository.CreateAsync(cancellationToken);
         return RedirectToAction(nameof(Edit), new { id = draft.Id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Load(IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            TempData["Error"] = "Selecciona un archivo XML del CFDI de origen.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        using var stream = file.OpenReadStream();
+        var parsed = CfdiParser.Parse(stream);
+        if (!parsed.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", parsed.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Index));
+        }
+
+        var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
+        if (!imported.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", imported.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["Success"] = $"Se cargaron {parsed.Value!.Count} Conceptos del CFDI de origen.";
+        return RedirectToAction(nameof(Edit), new { id = imported.Value!.Id });
     }
 
     [HttpGet]

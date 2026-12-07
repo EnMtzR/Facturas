@@ -4,6 +4,7 @@ using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
 using Facturas.Domain.Timbrado;
 using Facturas.Web.Data;
+using Facturas.Web.Facturacion;
 using Facturas.Web.Timbrado;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,6 +22,7 @@ builder.Services.AddScoped<IClienteRepository, EfClienteRepository>();
 builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();
 builder.Services.AddScoped<IIssuedInvoiceRepository, EfIssuedInvoiceRepository>();
+builder.Services.AddScoped<CfdiImportService>();
 builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();
 
 var app = builder.Build();
