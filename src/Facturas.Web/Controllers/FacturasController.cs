@@ -59,8 +59,8 @@ public class FacturasController(
             return RedirectToAction(nameof(Index));
         }
 
-        TempData["Success"] = $"Se cargaron {parsed.Value!.Count} Conceptos del CFDI de origen.";
-        return RedirectToAction(nameof(Edit), new { id = imported.Value!.Id });
+        TempData["Success"] = BuildLoadMessage(imported.Value!);
+        return RedirectToAction(nameof(Edit), new { id = imported.Value!.Draft.Id });
     }
 
     [HttpGet]
@@ -289,6 +289,39 @@ public class FacturasController(
 
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
         TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
+
+    /// <summary>
+    /// Informa cuántos Conceptos entraron al Borrador y, si hubo Lista negra, cuáles se
+    /// retiraron con su SKU y descripción. Cuando no entra ninguno, lo dice explícitamente.
+    /// </summary>
+    private static string BuildLoadMessage(CfdiImportResult result)
+    {
+        var loaded = result.Draft.Concepts.Count;
+        var retired = result.RetiredConcepts;
+        if (retired.Count == 0)
+        {
+            return $"Se cargaron {loaded} Conceptos del CFDI de origen.";
+        }
+
+        var retiredDetail = string.Join(
+            "; ",
+            retired.Select(concept => $"{concept.Sku} — {concept.Description}"));
+        if (loaded == 0)
+        {
+            return retired.Count == 1
+                ? $"Se retiró el único Concepto del CFDI de origen por estar en Lista negra: {retiredDetail}. No queda nada que facturar en el borrador."
+                : $"Se retiraron los {retired.Count} Conceptos del CFDI de origen por estar en Lista negra: {retiredDetail}. No queda nada que facturar en el borrador.";
+        }
+
+        var loadedText = loaded == 1
+            ? "Se cargó 1 Concepto del CFDI de origen."
+            : $"Se cargaron {loaded} Conceptos del CFDI de origen.";
+        var retiredText = retired.Count == 1
+            ? "Se retiró 1 Concepto por estar en Lista negra"
+            : $"Se retiraron {retired.Count} Conceptos por estar en Lista negra";
+
+        return $"{loadedText} {retiredText}: {retiredDetail}.";
+    }
 
     private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente) => new(
         emisor.Rfc,

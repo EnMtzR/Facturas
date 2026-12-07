@@ -7,25 +7,48 @@ namespace Facturas.Web.Facturacion;
 /// <summary>
 /// Convierte los Conceptos de un CFDI de origen en Productos del catálogo y en un
 /// Borrador de factura. Los Productos se identifican por su SKU: los nuevos se crean
-/// y los existentes se actualizan sin duplicarse (ver ADR-0001).
+/// y los existentes se actualizan sin duplicarse (ver ADR-0001). Los Conceptos de
+/// Productos en Lista negra no entran al Borrador y se informan como retirados.
 /// </summary>
 public sealed class CfdiImportService(
     IProductoRepository productoRepository,
     IDraftInvoiceRepository draftRepository)
 {
-    public async Task<Result<DraftInvoice>> ImportAsync(
+    public async Task<Result<CfdiImportResult>> ImportAsync(
         IReadOnlyList<SourceConcept> concepts,
         CancellationToken cancellationToken = default)
     {
-        // Valida todos los Conceptos antes de tocar Productos: si una tasa o cantidad
-        // es inválida, la carga falla sin dejar cambios parciales en el catálogo.
-        var validationDraft = DraftInvoice.Create(DateTime.Now);
+        var existingProducts = new Dictionary<string, Producto?>(StringComparer.Ordinal);
+        var draftConcepts = new List<SourceConcept>();
+        var retiredConcepts = new List<RetiredConcept>();
+
         foreach (var concept in concepts)
+        {
+            if (!existingProducts.TryGetValue(concept.Sku, out var existing))
+            {
+                existing = await productoRepository.GetBySkuAsync(concept.Sku, cancellationToken);
+                existingProducts[concept.Sku] = existing;
+            }
+
+            if (existing is { IsBlacklisted: true })
+            {
+                retiredConcepts.Add(new RetiredConcept(concept.Sku, concept.Description));
+                continue;
+            }
+
+            draftConcepts.Add(concept);
+        }
+
+        // Valida los Conceptos que sí entran al Borrador antes de tocar Productos: si una
+        // tasa o cantidad es inválida, la carga falla sin dejar cambios parciales en el
+        // catálogo. Un Concepto retirado no puede bloquear la carga.
+        var validationDraft = DraftInvoice.Create(DateTime.Now);
+        foreach (var concept in draftConcepts)
         {
             var check = validationDraft.AddConcept(concept.ToDraftConceptData());
             if (!check.IsSuccess)
             {
-                return Result<DraftInvoice>.Failure(check.Errors);
+                return Result<CfdiImportResult>.Failure(check.Errors);
             }
         }
 
@@ -39,19 +62,19 @@ public sealed class CfdiImportService(
                 var repeatedErrors = repeated.Update(KeepUnitIfMissing(data, repeated));
                 if (repeatedErrors.Count > 0)
                 {
-                    return Result<DraftInvoice>.Failure(repeatedErrors);
+                    return Result<CfdiImportResult>.Failure(repeatedErrors);
                 }
 
                 continue;
             }
 
-            var existing = await productoRepository.GetBySkuAsync(concept.Sku, cancellationToken);
+            var existing = existingProducts[concept.Sku];
             if (existing is null)
             {
                 var created = Producto.Create(data);
                 if (!created.IsSuccess)
                 {
-                    return Result<DraftInvoice>.Failure(created.Errors);
+                    return Result<CfdiImportResult>.Failure(created.Errors);
                 }
 
                 products[concept.Sku] = created.Value!;
@@ -61,20 +84,20 @@ public sealed class CfdiImportService(
             var errors = existing.Update(KeepUnitIfMissing(data, existing));
             if (errors.Count > 0)
             {
-                return Result<DraftInvoice>.Failure(errors);
+                return Result<CfdiImportResult>.Failure(errors);
             }
 
             products[concept.Sku] = existing;
         }
 
         var draft = await draftRepository.CreateAsync(cancellationToken);
-        foreach (var concept in concepts)
+        foreach (var concept in draftConcepts)
         {
             var added = draft.AddConcept(concept.ToDraftConceptData());
             if (!added.IsSuccess)
             {
                 await draftRepository.DeleteAsync(draft.Id, cancellationToken);
-                return Result<DraftInvoice>.Failure(added.Errors);
+                return Result<CfdiImportResult>.Failure(added.Errors);
             }
         }
 
@@ -84,7 +107,7 @@ public sealed class CfdiImportService(
         }
 
         await draftRepository.SaveAsync(draft, cancellationToken);
-        return Result<DraftInvoice>.Success(draft);
+        return Result<CfdiImportResult>.Success(new CfdiImportResult(draft, retiredConcepts));
     }
 
     /// <summary>

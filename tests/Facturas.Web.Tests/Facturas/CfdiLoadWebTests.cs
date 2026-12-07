@@ -71,6 +71,93 @@ public class CfdiLoadWebTests
     }
 
     [Fact]
+    public async Task Loading_a_cfdi_retires_the_concepts_of_blacklisted_products_and_reports_them()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await TestSeed.ProductoAsync(
+            factory,
+            sku: "ANT2",
+            description: "Antena",
+            productSatKey: "43221703",
+            unitKey: "H87",
+            blacklisted: true);
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena en lista negra" ValorUnitario="10" />
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="C1000" Cantidad="2"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Cable nuevo" ValorUnitario="20" />
+            """);
+
+        var response = await UploadAsync(client, xml);
+        var draftId = DraftIdFrom(response);
+
+        var draft = await GetDraftAsync(factory, draftId);
+        var concept = Assert.Single(draft.Concepts);
+        Assert.Equal("Cable nuevo", concept.Description);
+
+        var products = await ListProductsAsync(factory);
+        Assert.Contains(products, product => product.Sku == "C1000");
+
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("Se retiró 1 Concepto por estar en Lista negra", html);
+        Assert.Contains("ANT2 — Antena en lista negra", html);
+    }
+
+    [Fact]
+    public async Task Loading_a_cfdi_whose_concepts_are_all_blacklisted_creates_an_empty_draft_that_cannot_be_stamped()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await TestSeed.ProductoAsync(
+            factory,
+            sku: "ANT2",
+            description: "Antena",
+            productSatKey: "43221703",
+            unitKey: "H87",
+            blacklisted: true);
+        await TestSeed.ProductoAsync(
+            factory,
+            sku: "C1000",
+            description: "Cable",
+            productSatKey: "43221703",
+            unitKey: "H87",
+            blacklisted: true);
+        var xml = BuildCfdi("""
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="ANT2" Cantidad="1"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Antena" ValorUnitario="10" />
+            <cfdi:Concepto ClaveProdServ="43221703" NoIdentificacion="C1000" Cantidad="2"
+                ClaveUnidad="H87" Unidad="Pieza" Descripcion="Cable" ValorUnitario="20" />
+            """);
+
+        var response = await UploadAsync(client, xml);
+        var draftId = DraftIdFrom(response);
+
+        var draft = await GetDraftAsync(factory, draftId);
+        Assert.Empty(draft.Concepts);
+
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("Se retiraron los 2 Conceptos del CFDI de origen por estar en Lista negra", html);
+        Assert.Contains("ANT2 — Antena", html);
+        Assert.Contains("C1000 — Cable", html);
+        Assert.Contains("No queda nada que facturar en el borrador.", html);
+        Assert.Matches("<button[^>]*disabled[^>]*>Timbrar factura</button>", html);
+
+        var token = await HtmlTest.TokenAsync(client, $"/Facturas/Edit/{draftId}");
+        using var stampContent = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+        });
+        var stamp = await client.PostAsync($"/Facturas/Stamp/{draftId}", stampContent);
+        var stampHtml = await HtmlTest.ReadHtmlAsync(stamp);
+        Assert.Contains("Agrega al menos un Concepto antes de timbrar.", stampHtml);
+
+        using var scope = factory.Services.CreateScope();
+        var issued = await scope.ServiceProvider.GetRequiredService<FacturasDbContext>().IssuedInvoices.CountAsync();
+        Assert.Equal(0, issued);
+    }
+
+    [Fact]
     public async Task Loading_a_file_that_is_not_a_cfdi_shows_a_spanish_error_and_creates_no_draft()
     {
         await using var factory = new FacturasWebFactory();

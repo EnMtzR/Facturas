@@ -32,6 +32,8 @@ En **Facturas** se sube un CFDI 4.0 de ingreso desde disco. Cada **Concepto** de
 
 Un archivo que no es un CFDI 4.0 de ingreso se rechaza con un mensaje en español que indica qué falta. Los **Conceptos** con una tasa de IVA distinta de 16% se marcan en el editor para que la persona decida si continúa.
 
+Los **Conceptos** cuyo **SKU** corresponde a un **Producto** en **Lista negra** no entran al **Borrador de factura**: al terminar la carga se informa cuántos se retiraron y cuáles, con su **SKU** y descripción. Un **SKU** desconocido sí se da de alta y entra al borrador. Si todos los **Conceptos** se retiran, el borrador queda sin partidas y no se puede timbrar.
+
 ## Clientes y facturación manual
 
 En **Clientes** se da de alta y se edita el RFC, la razón social, el código postal, el régimen fiscal y el uso de CFDI. El correo es opcional.
@@ -46,7 +48,7 @@ El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega in
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual, carga de un CFDI de origen con alta automática de Productos, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
 
 ## Estructura
 
