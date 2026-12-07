@@ -1,0 +1,43 @@
+@model ClienteFormModel
+
+<div class="mb-3">
+    <label asp-for="Rfc" class="form-label"></label>
+    <input asp-for="Rfc" class="form-control" autocomplete="off" maxlength="@Cliente.MaxRfcLength" placeholder="XAXX010101000" />
+    <span asp-validation-for="Rfc" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="LegalName" class="form-label"></label>
+    <input asp-for="LegalName" class="form-control" autocomplete="off" maxlength="@Cliente.MaxLegalNameLength" />
+    <span asp-validation-for="LegalName" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="PostalCode" class="form-label"></label>
+    <input asp-for="PostalCode" class="form-control" autocomplete="off" inputmode="numeric"
+           maxlength="@Cliente.PostalCodeLength" placeholder="64000" />
+    <span asp-validation-for="PostalCode" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="RegimenFiscal" class="form-label"></label>
+    <select asp-for="RegimenFiscal" asp-items="ViewBag.RegimenFiscalOptions" class="form-select">
+        <option value="">— Selecciona un régimen —</option>
+    </select>
+    <span asp-validation-for="RegimenFiscal" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="UsoCfdi" class="form-label"></label>
+    <select asp-for="UsoCfdi" asp-items="ViewBag.UsoCfdiOptions" class="form-select">
+        <option value="">— Selecciona un uso de CFDI —</option>
+    </select>
+    <span asp-validation-for="UsoCfdi" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Email" class="form-label"></label>
+    <input asp-for="Email" class="form-control" autocomplete="off" maxlength="@Cliente.MaxEmailLength" />
+    <div class="form-text">Opcional. Solo se necesita para enviar la factura por correo.</div>
+    <span asp-validation-for="Email" class="text-danger"></span>
+</div>

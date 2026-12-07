@@ -1,0 +1,317 @@
+using Facturas.Domain;
+using Facturas.Domain.Clientes;
+using Facturas.Domain.Emisores;
+using Facturas.Domain.Facturacion;
+using Facturas.Domain.Productos;
+using Facturas.Domain.Timbrado;
+using Facturas.Web.Facturacion;
+using Facturas.Web.Models;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Facturas.Web.Controllers;
+
+public class FacturasController(
+    IDraftInvoiceRepository draftRepository,
+    IIssuedInvoiceRepository issuedInvoiceRepository,
+    IClienteRepository clienteRepository,
+    IProductoRepository productoRepository,
+    IEmisorRepository emisorRepository,
+    IStampProvider stampProvider,
+    CfdiImportService cfdiImportService) : Controller
+{
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        var invoices = await issuedInvoiceRepository.ListAsync(cancellationToken);
+        return View(invoices);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.CreateAsync(cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id = draft.Id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LoadCfdi(IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            TempData["Error"] = "Selecciona un archivo XML del CFDI de origen.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        using var stream = file.OpenReadStream();
+        var parsed = CfdiParser.Parse(stream);
+        if (!parsed.IsSuccess)
+        {
+            SetLoadError(parsed.Errors);
+            return RedirectToAction(nameof(Index));
+        }
+
+        var imported = await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken);
+        if (!imported.IsSuccess)
+        {
+            SetLoadError(imported.Errors);
+            return RedirectToAction(nameof(Index));
+        }
+
+        TempData["Success"] = $"Se cargaron {parsed.Value!.Count} Conceptos del CFDI de origen.";
+        return RedirectToAction(nameof(Edit), new { id = imported.Value!.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id, string? search, CancellationToken cancellationToken) =>
+        await EditViewAsync(id, search, cancellationToken);
+
+    private async Task<IActionResult> EditViewAsync(int id, string? search, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        var clientes = await clienteRepository.ListAsync(cancellationToken);
+        var productos = await productoRepository.ListAsync(
+            search,
+            isBlacklisted: false,
+            cancellationToken);
+        var emisor = await emisorRepository.GetAsync(cancellationToken);
+
+        return View("Edit", new DraftEditorViewModel
+        {
+            Draft = draft,
+            Clientes = clientes,
+            Productos = productos,
+            ProductSearch = search?.Trim() ?? string.Empty,
+            HasEmisor = emisor is not null,
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetCliente(int id, int? clienteId, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        if (clienteId is null || await clienteRepository.GetAsync(clienteId.Value, cancellationToken) is null)
+        {
+            TempData["Error"] = "Selecciona un Cliente válido.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        draft.SetCliente(clienteId.Value);
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddConcept(
+        int id,
+        [Bind(Prefix = "NewConcept")] DraftConceptFormModel line,
+        CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        var producto = await productoRepository.GetAsync(line.ProductoId, cancellationToken);
+        if (producto is null)
+        {
+            TempData["Error"] = "Selecciona un Producto del catálogo.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        if (producto.IsBlacklisted)
+        {
+            TempData["Error"] = "El Producto está en lista negra y no se puede facturar.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var result = draft.AddConcept(new DraftConceptData(
+            producto.ProductSatKey,
+            producto.UnitKey,
+            producto.Description,
+            line.Quantity,
+            line.UnitValue,
+            Unit: producto.Unit));
+
+        if (!result.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateConcept(
+        int id,
+        Guid conceptId,
+        decimal quantity,
+        decimal unitValue,
+        CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        var line = draft.Concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
+        if (line is null)
+        {
+            TempData["Error"] = "El Concepto ya no existe en el borrador.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var errors = draft.UpdateConcept(conceptId, new DraftConceptData(
+            line.ProductSatKey,
+            line.UnitKey,
+            line.Description,
+            quantity,
+            unitValue,
+            line.TaxRate,
+            line.Unit));
+
+        if (errors.Count > 0)
+        {
+            TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveConcept(int id, Guid conceptId, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        draft.RemoveConcept(conceptId);
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Stamp(int id, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        foreach (var blocker in draft.GetStampBlockers())
+        {
+            ModelState.AddModelError(string.Empty, blocker.Message);
+        }
+
+        var emisor = await emisorRepository.GetAsync(cancellationToken);
+        if (emisor is null)
+        {
+            ModelState.AddModelError(string.Empty, "Configura los datos del Emisor antes de timbrar.");
+        }
+
+        var cliente = draft.ClienteId is int clienteId
+            ? await clienteRepository.GetAsync(clienteId, cancellationToken)
+            : null;
+        if (draft.ClienteId is not null && cliente is null)
+        {
+            ModelState.AddModelError(string.Empty, "El Cliente del borrador ya no existe.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return await EditViewAsync(id, search: null, cancellationToken);
+        }
+
+        var request = BuildStampRequest(draft, emisor!, cliente!);
+        var stamp = await stampProvider.StampAsync(request, cancellationToken);
+        if (stamp.Status != StampStatus.Stamped)
+        {
+            TempData["Error"] = stamp.Status switch
+            {
+                StampStatus.Rejected => stamp.Message
+                    ?? "El Proveedor de timbrado rechazó la factura. El borrador se conserva para corregirlo.",
+                StampStatus.Uncertain =>
+                    "El timbrado quedó en duda: la factura pudo haberse timbrado. No vuelvas a timbrar hasta verificar el resultado con el Proveedor de timbrado.",
+                _ => "El timbrado no fue exitoso. El borrador se conserva.",
+            };
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var issued = IssuedInvoice.Create(draft, cliente!, stamp, DateTime.Now);
+        if (!issued.IsSuccess)
+        {
+            foreach (var error in issued.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Message);
+            }
+
+            return await EditViewAsync(id, search: null, cancellationToken);
+        }
+
+        await issuedInvoiceRepository.AddAsync(issued.Value!, cancellationToken);
+        await draftRepository.DeleteAsync(draft.Id, cancellationToken);
+
+        TempData["Success"] = "La factura se timbró correctamente.";
+        return RedirectToAction(nameof(Issued), new { id = issued.Value!.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Issued(int id, CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        return invoice is null ? NotFound() : View(invoice);
+    }
+
+    private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
+        TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
+
+    private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente) => new(
+        emisor.Rfc,
+        emisor.LegalName,
+        emisor.RegimenFiscal,
+        emisor.ExpeditionPostalCode,
+        emisor.Serie,
+        cliente.Rfc,
+        cliente.LegalName,
+        cliente.PostalCode,
+        cliente.RegimenFiscal,
+        cliente.UsoCfdi,
+        draft.Subtotal,
+        draft.Taxes,
+        draft.Total,
+        draft.Concepts
+            .Select(concept => new StampRequestConcept(
+                concept.ProductSatKey,
+                concept.UnitKey,
+                concept.Description,
+                concept.Quantity,
+                concept.UnitValue,
+                concept.TaxRate,
+                concept.Unit))
+            .ToList());
+}

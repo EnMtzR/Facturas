@@ -1,0 +1,34 @@
+@model ProductoFormModel
+
+<div class="mb-3">
+    <label asp-for="Sku" class="form-label"></label>
+    <input asp-for="Sku" class="form-control" autocomplete="off" maxlength="@Producto.MaxSkuLength" placeholder="ANT2" />
+    <div class="form-text">Se guarda en mayúsculas y sin espacios dobles.</div>
+    <span asp-validation-for="Sku" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="ProductSatKey" class="form-label"></label>
+    <input asp-for="ProductSatKey" class="form-control" autocomplete="off" inputmode="numeric"
+           maxlength="@Producto.ProductSatKeyLength" placeholder="43221703" />
+    <span asp-validation-for="ProductSatKey" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="UnitKey" class="form-label"></label>
+    <input asp-for="UnitKey" class="form-control" autocomplete="off" maxlength="@Producto.MaxUnitKeyLength" placeholder="H87" />
+    <span asp-validation-for="UnitKey" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Description" class="form-label"></label>
+    <input asp-for="Description" class="form-control" autocomplete="off" maxlength="@Producto.MaxDescriptionLength" />
+    <span asp-validation-for="Description" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Unit" class="form-label"></label>
+    <input asp-for="Unit" class="form-control" autocomplete="off" maxlength="@Producto.MaxUnitLength" placeholder="Pieza" />
+    <div class="form-text">Opcional. Es el nombre de la unidad, no la clave SAT.</div>
+    <span asp-validation-for="Unit" class="text-danger"></span>
+</div>

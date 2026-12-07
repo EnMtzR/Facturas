@@ -1,0 +1,13 @@
+@model ClienteFormModel
+@{
+    ViewData["Title"] = "Nuevo Cliente";
+}
+
+<h1>Nuevo Cliente</h1>
+
+<form asp-action="Create" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+    <partial name="_ClienteFields" model="Model" />
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Cancelar</a>
+</form>

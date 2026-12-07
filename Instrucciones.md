@@ -1,0 +1,71 @@
+# Instrucciones de operación
+
+Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **no** hace y alguien tiene que hacer a mano. Este documento crece y se encoge con cada entrega: cuando un ticket automatice algo de aquí, se borra la línea.
+
+## Antes de la primera factura
+
+### En el SAT
+
+- **CSD vigente** del RFC emisor — certificado de sello digital, **no** la FIEL. La FIEL no timbra.
+- Revisa la fecha de vencimiento. Con el CSD vencido no se puede timbrar, y el sistema no lo puede renovar por ti.
+
+### En Fiscalapi
+
+1. Crear la cuenta y activar la suscripción **Emisión de Facturas CFDI** (base, no incluye timbres).
+2. Comprar **timbres** (prepago, no caducan). Sin saldo, el timbrado falla.
+3. Subir el **CSD** (`.cer`, `.key` y contraseña) al panel, **una sola vez**. La aplicación nunca lo ve.
+4. Verificar los datos del RFC emisor en el panel: razón social **exacta** como está en el SAT, régimen fiscal y domicilio fiscal. Un espacio de más en la razón social hace que el SAT rechace el CFDI.
+5. Copiar la **API key** del ambiente `live` y cargarla en la configuración de la aplicación. La key de `test` no sirve para facturas reales.
+
+### En la aplicación
+
+6. Configurar el **Emisor**: RFC, razón social, régimen fiscal, código postal de expedición y serie.
+7. Configurar el **Factor**: el multiplicador único que se aplicará al valor unitario cuando se marque la casilla.
+8. Dar de alta los **Clientes** en la pantalla **Clientes**: RFC, razón social, código postal, régimen fiscal, uso de CFDI y correo. El correo es obligatorio si quieres enviar la factura.
+9. Llenar la **Lista negra** con los SKU que no se facturan. Para empezar, los servicios de envío de tus proveedores (en las muestras aparecen como `ENVIOXX` y `00165`).
+10. Revisar el **Catálogo de productos**: claves de producto y de unidad SAT. Los productos se dan de alta solos al cargar un CFDI de origen, y también se pueden agregar o corregir a mano en **Productos**. Una clave mal copiada del proveedor se factura mal.
+
+> **Timbrado simulado.** En esta entrega el **Timbrado** usa un proveedor simulado: devuelve un UUID y un folio de prueba, no consume timbres ni tiene validez fiscal. El adaptador real de Fiscalapi llega en un ticket posterior.
+
+## Lo que el sistema no hace
+
+| No hace | Cómo se cubre hoy |
+| --- | --- |
+| Cancelar facturas ante el SAT | Portal de Fiscalapi. Hay ticket pendiente. |
+| Descargar CFDIs emitidos o recibidos del SAT | Panel de Fiscalapi (Descarga Masiva, módulo aparte). |
+| Validar que el CFDI de origen sea auténtico | El sistema **confía en el archivo** que le cargas. Solo verifica su estructura. |
+| Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
+| Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
+| Reintentar un timbrado por su cuenta | Es deliberado: un reintento ciego puede duplicar la factura. |
+| Enviar correo si el proveedor no lo soporta | Avisa y ofrece descargar XML y PDF. |
+| Notas de crédito, complemento de pago, nómina, retenciones, IEPS, moneda extranjera | Fuera de alcance. |
+| Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
+| Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |
+
+## Cuando el timbrado queda en duda
+
+Si la aplicación muestra **"resultado incierto"**, significa que la petición salió pero no volvió la respuesta. La factura **puede** haberse timbrado y consumido un timbre y un folio.
+
+1. Pulsa **Verificar**. La aplicación reintenta con la misma llave de idempotencia y recupera el resultado real.
+2. Si la llave ya expiró, busca la factura por receptor y fecha.
+3. Si sigue sin aparecer, **no emitas otra**. Escribe a soporte de Fiscalapi con el `traceIdentifier`, la fecha y hora exactas, la serie y el folio.
+4. La aplicación marca el borrador como bloqueado mientras el resultado sea incierto. Solo un humano lo desbloquea.
+
+Emitir de nuevo "porque no salió" es la forma más común de acabar con dos CFDIs vigentes por la misma venta, y la segunda hay que cancelarla ante el SAT.
+
+## Respaldos
+
+- La base de datos es un archivo **SQLite** en la misma máquina. Cópialo a otro disco cada noche; si se pierde, se pierde el historial de facturas emitidas.
+- El CSD no se respalda aquí: vive en Fiscalapi.
+- Lo que el SAT ya tiene no se pierde: los CFDIs timbrados se pueden recuperar desde el portal del SAT.
+
+## Seguridad
+
+- La API key de Fiscalapi es una credencial de facturación: quien la tenga puede emitir a tu nombre. Vive solo en la configuración de esa máquina.
+- Sin login, cualquier persona frente a esa PC puede facturar y cambiar el factor. Si eso deja de ser aceptable, avísalo: se resuelve con autenticación, no con disciplina.
+
+## Revisión mensual
+
+- Saldo de timbres en Fiscalapi.
+- Vigencia del CSD (el sistema avisa, pero el aviso no renueva nada).
+- Que el total facturado coincida con el reporte de Fiscalapi. Si no coincide, hay facturas emitidas fuera del sistema.

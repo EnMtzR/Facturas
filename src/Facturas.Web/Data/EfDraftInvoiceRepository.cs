@@ -1,0 +1,113 @@
+using Facturas.Domain.Facturacion;
+using Microsoft.EntityFrameworkCore;
+
+namespace Facturas.Web.Data;
+
+public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraftInvoiceRepository
+{
+    public async Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default)
+    {
+        var record = new DraftInvoiceRecord { CreatedAt = DateTime.Now };
+        context.DraftInvoices.Add(record);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return ToDomain(record);
+    }
+
+    public async Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var record = await context.DraftInvoices
+            .Include(draft => draft.Concepts)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(draft => draft.Id == id, cancellationToken);
+
+        return record is null ? null : ToDomain(record);
+    }
+
+    public async Task SaveAsync(DraftInvoice draft, CancellationToken cancellationToken = default)
+    {
+        var record = await context.DraftInvoices
+            .Include(existing => existing.Concepts)
+            .FirstOrDefaultAsync(existing => existing.Id == draft.Id, cancellationToken);
+
+        if (record is null)
+        {
+            throw new InvalidOperationException($"El borrador {draft.Id} ya no existe.");
+        }
+
+        record.ClienteId = draft.ClienteId;
+
+        foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
+        {
+            context.DraftConcepts.Remove(removed);
+        }
+
+        var position = 0;
+        foreach (var line in draft.Concepts)
+        {
+            var existing = record.Concepts.FirstOrDefault(candidate => candidate.Id == line.Id);
+            if (existing is null)
+            {
+                var newRecord = ToRecord(line);
+                newRecord.DraftInvoiceRecordId = record.Id;
+                newRecord.Position = position;
+                context.DraftConcepts.Add(newRecord);
+                position++;
+                continue;
+            }
+
+            existing.Position = position;
+            existing.ProductSatKey = line.ProductSatKey;
+            existing.UnitKey = line.UnitKey;
+            existing.Description = line.Description;
+            existing.Unit = line.Unit;
+            existing.Quantity = line.Quantity;
+            existing.UnitValue = line.UnitValue;
+            existing.TaxRate = line.TaxRate;
+            position++;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var record = await context.DraftInvoices.FindAsync([id], cancellationToken);
+        if (record is null)
+        {
+            return;
+        }
+
+        context.DraftInvoices.Remove(record);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static DraftInvoice ToDomain(DraftInvoiceRecord record) => DraftInvoice.Restore(
+        record.Id,
+        record.ClienteId,
+        record.CreatedAt,
+        record.Concepts
+            .OrderBy(line => line.Position)
+            .ThenBy(line => line.Id)
+            .Select(line => new DraftConceptState(
+                line.Id,
+                line.ProductSatKey,
+                line.UnitKey,
+                line.Description,
+                line.Quantity,
+                line.UnitValue,
+                line.TaxRate,
+                line.Unit)));
+
+    private static DraftConceptRecord ToRecord(DraftConcept line) => new()
+    {
+        Id = line.Id,
+        ProductSatKey = line.ProductSatKey,
+        UnitKey = line.UnitKey,
+        Description = line.Description,
+        Unit = line.Unit,
+        Quantity = line.Quantity,
+        UnitValue = line.UnitValue,
+        TaxRate = line.TaxRate,
+    };
+}

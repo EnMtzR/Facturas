@@ -1,0 +1,88 @@
+using Facturas.Domain.Clientes;
+using Facturas.Domain.Emisores;
+using Facturas.Domain.Facturacion;
+using Facturas.Domain.Productos;
+using Microsoft.EntityFrameworkCore;
+
+namespace Facturas.Web.Data;
+
+public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> options) : DbContext(options)
+{
+    public DbSet<Emisor> Emisores => Set<Emisor>();
+
+    public DbSet<Cliente> Clientes => Set<Cliente>();
+
+    public DbSet<Producto> Productos => Set<Producto>();
+
+    public DbSet<DraftInvoiceRecord> DraftInvoices => Set<DraftInvoiceRecord>();
+
+    public DbSet<DraftConceptRecord> DraftConcepts => Set<DraftConceptRecord>();
+
+    public DbSet<IssuedInvoice> IssuedInvoices => Set<IssuedInvoice>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var emisor = modelBuilder.Entity<Emisor>();
+        emisor.ToTable("Emisores");
+        emisor.HasKey(e => e.Id);
+        emisor.Property(e => e.Rfc).HasMaxLength(Emisor.MaxRfcLength).IsRequired();
+        emisor.Property(e => e.LegalName).HasMaxLength(Emisor.MaxLegalNameLength).IsRequired();
+        emisor.Property(e => e.RegimenFiscal).HasMaxLength(3).IsRequired();
+        emisor.Property(e => e.ExpeditionPostalCode).HasMaxLength(Emisor.PostalCodeLength).IsRequired();
+        emisor.Property(e => e.Serie).HasMaxLength(Emisor.MaxSerieLength).IsRequired();
+
+        var cliente = modelBuilder.Entity<Cliente>();
+        cliente.ToTable("Clientes");
+        cliente.HasKey(c => c.Id);
+        cliente.Property(c => c.Rfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
+        cliente.Property(c => c.LegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();
+        cliente.Property(c => c.PostalCode).HasMaxLength(Cliente.PostalCodeLength).IsRequired();
+        cliente.Property(c => c.RegimenFiscal).HasMaxLength(3).IsRequired();
+        cliente.Property(c => c.UsoCfdi).HasMaxLength(4).IsRequired();
+        cliente.Property(c => c.Email).HasMaxLength(Cliente.MaxEmailLength).IsRequired();
+
+        var producto = modelBuilder.Entity<Producto>();
+        producto.ToTable("Productos");
+        producto.HasKey(p => p.Id);
+        producto.HasIndex(p => p.Sku).IsUnique();
+        producto.Property(p => p.Sku).HasMaxLength(Producto.MaxSkuLength).IsRequired();
+        producto.Property(p => p.ProductSatKey).HasMaxLength(Producto.ProductSatKeyLength).IsRequired();
+        producto.Property(p => p.UnitKey).HasMaxLength(Producto.MaxUnitKeyLength).IsRequired();
+        producto.Property(p => p.Description).HasMaxLength(Producto.MaxDescriptionLength).IsRequired();
+        producto.Property(p => p.Unit).HasMaxLength(Producto.MaxUnitLength).IsRequired();
+        producto.Property(p => p.IsBlacklisted).IsRequired();
+
+        var draft = modelBuilder.Entity<DraftInvoiceRecord>();
+        draft.ToTable("BorradoresFactura");
+        draft.HasKey(d => d.Id);
+        draft.Property(d => d.CreatedAt).IsRequired();
+        draft.HasMany(d => d.Concepts)
+            .WithOne()
+            .HasForeignKey(concept => concept.DraftInvoiceRecordId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var concept = modelBuilder.Entity<DraftConceptRecord>();
+        concept.ToTable("ConceptosBorrador");
+        concept.HasKey(c => c.Id);
+        concept.Property(c => c.ProductSatKey).HasMaxLength(8).IsRequired();
+        concept.Property(c => c.UnitKey).HasMaxLength(20).IsRequired();
+        concept.Property(c => c.Description).HasMaxLength(DraftConcept.MaxDescriptionLength).IsRequired();
+        concept.Property(c => c.Unit).HasMaxLength(DraftConcept.MaxUnitLength).IsRequired();
+        concept.Property(c => c.Quantity).HasPrecision(18, 6);
+        concept.Property(c => c.UnitValue).HasPrecision(18, 6);
+        concept.Property(c => c.TaxRate).HasPrecision(5, 4);
+
+        var issued = modelBuilder.Entity<IssuedInvoice>();
+        issued.ToTable("FacturasEmitidas");
+        issued.HasKey(invoice => invoice.Id);
+        issued.HasIndex(invoice => invoice.Uuid).IsUnique();
+        issued.Property(invoice => invoice.Uuid).HasMaxLength(36).IsRequired();
+        issued.Property(invoice => invoice.Folio).HasMaxLength(40).IsRequired();
+        issued.Property(invoice => invoice.IssuedAt).IsRequired();
+        issued.Property(invoice => invoice.ClienteRfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
+        issued.Property(invoice => invoice.ClienteLegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();
+        issued.Property(invoice => invoice.Subtotal).HasPrecision(18, 2);
+        issued.Property(invoice => invoice.Taxes).HasPrecision(18, 2);
+        issued.Property(invoice => invoice.Total).HasPrecision(18, 2);
+    }
+}
