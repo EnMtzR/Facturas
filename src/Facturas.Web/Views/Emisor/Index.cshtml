@@ -1,0 +1,53 @@
+@model EmisorFormModel
+@{
+    ViewData["Title"] = "Emisor";
+}
+
+<h1>Datos del Emisor</h1>
+<p class="text-muted">
+    Estos datos se capturan una sola vez y se usan en todas las facturas que emita la aplicación.
+</p>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+<form asp-action="Index" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <div class="mb-3">
+        <label asp-for="Rfc" class="form-label"></label>
+        <input asp-for="Rfc" class="form-control" autocomplete="off" placeholder="ABC120101AB1" />
+        <span asp-validation-for="Rfc" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="RazonSocial" class="form-label"></label>
+        <input asp-for="RazonSocial" class="form-control" autocomplete="off" />
+        <span asp-validation-for="RazonSocial" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="RegimenFiscal" class="form-label"></label>
+        <select asp-for="RegimenFiscal" asp-items="ViewBag.RegimenesFiscales" class="form-select">
+            <option value="">— Selecciona un régimen —</option>
+        </select>
+        <span asp-validation-for="RegimenFiscal" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="CodigoPostalExpedicion" class="form-label"></label>
+        <input asp-for="CodigoPostalExpedicion" class="form-control" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="64000" />
+        <span asp-validation-for="CodigoPostalExpedicion" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Serie" class="form-label"></label>
+        <input asp-for="Serie" class="form-control" autocomplete="off" maxlength="25" />
+        <div class="form-text">Prefijo que llevarán las facturas emitidas.</div>
+        <span asp-validation-for="Serie" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Guardar</button>
+</form>

@@ -1,0 +1,39 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Inicio";
+}
+
+<h1>Facturas</h1>
+
+@if (Model.Emisor is null)
+{
+    <div class="alert alert-warning" role="alert">
+        Todavía no has configurado los datos del <strong>Emisor</strong>. Sin ellos no se puede emitir ninguna factura.
+    </div>
+    <a class="btn btn-primary" asp-controller="Emisor" asp-action="Index">Configurar Emisor</a>
+}
+else
+{
+    <div class="card col-lg-8">
+        <div class="card-header">Emisor configurado</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">RFC</dt>
+                <dd class="col-sm-8">@Model.Emisor.Rfc</dd>
+
+                <dt class="col-sm-4">Razón social</dt>
+                <dd class="col-sm-8">@Model.Emisor.RazonSocial</dd>
+
+                <dt class="col-sm-4">Régimen fiscal</dt>
+                <dd class="col-sm-8">@Model.Emisor.RegimenFiscal</dd>
+
+                <dt class="col-sm-4">Código postal de expedición</dt>
+                <dd class="col-sm-8">@Model.Emisor.CodigoPostalExpedicion</dd>
+
+                <dt class="col-sm-4">Serie</dt>
+                <dd class="col-sm-8">@Model.Emisor.Serie</dd>
+            </dl>
+        </div>
+    </div>
+    <a class="btn btn-outline-secondary mt-3" asp-controller="Emisor" asp-action="Index">Editar configuración</a>
+}
