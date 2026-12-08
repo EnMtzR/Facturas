@@ -423,6 +423,11 @@ public class InvoiceStamperTests
         public Task<Result<StampFile>> DownloadPdfAsync(
             string providerInvoiceId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result> SendEmailAsync(
+            string providerInvoiceId,
+            string email,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class InMemoryAttemptRepository : IStampAttemptRepository
@@ -470,6 +475,9 @@ public class InvoiceStamperTests
             Invoices.Add(invoice);
             return Task.CompletedTask;
         }
+
+        public Task SaveAsync(IssuedInvoice invoice, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class InMemoryDraftRepository : IDraftInvoiceRepository

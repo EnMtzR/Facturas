@@ -441,6 +441,67 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
+    public async Task SendEmail_sends_the_invoice_id_and_the_client_email()
+    {
+        var client = new FakeInvoiceClient
+        {
+            SendResponse = new ApiResponse<bool> { Succeeded = true, HttpStatusCode = 200, Data = true },
+        };
+        var provider = Provider(client);
+
+        var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("invoice-1", client.SentRequest!.InvoiceId);
+        Assert.Equal("cliente@example.com", client.SentRequest.ToEmail);
+    }
+
+    [Fact]
+    public async Task A_failed_email_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            SendResponse = Failure<bool>(400, "El correo no es válido."),
+        });
+
+        var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
+
+        Assert.False(result.IsSuccess);
+        var error = Assert.Single(result.Errors);
+        Assert.Contains("No se pudo enviar la factura por correo", error.Message);
+        Assert.Contains("El correo no es válido.", error.Message);
+    }
+
+    [Fact]
+    public async Task Missing_configuration_does_not_send_email_and_explains_it_in_spanish()
+    {
+        var client = new FakeInvoiceClient();
+        var provider = new FiscalapiStampProvider(
+            new FiscalapiOptions { Environment = "Test", ApiKey = string.Empty },
+            client);
+
+        var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Falta configurar Fiscalapi", Assert.Single(result.Errors).Message);
+        Assert.Null(client.SentRequest);
+    }
+
+    [Fact]
+    public async Task A_network_failure_while_sending_email_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            SendException = new HttpRequestException("La conexión se cortó."),
+        });
+
+        var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("no hubo respuesta del Proveedor de timbrado", Assert.Single(result.Errors).Message);
+    }
+
+    [Fact]
     public void The_adapter_declares_email_and_status_capabilities()
     {
         var provider = Provider(new FakeInvoiceClient());
@@ -534,6 +595,12 @@ public class FiscalapiStampProviderTests
 
         public ApiResponse<FileResponse> PdfResponse { get; set; } = new() { Succeeded = false };
 
+        public SendInvoiceRequest? SentRequest { get; private set; }
+
+        public ApiResponse<bool> SendResponse { get; set; } = new() { Succeeded = false };
+
+        public Exception? SendException { get; set; }
+
         public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice, string idempotencyKey)
         {
             if (CreateException is not null)
@@ -562,6 +629,17 @@ public class FiscalapiStampProviderTests
         {
             RequestedPdf = request;
             return Task.FromResult(PdfResponse);
+        }
+
+        public Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request)
+        {
+            if (SendException is not null)
+            {
+                throw SendException;
+            }
+
+            SentRequest = request;
+            return Task.FromResult(SendResponse);
         }
     }
 }

@@ -128,6 +128,20 @@ namespace Facturas.Web.Data.Migrations
                         .HasMaxLength(13)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("EmailFailureReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailRecipient")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EmailSentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmailStatus")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Folio")
                         .IsRequired()
                         .HasMaxLength(40)

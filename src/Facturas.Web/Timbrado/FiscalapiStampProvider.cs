@@ -165,6 +165,45 @@ public sealed class FiscalapiStampProvider : IStampProvider
             PdfFile,
             cancellationToken);
 
+    public async Task<Result> SendEmailAsync(
+        string providerInvoiceId,
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return FailureResult(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.SendAsync(new SendInvoiceRequest
+            {
+                InvoiceId = providerInvoiceId,
+                ToEmail = email,
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return response.Succeeded
+                ? Result.Success()
+                : FailureResult(DescribeFailure(
+                    response,
+                    "No se pudo enviar la factura por correo.",
+                    "Fiscalapi no encontró la factura en su cuenta; no se puede enviar el correo."));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return FailureResult(
+                "No se pudo enviar la factura por correo: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
     private async Task<Result<StampFile>> DownloadAsync(
         string providerInvoiceId,
         Func<string, Task<ApiResponse<FileResponse>>> download,
@@ -300,6 +339,9 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
     private static Result<StampFile> Failure(string message) =>
         Result<StampFile>.Failure([new ValidationError("Timbrado", message)]);
+
+    private static Result FailureResult(string message) =>
+        Result.Failure([new ValidationError("Timbrado", message)]);
 
     private static Result<StampResult?> LookupFailure(string message) =>
         Result<StampResult?>.Failure([new ValidationError("Timbrado", message)]);

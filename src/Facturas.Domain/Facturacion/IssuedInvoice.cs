@@ -33,6 +33,19 @@ public sealed class IssuedInvoice
 
     public decimal Total { get; private set; }
 
+    /// <summary>
+    /// Estado del último Envío por correo. No afecta la validez fiscal de la Factura.
+    /// </summary>
+    public EmailStatus EmailStatus { get; private set; } = EmailStatus.NotSent;
+
+    /// <summary>Correo del Cliente al que se intentó enviar la Factura.</summary>
+    public string? EmailRecipient { get; private set; }
+
+    /// <summary>Motivo del fallo del último Envío por correo, en español.</summary>
+    public string? EmailFailureReason { get; private set; }
+
+    public DateTime? EmailSentAt { get; private set; }
+
     private IssuedInvoice()
     {
     }
@@ -77,5 +90,27 @@ public sealed class IssuedInvoice
             Taxes = draft.Taxes,
             Total = draft.Total,
         });
+    }
+
+    /// <summary>
+    /// Registra que el Proveedor de timbrado aceptó el Envío por correo.
+    /// </summary>
+    public void MarkEmailSent(string recipient, DateTime sentAt)
+    {
+        EmailStatus = EmailStatus.Sent;
+        EmailRecipient = recipient;
+        EmailFailureReason = null;
+        EmailSentAt = sentAt;
+    }
+
+    /// <summary>
+    /// Registra que el Envío por correo falló, con el motivo tal como lo devolvió el proveedor.
+    /// </summary>
+    public void MarkEmailFailed(string recipient, string reason)
+    {
+        EmailStatus = EmailStatus.Failed;
+        EmailRecipient = recipient;
+        EmailFailureReason = reason;
+        EmailSentAt = null;
     }
 }

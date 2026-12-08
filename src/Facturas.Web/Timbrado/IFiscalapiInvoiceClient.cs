@@ -23,4 +23,9 @@ public interface IFiscalapiInvoiceClient
     Task<ApiResponse<FileResponse>> GetXmlAsync(string invoiceId);
 
     Task<ApiResponse<FileResponse>> GetPdfAsync(CreatePdfRequest request);
+
+    /// <summary>
+    /// Envía por correo una Factura ya timbrada.
+    /// </summary>
+    Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request);
 }

@@ -42,6 +42,10 @@ _Avoid_: PAC, timbrador, Fiscalapi
 El acto de enviar una **Factura** al **Proveedor de timbrado** y obtener su UUID y sellos. Una **Factura** sin timbrar no existe fiscalmente.
 _Avoid_: emisión, facturación
 
+**Envío por correo**:
+La entrega de una **Factura** timbrada al correo registrado del **Cliente**, hecha por el **Proveedor de timbrado** cuando declara esa capacidad. Si no la declara, la **Factura** se entrega descargando su XML y PDF. El correo del **Cliente** es obligatorio para enviar, no para timbrar.
+_Avoid_: mandar factura, mail, notificación
+
 **Intento de timbrado**:
 La petición que se persiste antes de enviar una **Factura** al **Proveedor de timbrado**: lleva una llave UUID v4 y el cuerpo exacto de la petición. Mientras no se resuelva, impide generar una llave nueva y volver a timbrar.
 _Avoid_: solicitud, request, job

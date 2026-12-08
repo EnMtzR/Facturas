@@ -55,7 +55,8 @@ La suite automatizada **nunca** llama a la API real. El humo se ejecuta a mano c
 3. Crea un **Borrador de factura** manual, agrega un **Concepto** y timbra.
 4. Verifica que el UUID y el folio **no** empiecen con `SIM-` y que la Factura aparezca en el historial.
 5. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"` y el `TimbreFiscalDigital` con el UUID devuelto.
-6. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
+6. Desde el mismo detalle, envía la factura al correo del **Cliente** y confirma que el resultado queda registrado. Si el proveedor no declara la capacidad de correo, la pantalla lo avisa y deja el XML y el PDF para entregarla a mano.
+7. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
 
 Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la integración.
 
@@ -69,7 +70,6 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
 | Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
 | Reintentar un timbrado a ciegas | Solo se reintenta con la misma llave de idempotencia y el mismo cuerpo; nunca se abre una llave nueva para una factura que pudo haberse timbrado. |
-| Enviar la factura por correo | Pendiente; por ahora se descargan el XML y el PDF desde el detalle. |
 | Notas de crédito, complemento de pago, nómina, retenciones, IEPS, moneda extranjera | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |

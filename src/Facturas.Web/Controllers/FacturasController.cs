@@ -19,6 +19,7 @@ public class FacturasController(
     IEmisorRepository emisorRepository,
     IStampProvider stampProvider,
     InvoiceStamper invoiceStamper,
+    InvoiceEmailSender invoiceEmailSender,
     CfdiImportService cfdiImportService) : Controller
 {
     [HttpGet]
@@ -394,7 +395,52 @@ public class FacturasController(
     public async Task<IActionResult> Issued(int id, CancellationToken cancellationToken)
     {
         var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
-        return invoice is null ? NotFound() : View(invoice);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        var cliente = await clienteRepository.GetAsync(invoice.ClienteId, cancellationToken);
+        return View(new IssuedInvoiceViewModel
+        {
+            Invoice = invoice,
+            ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
+            ClienteEmail = cliente?.Email ?? string.Empty,
+        });
+    }
+
+    /// <summary>
+    /// Envía la Factura timbrada al correo vigente del Cliente. Si falta el correo o el
+    /// Proveedor de timbrado no declara la capacidad, no se llama al proveedor y se explica.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendEmail(int id, CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        var cliente = await clienteRepository.GetAsync(invoice.ClienteId, cancellationToken);
+        if (cliente is null)
+        {
+            TempData["Error"] = "El Cliente de la factura ya no existe; no se puede enviar el correo.";
+            return RedirectToAction(nameof(Issued), new { id });
+        }
+
+        var outcome = await invoiceEmailSender.SendAsync(invoice, cliente, DateTime.Now, cancellationToken);
+        if (outcome.Sent)
+        {
+            TempData["Success"] = outcome.Message;
+        }
+        else
+        {
+            TempData["Error"] = outcome.Message;
+        }
+
+        return RedirectToAction(nameof(Issued), new { id });
     }
 
     [HttpGet]

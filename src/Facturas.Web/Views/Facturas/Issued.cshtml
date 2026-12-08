@@ -1,7 +1,8 @@
-@model IssuedInvoice
+@model IssuedInvoiceViewModel
 @using System.Globalization
 @{
     ViewData["Title"] = "Factura timbrada";
+    var invoice = Model.Invoice;
 }
 
 @if (TempData["Success"] is string success)
@@ -21,37 +22,87 @@
     <div class="card-body">
         <dl class="row mb-0">
             <dt class="col-sm-4">UUID</dt>
-            <dd class="col-sm-8"><code>@Model.Uuid</code></dd>
+            <dd class="col-sm-8"><code>@invoice.Uuid</code></dd>
 
             <dt class="col-sm-4">Folio</dt>
-            <dd class="col-sm-8">@Model.Folio</dd>
+            <dd class="col-sm-8">@invoice.Folio</dd>
 
             <dt class="col-sm-4">Fecha</dt>
-            <dd class="col-sm-8">@Model.IssuedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+            <dd class="col-sm-8">@invoice.IssuedAt.ToString("yyyy-MM-dd HH:mm")</dd>
 
             <dt class="col-sm-4">Cliente</dt>
             <dd class="col-sm-8">
-                @Model.ClienteLegalName
-                <div class="small text-muted">@Model.ClienteRfc</div>
+                @invoice.ClienteLegalName
+                <div class="small text-muted">@invoice.ClienteRfc</div>
             </dd>
 
             <dt class="col-sm-4">Subtotal</dt>
-            <dd class="col-sm-8">@Model.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8">@invoice.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
 
             <dt class="col-sm-4">Impuestos</dt>
-            <dd class="col-sm-8">@Model.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8">@invoice.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
 
             <dt class="col-sm-4 fw-bold">Total</dt>
-            <dd class="col-sm-8 fw-bold">@Model.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8 fw-bold">@invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
     </div>
 </div>
 
+<div class="card col-lg-8 mb-4">
+    <div class="card-header">Envío por correo</div>
+    <div class="card-body">
+        @if (invoice.EmailStatus == EmailStatus.Sent && invoice.EmailSentAt is DateTime sentAt)
+        {
+            <p class="mb-3">
+                @EmailMessages.Sent(invoice.EmailRecipient ?? string.Empty)
+                <span class="text-muted">(@sentAt.ToString("yyyy-MM-dd HH:mm"))</span>
+            </p>
+        }
+        else if (invoice.EmailStatus == EmailStatus.Failed)
+        {
+            <div class="alert alert-danger mb-3" role="alert">
+                @EmailMessages.Failed(invoice.EmailFailureReason)
+            </div>
+        }
+        else
+        {
+            <p class="text-muted mb-3">Todavía no se ha enviado por correo.</p>
+        }
+
+        @if (!Model.ProviderCanSendEmail)
+        {
+            <div class="alert alert-warning mb-3" role="alert">
+                @EmailMessages.NotSupported
+            </div>
+        }
+        else if (!Model.HasClienteEmail)
+        {
+            <div class="alert alert-warning mb-3" role="alert">
+                @EmailMessages.MissingClienteEmail
+                <a asp-controller="Clientes" asp-action="Edit" asp-route-id="@invoice.ClienteId">Editar el Cliente</a>
+            </div>
+        }
+        else if (!Model.HasProviderInvoiceId)
+        {
+            <div class="alert alert-warning mb-3" role="alert">
+                @EmailMessages.MissingProviderInvoiceId
+            </div>
+        }
+
+        @if (Model.CanSendEmail)
+        {
+            <form asp-action="SendEmail" asp-route-id="@invoice.Id" method="post">
+                <button type="submit" class="btn btn-success">Enviar por correo a @Model.ClienteEmail</button>
+            </form>
+        }
+    </div>
+</div>
+
 <div class="d-flex gap-2 mb-4">
-    @if (!string.IsNullOrWhiteSpace(Model.ProviderInvoiceId))
+    @if (!string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
     {
-        <a class="btn btn-primary" asp-action="DownloadXml" asp-route-id="@Model.Id">Descargar XML</a>
-        <a class="btn btn-outline-primary" asp-action="DownloadPdf" asp-route-id="@Model.Id">Descargar PDF</a>
+        <a class="btn btn-primary" asp-action="DownloadXml" asp-route-id="@invoice.Id">Descargar XML</a>
+        <a class="btn btn-outline-primary" asp-action="DownloadPdf" asp-route-id="@invoice.Id">Descargar PDF</a>
     }
     <a class="btn btn-outline-secondary" asp-action="Index">Ver historial</a>
 </div>

@@ -85,6 +85,31 @@ public class SimulatedStampProviderTests
         Assert.False(provider.Capabilities.CanQueryStatus);
     }
 
+    [Fact]
+    public async Task The_simulated_provider_can_send_email_when_it_declares_the_capability()
+    {
+        var provider = new SimulatedStampProvider(canSendEmail: true);
+        var stamped = await provider.StampAsync(Request(), Guid.NewGuid());
+
+        var result = await provider.SendEmailAsync(stamped.ProviderInvoiceId!, "cliente@example.com");
+
+        Assert.True(provider.Capabilities.CanSendEmail);
+        Assert.True(result.IsSuccess);
+        Assert.Contains(("cliente@example.com", stamped.ProviderInvoiceId!), provider.SentEmails);
+    }
+
+    [Fact]
+    public async Task The_simulated_provider_without_email_capability_refuses_to_send()
+    {
+        var provider = new SimulatedStampProvider();
+
+        var result = await provider.SendEmailAsync("SIM-000001", "cliente@example.com");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("no envía correo", Assert.Single(result.Errors).Message);
+        Assert.Empty(provider.SentEmails);
+    }
+
     private static StampRequest Request() => new(
         EmisorRfc: "ABC120101AB1",
         EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",

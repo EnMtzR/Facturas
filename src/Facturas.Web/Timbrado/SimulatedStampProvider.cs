@@ -8,15 +8,29 @@ namespace Facturas.Web.Timbrado;
 /// Proveedor de timbrado simulado: devuelve un UUID y un folio sin salir a la red.
 /// Se usa como doble explícito en las pruebas y en el humo local sin credenciales.
 /// Recuerda cada llave de idempotencia para devolver el mismo resultado en un reintento.
+/// Por omisión no declara correo ni consulta de estado; la variante con correo permite probar
+/// el flujo cuando el proveedor sí puede enviar.
 /// </summary>
-public sealed class SimulatedStampProvider : IStampProvider
+public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampProvider
 {
     private readonly object _gate = new();
     private readonly Dictionary<Guid, StampResult> _results = [];
     private readonly List<SimulatedInvoice> _stamped = [];
+    private readonly List<(string Email, string ProviderInvoiceId)> _sentEmails = [];
     private int _folio;
 
-    public StampProviderCapabilities Capabilities => StampProviderCapabilities.None;
+    public StampProviderCapabilities Capabilities => new(CanSendEmail: canSendEmail, CanQueryStatus: false);
+
+    public IReadOnlyList<(string Email, string ProviderInvoiceId)> SentEmails
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _sentEmails.ToList();
+            }
+        }
+    }
 
     public Task<StampResult> StampAsync(
         StampRequest request,
@@ -93,6 +107,25 @@ public sealed class SimulatedStampProvider : IStampProvider
         var pdf = Encoding.ASCII.GetBytes($"%PDF-1.4\n% Factura simulada {providerInvoiceId}\n%%EOF");
         var file = new StampFile(pdf, $"{providerInvoiceId}.pdf", "application/pdf");
         return Task.FromResult(Result<StampFile>.Success(file));
+    }
+
+    public Task<Result> SendEmailAsync(
+        string providerInvoiceId,
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (!canSendEmail)
+        {
+            return Task.FromResult(Result.Failure(
+                [new ValidationError("Correo", "El proveedor simulado no envía correo.")]));
+        }
+
+        lock (_gate)
+        {
+            _sentEmails.Add((email, providerInvoiceId));
+        }
+
+        return Task.FromResult(Result.Success());
     }
 
     private sealed record SimulatedInvoice(

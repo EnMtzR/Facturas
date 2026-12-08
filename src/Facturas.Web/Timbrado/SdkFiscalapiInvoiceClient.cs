@@ -23,6 +23,8 @@ public sealed class SdkFiscalapiInvoiceClient(IInvoiceService invoices) : IFisca
 
     public Task<ApiResponse<FileResponse>> GetPdfAsync(CreatePdfRequest request) => invoices.GetPdfAsync(request);
 
+    public Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request) => invoices.SendAsync(request);
+
     public static SdkFiscalapiInvoiceClient Create(FiscalapiOptions options)
     {
         if (options.ConfigurationError is string error)

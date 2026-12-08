@@ -45,4 +45,13 @@ public interface IStampProvider
     Task<Result<StampFile>> DownloadPdfAsync(
         string providerInvoiceId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Envía la Factura timbrada al correo indicado. El correo es del Cliente, no del Emisor.
+    /// Solo se ofrece cuando <see cref="StampProviderCapabilities.CanSendEmail"/> es verdadero.
+    /// </summary>
+    Task<Result> SendEmailAsync(
+        string providerInvoiceId,
+        string email,
+        CancellationToken cancellationToken = default);
 }

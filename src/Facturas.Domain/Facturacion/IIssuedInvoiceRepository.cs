@@ -16,4 +16,9 @@ public interface IIssuedInvoiceRepository
     Task<IssuedInvoice?> GetByUuidAsync(string uuid, CancellationToken cancellationToken = default);
 
     Task AddAsync(IssuedInvoice invoice, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Guarda los cambios de una Factura emitida, por ejemplo el resultado de su Envío por correo.
+    /// </summary>
+    Task SaveAsync(IssuedInvoice invoice, CancellationToken cancellationToken = default);
 }

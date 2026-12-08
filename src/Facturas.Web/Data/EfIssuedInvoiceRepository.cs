@@ -27,4 +27,10 @@ public sealed class EfIssuedInvoiceRepository(FacturasDbContext context) : IIssu
         context.IssuedInvoices.Add(invoice);
         await context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task SaveAsync(IssuedInvoice invoice, CancellationToken cancellationToken = default)
+    {
+        context.IssuedInvoices.Update(invoice);
+        await context.SaveChangesAsync(cancellationToken);
+    }
 }

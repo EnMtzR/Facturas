@@ -1,6 +1,25 @@
 namespace Facturas.Domain;
 
 /// <summary>
+/// Resultado de una operación de dominio que no devuelve valor y puede fallar con errores de validación.
+/// </summary>
+public sealed class Result
+{
+    private Result(IReadOnlyList<ValidationError> errors)
+    {
+        Errors = errors;
+    }
+
+    public IReadOnlyList<ValidationError> Errors { get; }
+
+    public bool IsSuccess => Errors.Count == 0;
+
+    public static Result Success() => new([]);
+
+    public static Result Failure(IReadOnlyList<ValidationError> errors) => new(errors);
+}
+
+/// <summary>
 /// Resultado de una operación de dominio que puede fallar con errores de validación.
 /// </summary>
 public sealed class Result<T>

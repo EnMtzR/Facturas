@@ -606,6 +606,9 @@ public class FacturaWebTests
 
         public Task<ApiResponse<FileResponse>> GetPdfAsync(CreatePdfRequest request) =>
             throw new NotSupportedException();
+
+        public Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ScriptedStampProvider : IStampProvider
@@ -670,6 +673,12 @@ public class FacturaWebTests
             string providerInvoiceId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<Result> SendEmailAsync(
+            string providerInvoiceId,
+            string email,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FixedStampProvider(StampResult result) : IStampProvider
@@ -694,6 +703,12 @@ public class FacturaWebTests
 
         public Task<Result<StampFile>> DownloadPdfAsync(
             string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result> SendEmailAsync(
+            string providerInvoiceId,
+            string email,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

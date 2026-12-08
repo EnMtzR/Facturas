@@ -124,5 +124,8 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.Property(invoice => invoice.Subtotal).HasPrecision(18, 2);
         issued.Property(invoice => invoice.Taxes).HasPrecision(18, 2);
         issued.Property(invoice => invoice.Total).HasPrecision(18, 2);
+        issued.Property(invoice => invoice.EmailStatus).IsRequired();
+        issued.Property(invoice => invoice.EmailRecipient).HasMaxLength(Cliente.MaxEmailLength);
+        issued.Property(invoice => invoice.EmailFailureReason).HasMaxLength(2000);
     }
 }
