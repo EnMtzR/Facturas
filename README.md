@@ -46,7 +46,28 @@ En **Clientes** se da de alta y se edita el RFC, la razón social, el código po
 
 En **Facturas** se crea un **Borrador de factura** y se abre el editor. Ahí se elige un Cliente y se agregan Conceptos eligiendo un **Producto** del catálogo; el selector muestra el SKU y la descripción, y se puede buscar por cualquiera de los dos. Al agregarlo, el Concepto toma del Producto su clave de producto SAT, clave de unidad, unidad y descripción; la cantidad y el valor unitario se capturan y se pueden ajustar después. Los Conceptos también se eliminan. El subtotal, los impuestos y el total se recalculan en cada edición con dos decimales.
 
-El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega incluye un proveedor simulado que devuelve un UUID y un folio de prueba, para recorrer el flujo completo sin depender de Fiscalapi. Al timbrar, la Factura aparece en el historial con fecha, Cliente y total.
+El **Timbrado** pasa por una interfaz propia (`IStampProvider`). El adaptador real usa el SDK oficial de Fiscalapi con un `HttpClient` propio de 90 segundos —el SDK fija 30— y el emisor se envía por referencia: el CSD vive en el panel de Fiscalapi y esta máquina nunca lo recibe (ver ADR-0002). Al timbrar, la Factura aparece en el historial con fecha, Cliente y total, y desde su detalle se descargan el XML timbrado y el PDF.
+
+El Proveedor de timbrado se elige en `Timbrado:Provider`. El valor por omisión es `Fiscalapi`; `Simulado` existe solo como doble para pruebas y humo sin red. La API key, el tenant, el identificador de la persona emisora y el ambiente (`Test` o `Live`) se leen de la configuración de la máquina —variables de entorno o user-secrets—, nunca de la base de datos ni del repositorio. Sin esa configuración la aplicación sigue abriendo, pero al timbrar explica en español qué falta.
+
+## Timbrado con Fiscalapi
+
+1. En Fiscalapi, sube el CSD del Emisor y copia el identificador de esa persona.
+2. Configura las credenciales en la máquina, por ejemplo con user-secrets desde `src/Facturas.Web`:
+
+```powershell
+dotnet user-secrets set "Fiscalapi:ApiKey" "<api-key-del-ambiente>"
+dotnet user-secrets set "Fiscalapi:Tenant" "<tenant>"
+dotnet user-secrets set "Fiscalapi:IssuerPersonId" "<id-de-la-persona-emisora>"
+```
+
+3. El ambiente por omisión es `Test` (sandbox). Para facturar en producción cámbialo explícitamente:
+
+```powershell
+$env:Fiscalapi__Environment = "Live"
+```
+
+El humo contra el sandbox se ejecuta a mano; la suite automatizada nunca llama a la API real. Los pasos están en `Instrucciones.md`.
 
 ## Pruebas
 
@@ -54,7 +75,7 @@ El **Timbrado** pasa por una interfaz propia (`IStampProvider`). Esta entrega in
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado simulado e historial, incluida la lectura de los datos después de reiniciar la aplicación.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado con el doble simulado, descarga de XML y PDF, rechazo del proveedor conservando el borrador e historial, incluida la lectura de los datos después de reiniciar la aplicación. El adaptador de Fiscalapi se prueba con un cliente en memoria: **ningún test automatizado llama a la API real**.
 
 ## Estructura
 

@@ -90,6 +90,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.HasIndex(invoice => invoice.Uuid).IsUnique();
         issued.Property(invoice => invoice.Uuid).HasMaxLength(36).IsRequired();
         issued.Property(invoice => invoice.Folio).HasMaxLength(40).IsRequired();
+        issued.Property(invoice => invoice.ProviderInvoiceId).HasMaxLength(64).IsRequired();
         issued.Property(invoice => invoice.IssuedAt).IsRequired();
         issued.Property(invoice => invoice.ClienteRfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
         issued.Property(invoice => invoice.ClienteLegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();

@@ -1,0 +1,263 @@
+using Facturas.Domain;
+using Facturas.Domain.Timbrado;
+using Fiscalapi.Common;
+using Fiscalapi.Models;
+
+namespace Facturas.Web.Timbrado;
+
+/// <summary>
+/// Adaptador real del Proveedor de timbrado sobre el SDK oficial de Fiscalapi.
+/// Vive fuera del dominio: la aplicación solo conoce <see cref="IStampProvider"/>.
+/// </summary>
+public sealed class FiscalapiStampProvider : IStampProvider
+{
+    private readonly FiscalapiOptions _options;
+    private readonly IFiscalapiInvoiceClient? _invoices;
+
+    public FiscalapiStampProvider(FiscalapiOptions options)
+        : this(options, options.IsConfigured ? SdkFiscalapiInvoiceClient.Create(options) : null)
+    {
+    }
+
+    public FiscalapiStampProvider(FiscalapiOptions options, IFiscalapiInvoiceClient? invoices)
+    {
+        _options = options;
+        _invoices = invoices;
+    }
+
+    /// <summary>
+    /// Fiscalapi puede enviar correo y consultar estado; el consumidor debe leer estas banderas
+    /// en vez de asumirlas.
+    /// </summary>
+    public StampProviderCapabilities Capabilities => new(CanSendEmail: true, CanQueryStatus: true);
+
+    public async Task<StampResult> StampAsync(
+        StampRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return StampResult.Rejected(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.CreateAsync(ToInvoice(request));
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (response.Succeeded)
+            {
+                var invoice = response.Data;
+                if (invoice is not null &&
+                    !string.IsNullOrWhiteSpace(invoice.Uuid) &&
+                    !string.IsNullOrWhiteSpace(invoice.Number))
+                {
+                    return StampResult.Stamped(
+                        invoice.Uuid,
+                        invoice.Number,
+                        string.IsNullOrWhiteSpace(invoice.Id) ? null : invoice.Id);
+                }
+
+                return StampResult.Uncertain(
+                    "Fiscalapi respondió que la factura se timbró, pero no devolvió UUID y folio. " +
+                    "No vuelvas a timbrar hasta verificar el resultado con el Proveedor de timbrado.");
+            }
+
+            return IsUncertain(response.HttpStatusCode)
+                ? StampResult.Uncertain(UncertainMessage)
+                : StampResult.Rejected(DescribeFailure(response, StampFallbackMessage));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return StampResult.Uncertain(
+                "No se recibió respuesta del Proveedor de timbrado: la factura pudo haberse timbrado. " +
+                "No vuelvas a timbrar hasta verificar el resultado.");
+        }
+    }
+
+    public async Task<Result<StampFile>> DownloadXmlAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return Failure(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.GetXmlAsync(providerInvoiceId);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ToFile(response, providerInvoiceId, "xml", "application/xml", "el XML timbrado");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return Failure("No se pudo descargar el XML: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
+    public async Task<Result<StampFile>> DownloadPdfAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return Failure(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.GetPdfAsync(new CreatePdfRequest { InvoiceId = providerInvoiceId });
+            cancellationToken.ThrowIfCancellationRequested();
+            return ToFile(response, providerInvoiceId, "pdf", "application/pdf", "el PDF");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return Failure("No se pudo descargar el PDF: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
+    private const string StampFallbackMessage =
+        "El Proveedor de timbrado rechazó la factura. El borrador se conserva para corregirlo.";
+
+    private const string UncertainMessage =
+        "El Proveedor de timbrado no confirmó el resultado: la factura pudo haberse timbrado. " +
+        "No vuelvas a timbrar hasta verificar el resultado.";
+
+    private Invoice ToInvoice(StampRequest request) => new()
+    {
+        VersionCode = "4.0",
+        Series = request.EmisorSerie,
+        Date = DateTime.Now,
+        PaymentFormCode = "01",
+        PaymentMethodCode = "PUE",
+        CurrencyCode = "MXN",
+        TypeCode = "I",
+        ExportCode = "01",
+        ExpeditionZipCode = request.EmisorExpeditionPostalCode,
+        // El CSD vive en Fiscalapi: se referencia a la persona emisora, nunca se envían sellos.
+        Issuer = new InvoiceIssuer { Id = _options.IssuerPersonId },
+        Recipient = new InvoiceRecipient
+        {
+            Tin = request.ReceptorRfc,
+            LegalName = request.ReceptorLegalName,
+            ZipCode = request.ReceptorPostalCode,
+            TaxRegimeCode = request.ReceptorRegimenFiscal,
+            CfdiUseCode = request.UsoCfdi,
+        },
+        Items = request.Concepts.Select(ToInvoiceItem).ToList(),
+    };
+
+    private static InvoiceItem ToInvoiceItem(StampRequestConcept concept)
+    {
+        var hasTax = concept.TaxRate > 0m;
+        return new InvoiceItem
+        {
+            ItemCode = concept.ProductSatKey,
+            Quantity = concept.Quantity,
+            UnitOfMeasurementCode = concept.UnitKey,
+            UnitOfMeasurement = concept.Unit,
+            Description = concept.Description,
+            UnitPrice = concept.UnitValue,
+            TaxObjectCode = hasTax ? "02" : "01",
+            ItemTaxes = hasTax
+                ?
+                [
+                    new InvoiceItemTax
+                    {
+                        TaxCode = "002",
+                        TaxTypeCode = "Tasa",
+                        TaxRate = concept.TaxRate,
+                        TaxFlagCode = "T",
+                    },
+                ]
+                : null,
+        };
+    }
+
+    private static Result<StampFile> ToFile(
+        ApiResponse<FileResponse> response,
+        string providerInvoiceId,
+        string extension,
+        string contentType,
+        string description)
+    {
+        if (!response.Succeeded)
+        {
+            return response.HttpStatusCode == 404
+                ? Failure("Fiscalapi no encontró la factura en su cuenta; no se puede descargar el archivo.")
+                : Failure(DescribeFailure(response, $"No se pudo descargar {description} de la factura."));
+        }
+
+        var file = response.Data;
+        if (file is null || string.IsNullOrWhiteSpace(file.Base64File))
+        {
+            return Failure($"Fiscalapi no devolvió {description} de la factura.");
+        }
+
+        byte[] content;
+        try
+        {
+            content = Convert.FromBase64String(file.Base64File);
+        }
+        catch (FormatException)
+        {
+            return Failure($"Fiscalapi devolvió {description} en un formato que no se pudo leer.");
+        }
+
+        var fileName = string.IsNullOrWhiteSpace(file.FileName)
+            ? $"{providerInvoiceId}.{extension}"
+            : file.FileName;
+        if (!Path.HasExtension(fileName))
+        {
+            fileName = $"{fileName}.{extension}";
+        }
+
+        return Result<StampFile>.Success(new StampFile(content, fileName, contentType));
+    }
+
+    private static Result<StampFile> Failure(string message) =>
+        Result<StampFile>.Failure([new ValidationError("Timbrado", message)]);
+
+    private static bool IsUncertain(int statusCode) =>
+        statusCode == 0 || statusCode == 408 || statusCode >= 500;
+
+    private static bool IsTransportFailure(Exception exception) =>
+        exception is HttpRequestException or TaskCanceledException or TimeoutException;
+
+    private static string DescribeFailure<T>(ApiResponse<T> response, string fallback)
+    {
+        var detail = string.IsNullOrWhiteSpace(response.Details)
+            ? response.Message
+            : response.Details;
+
+        return response.HttpStatusCode switch
+        {
+            401 or 403 =>
+                "Fiscalapi rechazó la API key o el tenant. Revisa la configuración de esta máquina.",
+            402 =>
+                "Fiscalapi no tiene timbres disponibles. Revisa el saldo de la cuenta antes de reintentar.",
+            404 =>
+                "Fiscalapi no encontró los datos configurados. Revisa el identificador del emisor y la API key.",
+            _ => string.IsNullOrWhiteSpace(detail) ? fallback : detail,
+        };
+    }
+}

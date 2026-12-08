@@ -347,6 +347,44 @@ public class FacturasController(
         return invoice is null ? NotFound() : View(invoice);
     }
 
+    [HttpGet]
+    public Task<IActionResult> DownloadXml(int id, CancellationToken cancellationToken) =>
+        DownloadAsync(id, xml: true, cancellationToken);
+
+    [HttpGet]
+    public Task<IActionResult> DownloadPdf(int id, CancellationToken cancellationToken) =>
+        DownloadAsync(id, xml: false, cancellationToken);
+
+    private async Task<IActionResult> DownloadAsync(
+        int id,
+        bool xml,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
+        {
+            TempData["Error"] = "Esta factura no tiene identificador del Proveedor de timbrado; no se puede descargar.";
+            return RedirectToAction(nameof(Issued), new { id });
+        }
+
+        var file = xml
+            ? await stampProvider.DownloadXmlAsync(invoice.ProviderInvoiceId, cancellationToken)
+            : await stampProvider.DownloadPdfAsync(invoice.ProviderInvoiceId, cancellationToken);
+
+        if (!file.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", file.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Issued), new { id });
+        }
+
+        return File(file.Value!.Content, file.Value.ContentType, file.Value.FileName);
+    }
+
     private async Task<Result<CfdiImportResult>> ImportCfdiAsync(
         IFormFile file,
         CancellationToken cancellationToken)

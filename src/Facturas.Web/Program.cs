@@ -25,7 +25,24 @@ builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();
 builder.Services.AddScoped<IIssuedInvoiceRepository, EfIssuedInvoiceRepository>();
 builder.Services.AddScoped<CfdiImportService>();
-builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();
+
+// El Proveedor de timbrado se elige en configuración. El simulado es un doble explícito para
+// pruebas y humo sin red; el valor por omisión es el adaptador real de Fiscalapi.
+var fiscalapiOptions = builder.Configuration
+    .GetSection(FiscalapiOptions.SectionName)
+    .Get<FiscalapiOptions>() ?? new FiscalapiOptions();
+builder.Services.AddSingleton(fiscalapiOptions);
+
+var stampProvider = builder.Configuration["Timbrado:Provider"] ?? "Fiscalapi";
+if (string.Equals(stampProvider, "Simulado", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();
+}
+else
+{
+    builder.Services.AddSingleton<IStampProvider>(services =>
+        new FiscalapiStampProvider(services.GetRequiredService<FiscalapiOptions>()));
+}
 
 var app = builder.Build();
 

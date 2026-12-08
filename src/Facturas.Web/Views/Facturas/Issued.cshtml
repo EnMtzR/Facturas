@@ -9,6 +9,11 @@
     <div class="alert alert-success" role="alert">@success</div>
 }
 
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
 <h1>Factura timbrada</h1>
 
 <div class="card col-lg-8 mb-4">
@@ -42,4 +47,11 @@
     </div>
 </div>
 
-<a class="btn btn-outline-secondary" asp-action="Index">Ver historial</a>
+<div class="d-flex gap-2 mb-4">
+    @if (!string.IsNullOrWhiteSpace(Model.ProviderInvoiceId))
+    {
+        <a class="btn btn-primary" asp-action="DownloadXml" asp-route-id="@Model.Id">Descargar XML</a>
+        <a class="btn btn-outline-primary" asp-action="DownloadPdf" asp-route-id="@Model.Id">Descargar PDF</a>
+    }
+    <a class="btn btn-outline-secondary" asp-action="Index">Ver historial</a>
+</div>

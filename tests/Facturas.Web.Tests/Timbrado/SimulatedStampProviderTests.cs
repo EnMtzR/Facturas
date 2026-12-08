@@ -29,6 +29,31 @@ public class SimulatedStampProviderTests
         Assert.NotEqual(first.Folio, second.Folio);
     }
 
+    [Fact]
+    public async Task Stamp_returns_a_provider_invoice_id_so_the_files_can_be_downloaded()
+    {
+        var provider = new SimulatedStampProvider();
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(result.Folio, result.ProviderInvoiceId);
+        var xml = await provider.DownloadXmlAsync(result.ProviderInvoiceId!);
+        var pdf = await provider.DownloadPdfAsync(result.ProviderInvoiceId!);
+        Assert.True(xml.IsSuccess);
+        Assert.True(pdf.IsSuccess);
+        Assert.Equal("application/xml", xml.Value!.ContentType);
+        Assert.Equal("application/pdf", pdf.Value!.ContentType);
+    }
+
+    [Fact]
+    public void The_simulated_provider_does_not_claim_optional_capabilities()
+    {
+        var provider = new SimulatedStampProvider();
+
+        Assert.False(provider.Capabilities.CanSendEmail);
+        Assert.False(provider.Capabilities.CanQueryStatus);
+    }
+
     private static StampRequest Request() => new(
         EmisorRfc: "ABC120101AB1",
         EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",

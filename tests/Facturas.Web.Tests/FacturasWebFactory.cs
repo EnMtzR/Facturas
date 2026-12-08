@@ -27,6 +27,8 @@ public sealed class FacturasWebFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Facturas", $"Data Source={DatabasePath};Pooling=False");
+        // Las pruebas nunca llaman a la API real: usan el doble explícito del Proveedor de timbrado.
+        builder.UseSetting("Timbrado:Provider", "Simulado");
     }
 
     protected override void Dispose(bool disposing)

@@ -15,7 +15,7 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 2. Comprar **timbres** (prepago, no caducan). Sin saldo, el timbrado falla.
 3. Subir el **CSD** (`.cer`, `.key` y contraseña) al panel, **una sola vez**. La aplicación nunca lo ve.
 4. Verificar los datos del RFC emisor en el panel: razón social **exacta** como está en el SAT, régimen fiscal y domicilio fiscal. Un espacio de más en la razón social hace que el SAT rechace el CFDI.
-5. Copiar la **API key** del ambiente `live` y cargarla en la configuración de la aplicación. La key de `test` no sirve para facturas reales.
+5. Copiar la **API key**, el **tenant** y el **id de la persona emisora** del ambiente que vayas a usar (`test` para el sandbox, `live` para producción) y cargarlos en la configuración de la máquina (ver abajo). La key de `test` no sirve para facturas reales.
 
 ### En la aplicación
 
@@ -25,7 +25,39 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 9. Llenar la **Lista negra** con los SKU que no se facturan. Para empezar, los servicios de envío de tus proveedores (en las muestras aparecen como `ENVIOXX` y `00165`). Al cargar un CFDI de origen, esos Conceptos se retiran del **Borrador de factura** y se informan con su SKU y descripción; si todos se retiran, el borrador no se puede timbrar.
 10. Revisar el **Catálogo de productos**: claves de producto y de unidad SAT. Los productos se dan de alta solos al cargar un CFDI de origen, y también se pueden agregar o corregir a mano en **Productos**. Una clave mal copiada del proveedor se factura mal.
 
-> **Timbrado simulado.** En esta entrega el **Timbrado** usa un proveedor simulado: devuelve un UUID y un folio de prueba, no consume timbres ni tiene validez fiscal. El adaptador real de Fiscalapi llega en un ticket posterior.
+### Configurar Fiscalapi en la máquina
+
+La API key, el tenant y el identificador de la persona emisora son credenciales de facturación: viven solo en la configuración de esa máquina, nunca en la base de datos ni en el repositorio.
+
+```powershell
+cd src/Facturas.Web
+dotnet user-secrets set "Fiscalapi:ApiKey" "<api-key>"
+dotnet user-secrets set "Fiscalapi:Tenant" "<tenant>"
+dotnet user-secrets set "Fiscalapi:IssuerPersonId" "<id-de-la-persona-emisora-en-Fiscalapi>"
+```
+
+El ambiente por omisión es el sandbox (`Test`). Para timbrar de verdad hay que cambiarlo de forma explícita:
+
+```powershell
+$env:Fiscalapi__Environment = "Live"
+```
+
+También se pueden usar variables de entorno con el mismo nombre (`Fiscalapi__ApiKey`, `Fiscalapi__Tenant`, `Fiscalapi__IssuerPersonId`). El adaptador usa un `HttpClient` propio con timeout de 90 segundos, mayor al fijo de 30 segundos del SDK.
+
+> **Timbrado simulado.** `Timbrado:Provider = "Simulado"` queda solo como doble para pruebas automatizadas y humo sin red. Con `"Fiscalapi"` —el valor por omisión— el timbrado es real y consume timbres.
+
+### Humo de timbrado manual
+
+La suite automatizada **nunca** llama a la API real. El humo se ejecuta a mano contra el sandbox:
+
+1. Configura las credenciales con `Fiscalapi:Environment = Test`.
+2. Arranca la aplicación y captura el **Emisor**, un **Cliente** y un **Producto**.
+3. Crea un **Borrador de factura** manual, agrega un **Concepto** y timbra.
+4. Verifica que el UUID y el folio **no** empiecen con `SIM-` y que la Factura aparezca en el historial.
+5. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"` y el `TimbreFiscalDigital` con el UUID devuelto.
+6. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
+
+Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la integración.
 
 ## Lo que el sistema no hace
 
@@ -37,7 +69,7 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
 | Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
 | Reintentar un timbrado por su cuenta | Es deliberado: un reintento ciego puede duplicar la factura. |
-| Enviar correo si el proveedor no lo soporta | Avisa y ofrece descargar XML y PDF. |
+| Enviar la factura por correo | Pendiente; por ahora se descargan el XML y el PDF desde el detalle. |
 | Notas de crédito, complemento de pago, nómina, retenciones, IEPS, moneda extranjera | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |

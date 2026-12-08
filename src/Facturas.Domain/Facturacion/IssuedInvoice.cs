@@ -14,6 +14,11 @@ public sealed class IssuedInvoice
 
     public string Folio { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Identificador de la Factura en el Proveedor de timbrado. Se necesita para descargar su XML y PDF.
+    /// </summary>
+    public string ProviderInvoiceId { get; private set; } = string.Empty;
+
     public DateTime IssuedAt { get; private set; }
 
     public int ClienteId { get; private set; }
@@ -63,6 +68,7 @@ public sealed class IssuedInvoice
         {
             Uuid = stamp.Uuid!.Trim(),
             Folio = stamp.Folio!.Trim(),
+            ProviderInvoiceId = stamp.ProviderInvoiceId?.Trim() ?? string.Empty,
             IssuedAt = issuedAt,
             ClienteId = draft.ClienteId!.Value,
             ClienteRfc = cliente.Rfc,

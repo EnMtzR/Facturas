@@ -14,7 +14,7 @@ public class IssuedInvoiceTests
     {
         var draft = StampableDraft();
         var cliente = ValidCliente();
-        var stamp = StampResult.Stamped("9F1C1B2A-1111-4A4A-8B8B-1234567890AB", "F-000123");
+        var stamp = StampResult.Stamped("9F1C1B2A-1111-4A4A-8B8B-1234567890AB", "F-000123", "invoice-1");
 
         var result = IssuedInvoice.Create(draft, cliente, stamp, IssuedAt);
 
@@ -22,12 +22,26 @@ public class IssuedInvoiceTests
         var invoice = result.Value!;
         Assert.Equal("9F1C1B2A-1111-4A4A-8B8B-1234567890AB", invoice.Uuid);
         Assert.Equal("F-000123", invoice.Folio);
+        Assert.Equal("invoice-1", invoice.ProviderInvoiceId);
         Assert.Equal(IssuedAt, invoice.IssuedAt);
         Assert.Equal("Comercializadora del Valle, S.A. de C.V.", invoice.ClienteLegalName);
         Assert.Equal("XAXX010101000", invoice.ClienteRfc);
         Assert.Equal(100m, invoice.Subtotal);
         Assert.Equal(16m, invoice.Taxes);
         Assert.Equal(116m, invoice.Total);
+    }
+
+    [Fact]
+    public void Create_leaves_the_provider_invoice_id_empty_when_the_provider_does_not_return_one()
+    {
+        var result = IssuedInvoice.Create(
+            StampableDraft(),
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(string.Empty, result.Value!.ProviderInvoiceId);
     }
 
     [Fact]

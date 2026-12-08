@@ -11,10 +11,15 @@ public enum StampStatus
     Uncertain,
 }
 
-public sealed record StampResult(StampStatus Status, string? Uuid, string? Folio, string? Message)
+public sealed record StampResult(
+    StampStatus Status,
+    string? Uuid,
+    string? Folio,
+    string? Message,
+    string? ProviderInvoiceId = null)
 {
-    public static StampResult Stamped(string uuid, string folio) =>
-        new(StampStatus.Stamped, uuid, folio, null);
+    public static StampResult Stamped(string uuid, string folio, string? providerInvoiceId = null) =>
+        new(StampStatus.Stamped, uuid, folio, null, providerInvoiceId);
 
     public static StampResult Rejected(string message) =>
         new(StampStatus.Rejected, null, null, message);

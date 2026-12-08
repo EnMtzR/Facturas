@@ -1,0 +1,311 @@
+using System.Text;
+using Facturas.Domain.Timbrado;
+using Facturas.Web.Timbrado;
+using Fiscalapi.Common;
+using Fiscalapi.Models;
+
+namespace Facturas.Web.Tests.Timbrado;
+
+public class FiscalapiStampProviderTests
+{
+    [Fact]
+    public async Task Stamp_sends_the_issuer_by_reference_and_the_rest_by_values()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(Request());
+
+        var invoice = client.CreatedInvoice!;
+        Assert.Equal("issuer-person-1", invoice.Issuer!.Id);
+        Assert.Null(invoice.Issuer.TaxCredentials);
+        Assert.Equal("F", invoice.Series);
+        Assert.Equal("64000", invoice.ExpeditionZipCode);
+        Assert.Equal("MXN", invoice.CurrencyCode);
+        Assert.Equal("01", invoice.PaymentFormCode);
+        Assert.Equal("PUE", invoice.PaymentMethodCode);
+        Assert.Equal("I", invoice.TypeCode);
+
+        Assert.Equal("XAXX010101000", invoice.Recipient!.Tin);
+        Assert.Equal("Comercializadora del Valle, S.A. de C.V.", invoice.Recipient.LegalName);
+        Assert.Equal("64000", invoice.Recipient.ZipCode);
+        Assert.Equal("601", invoice.Recipient.TaxRegimeCode);
+        Assert.Equal("G03", invoice.Recipient.CfdiUseCode);
+
+        var item = Assert.Single(invoice.Items!);
+        Assert.Equal("01010101", item.ItemCode);
+        Assert.Equal("H87", item.UnitOfMeasurementCode);
+        Assert.Equal("Martillo", item.Description);
+        Assert.Equal(2m, item.Quantity);
+        Assert.Equal(100m, item.UnitPrice);
+        Assert.Equal("02", item.TaxObjectCode);
+
+        var tax = Assert.Single(item.ItemTaxes!);
+        Assert.Equal("002", tax.TaxCode);
+        Assert.Equal("Tasa", tax.TaxTypeCode);
+        Assert.Equal(0.16m, tax.TaxRate);
+        Assert.Equal("T", tax.TaxFlagCode);
+    }
+
+    [Fact]
+    public async Task Stamp_returns_uuid_folio_and_the_provider_invoice_id()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Stamped, result.Status);
+        Assert.Equal("UUID-1", result.Uuid);
+        Assert.Equal("F-000123", result.Folio);
+        Assert.Equal("invoice-1", result.ProviderInvoiceId);
+    }
+
+    [Fact]
+    public async Task A_rejection_from_the_pac_is_rejected_with_its_spanish_message()
+    {
+        const string message = "Receptor.TaxRegimeCode: El régimen fiscal no corresponde al RFC del receptor.";
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = Failure<Invoice>(400, message),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Rejected, result.Status);
+        Assert.Equal(message, result.Message);
+        Assert.Null(result.Uuid);
+    }
+
+    [Fact]
+    public async Task An_unauthorized_response_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = Failure<Invoice>(401, "Unauthorized"),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Rejected, result.Status);
+        Assert.Contains("API key", result.Message);
+    }
+
+    [Fact]
+    public async Task A_server_error_leaves_the_result_uncertain()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = Failure<Invoice>(503, "Service Unavailable"),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Uncertain, result.Status);
+        Assert.Contains("pudo haberse timbrado", result.Message);
+    }
+
+    [Fact]
+    public async Task A_network_failure_leaves_the_result_uncertain()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateException = new HttpRequestException("La conexión se cortó."),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Uncertain, result.Status);
+        Assert.Contains("pudo haberse timbrado", result.Message);
+    }
+
+    [Fact]
+    public async Task Missing_configuration_does_not_call_the_provider_and_explains_it_in_spanish()
+    {
+        var client = new FakeInvoiceClient();
+        var provider = new FiscalapiStampProvider(
+            new FiscalapiOptions { Environment = "Test", ApiKey = string.Empty },
+            client);
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Rejected, result.Status);
+        Assert.Contains("Falta configurar Fiscalapi", result.Message);
+        Assert.Null(client.CreatedInvoice);
+    }
+
+    [Fact]
+    public async Task A_concept_without_tax_is_sent_as_not_tax_object()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-1", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(Request(taxRate: 0m));
+
+        var item = Assert.Single(client.CreatedInvoice!.Items!);
+        Assert.Equal("01", item.TaxObjectCode);
+        Assert.Null(item.ItemTaxes);
+    }
+
+    [Fact]
+    public async Task DownloadXml_returns_the_decoded_file()
+    {
+        var content = Encoding.UTF8.GetBytes("<cfdi:Comprobante />");
+        var client = new FakeInvoiceClient
+        {
+            XmlResponse = SuccessfulFile(Convert.ToBase64String(content), "factura.xml"),
+        };
+        var provider = Provider(client);
+
+        var result = await provider.DownloadXmlAsync("invoice-1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("invoice-1", client.RequestedXmlInvoiceId);
+        Assert.Equal(content, result.Value!.Content);
+        Assert.Equal("factura.xml", result.Value.FileName);
+        Assert.Equal("application/xml", result.Value.ContentType);
+    }
+
+    [Fact]
+    public async Task DownloadPdf_requests_the_pdf_of_the_stamped_invoice()
+    {
+        var content = Encoding.ASCII.GetBytes("%PDF-1.4");
+        var client = new FakeInvoiceClient
+        {
+            PdfResponse = SuccessfulFile(Convert.ToBase64String(content), "factura.pdf"),
+        };
+        var provider = Provider(client);
+
+        var result = await provider.DownloadPdfAsync("invoice-1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("invoice-1", client.RequestedPdf!.InvoiceId);
+        Assert.Equal(content, result.Value!.Content);
+        Assert.Equal("application/pdf", result.Value.ContentType);
+    }
+
+    [Fact]
+    public async Task A_download_failure_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            XmlResponse = Failure<FileResponse>(404, "Not Found"),
+        });
+
+        var result = await provider.DownloadXmlAsync("invoice-1");
+
+        Assert.False(result.IsSuccess);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("Timbrado", error.Field);
+        Assert.Contains("Fiscalapi no encontró", error.Message);
+    }
+
+    [Fact]
+    public void The_adapter_declares_email_and_status_capabilities()
+    {
+        var provider = Provider(new FakeInvoiceClient());
+
+        Assert.True(provider.Capabilities.CanSendEmail);
+        Assert.True(provider.Capabilities.CanQueryStatus);
+    }
+
+    private static FiscalapiStampProvider Provider(FakeInvoiceClient client) =>
+        new(
+            new FiscalapiOptions
+            {
+                Environment = "Test",
+                ApiKey = "test-key",
+                Tenant = "test-tenant",
+                IssuerPersonId = "issuer-person-1",
+            },
+            client);
+
+    private static StampRequest Request(decimal taxRate = 0.16m) => new(
+        EmisorRfc: "ABC120101AB1",
+        EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",
+        EmisorRegimenFiscal: "601",
+        EmisorExpeditionPostalCode: "64000",
+        EmisorSerie: "F",
+        ReceptorRfc: "XAXX010101000",
+        ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
+        ReceptorPostalCode: "64000",
+        ReceptorRegimenFiscal: "601",
+        UsoCfdi: "G03",
+        Subtotal: 200m,
+        Taxes: 32m,
+        Total: 232m,
+        Concepts:
+        [
+            new StampRequestConcept("01010101", "H87", "Martillo", 2m, 100m, taxRate, "Pieza"),
+        ]);
+
+    private static ApiResponse<Invoice> StampedResponse(string uuid, string folio, string id) => new()
+    {
+        Succeeded = true,
+        HttpStatusCode = 201,
+        Data = new Invoice { Id = id, Uuid = uuid, Number = folio },
+    };
+
+    private static ApiResponse<T> Failure<T>(int statusCode, string message) => new()
+    {
+        Succeeded = false,
+        HttpStatusCode = statusCode,
+        Message = message,
+        Details = message,
+    };
+
+    private static ApiResponse<FileResponse> SuccessfulFile(string base64, string fileName) => new()
+    {
+        Succeeded = true,
+        HttpStatusCode = 200,
+        Data = new FileResponse { Base64File = base64, FileName = fileName },
+    };
+
+    private sealed class FakeInvoiceClient : IFiscalapiInvoiceClient
+    {
+        public Invoice? CreatedInvoice { get; private set; }
+
+        public ApiResponse<Invoice> CreateResponse { get; set; } = new() { Succeeded = false };
+
+        public Exception? CreateException { get; set; }
+
+        public string? RequestedXmlInvoiceId { get; private set; }
+
+        public CreatePdfRequest? RequestedPdf { get; private set; }
+
+        public ApiResponse<FileResponse> XmlResponse { get; set; } = new() { Succeeded = false };
+
+        public ApiResponse<FileResponse> PdfResponse { get; set; } = new() { Succeeded = false };
+
+        public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice)
+        {
+            if (CreateException is not null)
+            {
+                throw CreateException;
+            }
+
+            CreatedInvoice = invoice;
+            return Task.FromResult(CreateResponse);
+        }
+
+        public Task<ApiResponse<FileResponse>> GetXmlAsync(string invoiceId)
+        {
+            RequestedXmlInvoiceId = invoiceId;
+            return Task.FromResult(XmlResponse);
+        }
+
+        public Task<ApiResponse<FileResponse>> GetPdfAsync(CreatePdfRequest request)
+        {
+            RequestedPdf = request;
+            return Task.FromResult(PdfResponse);
+        }
+    }
+}

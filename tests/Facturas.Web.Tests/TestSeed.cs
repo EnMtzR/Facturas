@@ -1,6 +1,7 @@
 using Facturas.Domain.Configuracion;
 using Facturas.Domain.Productos;
 using Facturas.Web.Data;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Facturas.Web.Tests;
@@ -11,7 +12,7 @@ namespace Facturas.Web.Tests;
 internal static class TestSeed
 {
     public static async Task<Producto> ProductoAsync(
-        FacturasWebFactory factory,
+        WebApplicationFactory<Program> factory,
         string sku = "MARTILLO",
         string description = "Martillo de acero",
         string productSatKey = "01010101",
@@ -34,7 +35,7 @@ internal static class TestSeed
         return producto;
     }
 
-    public static async Task FactorAsync(FacturasWebFactory factory, decimal value)
+    public static async Task FactorAsync(WebApplicationFactory<Program> factory, decimal value)
     {
         using var scope = factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFactorRepository>();

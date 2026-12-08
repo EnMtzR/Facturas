@@ -1,8 +1,11 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Facturas.Domain;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
+using Facturas.Domain.Timbrado;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Facturas.Web.Tests.Facturas;
@@ -223,6 +226,56 @@ public class FacturaWebTests
     }
 
     [Fact]
+    public async Task A_rejected_stamp_keeps_the_draft_and_shows_the_pac_message()
+    {
+        await using var factory = new FacturasWebFactory().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<IStampProvider>(new FixedStampProvider(
+                    StampResult.Rejected("Receptor.TaxRegimeCode: El régimen fiscal no corresponde al RFC.")))));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+
+        var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
+        Assert.EndsWith($"/Facturas/Edit/{draftId}", stamp.Headers.Location!.ToString());
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("El régimen fiscal no corresponde al RFC.", html);
+        Assert.Contains("Martillo", html);
+    }
+
+    [Fact]
+    public async Task A_stamped_invoice_can_be_downloaded_as_xml_and_pdf()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+
+        var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+        Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
+        var issuedId = int.Parse(Regex.Match(stamp.Headers.Location!.ToString(), "/Facturas/Issued/(\\d+)").Groups[1].Value);
+
+        var xml = await client.GetAsync($"/Facturas/DownloadXml/{issuedId}");
+        Assert.Equal(HttpStatusCode.OK, xml.StatusCode);
+        Assert.Equal("application/xml", xml.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("Comprobante", await xml.Content.ReadAsStringAsync());
+
+        var pdf = await client.GetAsync($"/Facturas/DownloadPdf/{issuedId}");
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
+        var pdfBytes = await pdf.Content.ReadAsByteArrayAsync();
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdfBytes));
+    }
+
+    [Fact]
     public async Task Drafts_with_concepts_survive_a_full_application_restart()
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"facturas-borradores-{Guid.NewGuid():N}.db");
@@ -318,7 +371,7 @@ public class FacturaWebTests
         return await client.PostAsync(path, new FormUrlEncodedContent(fields));
     }
 
-    private static async Task SeedEmisorAsync(FacturasWebFactory factory)
+    private static async Task SeedEmisorAsync(WebApplicationFactory<Program> factory)
     {
         using var scope = factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IEmisorRepository>().SaveAsync(Emisor.Create(new EmisorData(
@@ -329,7 +382,9 @@ public class FacturaWebTests
             Serie: "F")).Value!);
     }
 
-    private static async Task<Cliente> SeedEmisorAndClienteAsync(FacturasWebFactory factory, bool withEmisor = true)
+    private static async Task<Cliente> SeedEmisorAndClienteAsync(
+        WebApplicationFactory<Program> factory,
+        bool withEmisor = true)
     {
         if (withEmisor)
         {
@@ -346,5 +401,23 @@ public class FacturaWebTests
             Email: "cliente@example.com")).Value!;
         await scope.ServiceProvider.GetRequiredService<IClienteRepository>().SaveAsync(cliente);
         return cliente;
+    }
+
+    private sealed class FixedStampProvider(StampResult result) : IStampProvider
+    {
+        public StampProviderCapabilities Capabilities => StampProviderCapabilities.None;
+
+        public Task<StampResult> StampAsync(StampRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(result);
+
+        public Task<Result<StampFile>> DownloadXmlAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StampFile>> DownloadPdfAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }
