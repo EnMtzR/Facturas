@@ -136,6 +136,29 @@ public class InvoiceHistoryWebTests
         Assert.DoesNotContain("/Facturas/DownloadPdf/", html);
     }
 
+    [Fact]
+    public async Task An_uncertain_invoice_is_filtered_by_its_stamp_attempt_date_and_cliente()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient();
+        var (cliente, otro) = await SeedEmisorAndClienteAsync(factory);
+        var attemptAt = DateTime.Today.AddDays(-30);
+        await SeedUncertainDraftAsync(factory, cliente, attemptAt);
+
+        var onAttemptDate = await HtmlTest.ReadHtmlAsync(await client.GetAsync(
+            $"/Facturas?from={attemptAt:yyyy-MM-dd}&to={attemptAt:yyyy-MM-dd}&clienteId={cliente.Id}"));
+        Assert.Contains("En duda", onAttemptDate);
+        Assert.Contains("116.00", onAttemptDate);
+
+        var onDraftCreationDate = await HtmlTest.ReadHtmlAsync(await client.GetAsync(
+            $"/Facturas?from={DateTime.Today:yyyy-MM-dd}&to={DateTime.Today:yyyy-MM-dd}&clienteId={cliente.Id}"));
+        Assert.Contains("No hay facturas que coincidan con los filtros.", onDraftCreationDate);
+
+        var otherCliente = await HtmlTest.ReadHtmlAsync(
+            await client.GetAsync($"/Facturas?clienteId={otro.Id}"));
+        Assert.Contains("No hay facturas que coincidan con los filtros.", otherCliente);
+    }
+
     private static async Task<(Cliente Cliente, Cliente Otro)> SeedEmisorAndClienteAsync(
         WebApplicationFactory<Program> factory)
     {
@@ -191,7 +214,8 @@ public class InvoiceHistoryWebTests
 
     private static async Task<int> SeedUncertainDraftAsync(
         WebApplicationFactory<Program> factory,
-        Cliente cliente)
+        Cliente cliente,
+        DateTime? attemptAt = null)
     {
         using var scope = factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IDraftInvoiceRepository>();
@@ -200,6 +224,13 @@ public class InvoiceHistoryWebTests
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo de acero", 1m, 100m, 0.16m));
         draft.MarkStampUncertain();
         await repository.SaveAsync(draft);
+
+        if (attemptAt is DateTime attemptDate)
+        {
+            await scope.ServiceProvider.GetRequiredService<IStampAttemptRepository>().AddAsync(
+                StampAttempt.Start(draft.Id, Guid.NewGuid(), "{}", attemptDate));
+        }
+
         return draft.Id;
     }
 

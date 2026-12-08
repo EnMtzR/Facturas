@@ -92,7 +92,7 @@ public static class CfdiParser
         var timbre = root
             .Element(Cfdi + "Complemento")?
             .Elements()
-            .LastOrDefault(element => element.Name.LocalName == "TimbreFiscalDigital");
+            .FirstOrDefault(element => element.Name.LocalName == "TimbreFiscalDigital");
         var uuid = timbre is null ? string.Empty : Attribute(timbre, "UUID");
         return uuid.Length > 0 ? uuid : null;
     }

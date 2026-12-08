@@ -78,20 +78,24 @@ public class InvoiceHistoryTests
     }
 
     [Fact]
+    public void An_uncertain_entry_uses_the_stamp_attempt_date_when_it_exists()
+    {
+        var draft = DraftInvoice.Create(new DateTime(2026, 12, 6, 9, 0, 0), DraftOrigin.Cfdi);
+        var attemptDate = new DateTime(2026, 12, 4, 15, 30, 0);
+
+        var entry = InvoiceHistoryEntry.FromUncertain(draft, ValidCliente(), attemptDate);
+
+        Assert.Equal(attemptDate, entry.Date);
+    }
+
+    [Fact]
     public void An_uncertain_entry_has_no_folio_and_cannot_be_downloaded()
     {
         var draft = DraftInvoice.Create(new DateTime(2026, 12, 6, 9, 0, 0), DraftOrigin.Cfdi);
         draft.SetCliente(7);
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
-        var cliente = Cliente.Create(new ClienteData(
-            Rfc: "XAXX010101000",
-            LegalName: "Comercializadora del Valle, S.A. de C.V.",
-            PostalCode: "64000",
-            RegimenFiscal: "601",
-            UsoCfdi: "G03",
-            Email: "cliente@example.com")).Value!;
 
-        var entry = InvoiceHistoryEntry.FromUncertain(draft, cliente);
+        var entry = InvoiceHistoryEntry.FromUncertain(draft, ValidCliente());
 
         Assert.Equal(InvoiceHistoryStatus.Uncertain, entry.Status);
         Assert.Equal("En duda", entry.StatusLabel);
@@ -122,20 +126,22 @@ public class InvoiceHistoryTests
             originCfdiUuid: "ORIGIN-UUID-1");
         draft.SetCliente(7);
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
-        var cliente = Cliente.Create(new ClienteData(
+
+        return IssuedInvoice.Create(
+            draft,
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-000123", "provider-1"),
+            IssuedAt).Value!;
+    }
+
+    private static Cliente ValidCliente() =>
+        Cliente.Create(new ClienteData(
             Rfc: "XAXX010101000",
             LegalName: "Comercializadora del Valle, S.A. de C.V.",
             PostalCode: "64000",
             RegimenFiscal: "601",
             UsoCfdi: "G03",
             Email: "cliente@example.com")).Value!;
-
-        return IssuedInvoice.Create(
-            draft,
-            cliente,
-            StampResult.Stamped("UUID-1", "F-000123", "provider-1"),
-            IssuedAt).Value!;
-    }
 
     private static InvoiceHistoryEntry Entry(int id, DateTime? date = null, int? clienteId = null) =>
         new(

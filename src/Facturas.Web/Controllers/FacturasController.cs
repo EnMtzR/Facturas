@@ -14,6 +14,7 @@ namespace Facturas.Web.Controllers;
 public class FacturasController(
     IDraftInvoiceRepository draftRepository,
     IIssuedInvoiceRepository issuedInvoiceRepository,
+    IStampAttemptRepository stampAttemptRepository,
     IClienteRepository clienteRepository,
     IProductoRepository productoRepository,
     IEmisorRepository emisorRepository,
@@ -34,13 +35,17 @@ public class FacturasController(
         var clientes = await clienteRepository.ListAsync(cancellationToken);
         var clientesById = clientes.ToDictionary(cliente => cliente.Id);
 
-        var entries = issued
-            .Select(InvoiceHistoryEntry.FromIssued)
-            .Concat(uncertain.Select(draft => InvoiceHistoryEntry.FromUncertain(
+        var entries = issued.Select(InvoiceHistoryEntry.FromIssued).ToList();
+        foreach (var draft in uncertain)
+        {
+            var attempt = await stampAttemptRepository.GetLatestAsync(draft.Id, cancellationToken);
+            entries.Add(InvoiceHistoryEntry.FromUncertain(
                 draft,
                 draft.ClienteId is int draftClienteId && clientesById.TryGetValue(draftClienteId, out var cliente)
                     ? cliente
-                    : null)));
+                    : null,
+                attempt?.CreatedAt));
+        }
 
         var filter = new InvoiceHistoryFilter(from, to, clienteId);
         return View(new InvoiceHistoryViewModel
@@ -508,7 +513,8 @@ public class FacturasController(
         var parsed = CfdiParser.Parse(stream);
         return parsed.IsSuccess
             ? await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken)
-            : Result<CfdiImportResult>.Failure(parsed.Errors);    }
+            : Result<CfdiImportResult>.Failure(parsed.Errors);
+    }
 
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
         TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));

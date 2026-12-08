@@ -61,7 +61,7 @@ public class CfdiParserTests
     }
 
     [Fact]
-    public void Parse_leaves_the_uuid_empty_when_the_source_cfdi_has_no_timbre()
+    public void Parse_leaves_the_uuid_null_when_the_source_cfdi_has_no_timbre()
     {
         var result = ParseXml(Cfdi(Concept));
 

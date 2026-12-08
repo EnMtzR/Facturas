@@ -21,7 +21,7 @@ Una partida de la **Factura**: clave de producto SAT, clave de unidad, unidad, c
 _Avoid_: línea, partida, producto
 
 **Historial**:
-La lista de las **Facturas** emitidas y de los **Borradores de factura** con **Resultado incierto**. Muestra fecha, folio, **Cliente**, total y estado; se filtra por rango de fechas y por **Cliente**. Cada **Factura** lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo, y desde ahí se descargan su XML y su PDF.
+La lista de las **Facturas** emitidas y de los **Borradores de factura** con **Resultado incierto**. Muestra fecha, folio, **Cliente**, total y estado; se filtra por rango de fechas y por **Cliente**. Cada **Factura** lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo; su XML y su PDF se descargan desde el **Historial** o desde el detalle.
 _Avoid_: listado, registro, bandeja
 
 ## Actores

@@ -55,11 +55,15 @@ public sealed record InvoiceHistoryEntry(
     /// <summary>
     /// Fila de un Borrador de factura con Timbrado incierto. <c>Id</c> es el del borrador y lleva
     /// a su panel de verificación; no tiene folio ni descargas porque la Factura no se confirmó.
+    /// La fecha es la del Intento de timbrado; sin intento registrado, la de creación del borrador.
     /// </summary>
-    public static InvoiceHistoryEntry FromUncertain(DraftInvoice draft, Cliente? cliente) => new(
+    public static InvoiceHistoryEntry FromUncertain(
+        DraftInvoice draft,
+        Cliente? cliente,
+        DateTime? attemptDate = null) => new(
         Id: draft.Id,
         Status: InvoiceHistoryStatus.Uncertain,
-        Date: draft.CreatedAt,
+        Date: attemptDate ?? draft.CreatedAt,
         Folio: string.Empty,
         ClienteId: draft.ClienteId,
         ClienteName: cliente?.LegalName ?? "Sin Cliente",
