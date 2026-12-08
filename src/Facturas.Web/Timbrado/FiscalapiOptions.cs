@@ -53,5 +53,10 @@ public sealed class FiscalapiOptions
 
     public bool IsConfigured => ConfigurationError is null;
 
-    public TimeSpan Timeout => TimeSpan.FromSeconds(Math.Max(31, TimeoutSeconds));
+    /// <summary>
+    /// El SDK fija 30 segundos; se asegura un margen mayor incluso si la configuración trae menos.
+    /// </summary>
+    private const int MinimumTimeoutSeconds = 31;
+
+    public TimeSpan Timeout => TimeSpan.FromSeconds(Math.Max(MinimumTimeoutSeconds, TimeoutSeconds));
 }

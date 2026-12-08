@@ -67,7 +67,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
             return IsUncertain(response.HttpStatusCode)
                 ? StampResult.Uncertain(UncertainMessage)
-                : StampResult.Rejected(DescribeFailure(response, StampFallbackMessage));
+                : StampResult.Rejected(DescribeFailure(response, StampFallbackMessage, StampNotFoundMessage));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -81,9 +81,29 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
     }
 
-    public async Task<Result<StampFile>> DownloadXmlAsync(
+    public Task<Result<StampFile>> DownloadXmlAsync(
         string providerInvoiceId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        DownloadAsync(
+            providerInvoiceId,
+            id => _invoices!.GetXmlAsync(id),
+            XmlFile,
+            cancellationToken);
+
+    public Task<Result<StampFile>> DownloadPdfAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default) =>
+        DownloadAsync(
+            providerInvoiceId,
+            id => _invoices!.GetPdfAsync(new CreatePdfRequest { InvoiceId = id }),
+            PdfFile,
+            cancellationToken);
+
+    private async Task<Result<StampFile>> DownloadAsync(
+        string providerInvoiceId,
+        Func<string, Task<ApiResponse<FileResponse>>> download,
+        StampFileFormat format,
+        CancellationToken cancellationToken)
     {
         if (_options.ConfigurationError is string configurationError)
         {
@@ -94,9 +114,9 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
         try
         {
-            var response = await _invoices!.GetXmlAsync(providerInvoiceId);
+            var response = await download(providerInvoiceId);
             cancellationToken.ThrowIfCancellationRequested();
-            return ToFile(response, providerInvoiceId, "xml", "application/xml", "el XML timbrado");
+            return ToFile(response, providerInvoiceId, format);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -104,43 +124,22 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return Failure("No se pudo descargar el XML: no hubo respuesta del Proveedor de timbrado.");
-        }
-    }
-
-    public async Task<Result<StampFile>> DownloadPdfAsync(
-        string providerInvoiceId,
-        CancellationToken cancellationToken = default)
-    {
-        if (_options.ConfigurationError is string configurationError)
-        {
-            return Failure(configurationError);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        try
-        {
-            var response = await _invoices!.GetPdfAsync(new CreatePdfRequest { InvoiceId = providerInvoiceId });
-            cancellationToken.ThrowIfCancellationRequested();
-            return ToFile(response, providerInvoiceId, "pdf", "application/pdf", "el PDF");
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception) when (IsTransportFailure(exception))
-        {
-            return Failure("No se pudo descargar el PDF: no hubo respuesta del Proveedor de timbrado.");
+            return Failure($"No se pudo descargar {format.Description}: no hubo respuesta del Proveedor de timbrado.");
         }
     }
 
     private const string StampFallbackMessage =
         "El Proveedor de timbrado rechazó la factura. El borrador se conserva para corregirlo.";
 
+    private const string StampNotFoundMessage =
+        "Fiscalapi no encontró los datos configurados. Revisa el identificador del emisor y la API key.";
+
     private const string UncertainMessage =
         "El Proveedor de timbrado no confirmó el resultado: la factura pudo haberse timbrado. " +
         "No vuelvas a timbrar hasta verificar el resultado.";
+
+    private static readonly StampFileFormat XmlFile = new("xml", "application/xml", "el XML timbrado");
+    private static readonly StampFileFormat PdfFile = new("pdf", "application/pdf", "el PDF");
 
     private Invoice ToInvoice(StampRequest request) => new()
     {
@@ -196,21 +195,20 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private static Result<StampFile> ToFile(
         ApiResponse<FileResponse> response,
         string providerInvoiceId,
-        string extension,
-        string contentType,
-        string description)
+        StampFileFormat format)
     {
         if (!response.Succeeded)
         {
-            return response.HttpStatusCode == 404
-                ? Failure("Fiscalapi no encontró la factura en su cuenta; no se puede descargar el archivo.")
-                : Failure(DescribeFailure(response, $"No se pudo descargar {description} de la factura."));
+            return Failure(DescribeFailure(
+                response,
+                $"No se pudo descargar {format.Description} de la factura.",
+                "Fiscalapi no encontró la factura en su cuenta; no se puede descargar el archivo."));
         }
 
         var file = response.Data;
         if (file is null || string.IsNullOrWhiteSpace(file.Base64File))
         {
-            return Failure($"Fiscalapi no devolvió {description} de la factura.");
+            return Failure($"Fiscalapi no devolvió {format.Description} de la factura.");
         }
 
         byte[] content;
@@ -220,18 +218,18 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (FormatException)
         {
-            return Failure($"Fiscalapi devolvió {description} en un formato que no se pudo leer.");
+            return Failure($"Fiscalapi devolvió {format.Description} en un formato que no se pudo leer.");
         }
 
         var fileName = string.IsNullOrWhiteSpace(file.FileName)
-            ? $"{providerInvoiceId}.{extension}"
+            ? $"{providerInvoiceId}.{format.Extension}"
             : file.FileName;
         if (!Path.HasExtension(fileName))
         {
-            fileName = $"{fileName}.{extension}";
+            fileName = $"{fileName}.{format.Extension}";
         }
 
-        return Result<StampFile>.Success(new StampFile(content, fileName, contentType));
+        return Result<StampFile>.Success(new StampFile(content, fileName, format.ContentType));
     }
 
     private static Result<StampFile> Failure(string message) =>
@@ -243,11 +241,17 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private static bool IsTransportFailure(Exception exception) =>
         exception is HttpRequestException or TaskCanceledException or TimeoutException;
 
-    private static string DescribeFailure<T>(ApiResponse<T> response, string fallback)
+    private static string DescribeFailure<T>(ApiResponse<T> response, string fallback, string notFound)
     {
         var detail = string.IsNullOrWhiteSpace(response.Details)
             ? response.Message
             : response.Details;
+
+        // El SDK usa este texto en inglés cuando no puede leer el cuerpo del error.
+        if (string.Equals(detail, "Error processing server response", StringComparison.OrdinalIgnoreCase))
+        {
+            detail = null;
+        }
 
         return response.HttpStatusCode switch
         {
@@ -255,9 +259,12 @@ public sealed class FiscalapiStampProvider : IStampProvider
                 "Fiscalapi rechazó la API key o el tenant. Revisa la configuración de esta máquina.",
             402 =>
                 "Fiscalapi no tiene timbres disponibles. Revisa el saldo de la cuenta antes de reintentar.",
-            404 =>
-                "Fiscalapi no encontró los datos configurados. Revisa el identificador del emisor y la API key.",
-            _ => string.IsNullOrWhiteSpace(detail) ? fallback : detail,
+            404 => notFound,
+            _ => string.IsNullOrWhiteSpace(detail)
+                ? fallback
+                : $"{fallback} Detalle del proveedor: {detail}",
         };
     }
+
+    private sealed record StampFileFormat(string Extension, string ContentType, string Description);
 }

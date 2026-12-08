@@ -1,3 +1,4 @@
+using Facturas.Web.Timbrado;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -28,7 +29,7 @@ public sealed class FacturasWebFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:Facturas", $"Data Source={DatabasePath};Pooling=False");
         // Las pruebas nunca llaman a la API real: usan el doble explícito del Proveedor de timbrado.
-        builder.UseSetting("Timbrado:Provider", "Simulado");
+        builder.UseSetting(StampProviderNames.ConfigurationKey, StampProviderNames.Simulated);
     }
 
     protected override void Dispose(bool disposing)

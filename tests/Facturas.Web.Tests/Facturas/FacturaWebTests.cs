@@ -226,7 +226,7 @@ public class FacturaWebTests
     }
 
     [Fact]
-    public async Task A_rejected_stamp_keeps_the_draft_and_shows_the_pac_message()
+    public async Task A_rejected_stamp_keeps_the_draft_and_shows_the_provider_message()
     {
         await using var factory = new FacturasWebFactory().WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>

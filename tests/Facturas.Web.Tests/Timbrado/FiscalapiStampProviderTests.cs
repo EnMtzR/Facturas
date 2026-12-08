@@ -67,7 +67,7 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
-    public async Task A_rejection_from_the_pac_is_rejected_with_its_spanish_message()
+    public async Task A_rejection_from_the_provider_is_rejected_with_a_spanish_message()
     {
         const string message = "Receptor.TaxRegimeCode: El régimen fiscal no corresponde al RFC del receptor.";
         var provider = Provider(new FakeInvoiceClient
@@ -78,8 +78,24 @@ public class FiscalapiStampProviderTests
         var result = await provider.StampAsync(Request());
 
         Assert.Equal(StampStatus.Rejected, result.Status);
-        Assert.Equal(message, result.Message);
+        Assert.Contains("El Proveedor de timbrado rechazó la factura", result.Message);
+        Assert.Contains(message, result.Message);
         Assert.Null(result.Uuid);
+    }
+
+    [Fact]
+    public async Task A_generic_english_error_from_the_sdk_is_not_shown_to_the_user()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = Failure<Invoice>(400, "Error processing server response"),
+        });
+
+        var result = await provider.StampAsync(Request());
+
+        Assert.Equal(StampStatus.Rejected, result.Status);
+        Assert.Contains("El Proveedor de timbrado rechazó la factura", result.Message);
+        Assert.DoesNotContain("Error processing", result.Message);
     }
 
     [Fact]

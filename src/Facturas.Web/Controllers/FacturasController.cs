@@ -349,15 +349,15 @@ public class FacturasController(
 
     [HttpGet]
     public Task<IActionResult> DownloadXml(int id, CancellationToken cancellationToken) =>
-        DownloadAsync(id, xml: true, cancellationToken);
+        DownloadAsync(id, (provider, providerInvoiceId) => provider.DownloadXmlAsync(providerInvoiceId, cancellationToken), cancellationToken);
 
     [HttpGet]
     public Task<IActionResult> DownloadPdf(int id, CancellationToken cancellationToken) =>
-        DownloadAsync(id, xml: false, cancellationToken);
+        DownloadAsync(id, (provider, providerInvoiceId) => provider.DownloadPdfAsync(providerInvoiceId, cancellationToken), cancellationToken);
 
     private async Task<IActionResult> DownloadAsync(
         int id,
-        bool xml,
+        Func<IStampProvider, string, Task<Result<StampFile>>> download,
         CancellationToken cancellationToken)
     {
         var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
@@ -372,10 +372,7 @@ public class FacturasController(
             return RedirectToAction(nameof(Issued), new { id });
         }
 
-        var file = xml
-            ? await stampProvider.DownloadXmlAsync(invoice.ProviderInvoiceId, cancellationToken)
-            : await stampProvider.DownloadPdfAsync(invoice.ProviderInvoiceId, cancellationToken);
-
+        var file = await download(stampProvider, invoice.ProviderInvoiceId);
         if (!file.IsSuccess)
         {
             TempData["Error"] = string.Join(" ", file.Errors.Select(error => error.Message));

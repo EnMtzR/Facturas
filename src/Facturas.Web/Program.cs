@@ -33,8 +33,8 @@ var fiscalapiOptions = builder.Configuration
     .Get<FiscalapiOptions>() ?? new FiscalapiOptions();
 builder.Services.AddSingleton(fiscalapiOptions);
 
-var stampProvider = builder.Configuration["Timbrado:Provider"] ?? "Fiscalapi";
-if (string.Equals(stampProvider, "Simulado", StringComparison.OrdinalIgnoreCase))
+var stampProvider = builder.Configuration[StampProviderNames.ConfigurationKey] ?? StampProviderNames.Fiscalapi;
+if (string.Equals(stampProvider, StampProviderNames.Simulated, StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();
 }
