@@ -68,7 +68,7 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Validar que el CFDI de origen sea auténtico | El sistema **confía en el archivo** que le cargas. Solo verifica su estructura. |
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
 | Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
-| Reintentar un timbrado por su cuenta | Es deliberado: un reintento ciego puede duplicar la factura. |
+| Reintentar un timbrado a ciegas | Solo se reintenta con la misma llave de idempotencia y el mismo cuerpo; nunca se abre una llave nueva para una factura que pudo haberse timbrado. |
 | Enviar la factura por correo | Pendiente; por ahora se descargan el XML y el PDF desde el detalle. |
 | Notas de crédito, complemento de pago, nómina, retenciones, IEPS, moneda extranjera | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
@@ -78,10 +78,10 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 
 Si la aplicación muestra **"resultado incierto"**, significa que la petición salió pero no volvió la respuesta. La factura **puede** haberse timbrado y consumido un timbre y un folio.
 
-1. Pulsa **Verificar**. La aplicación reintenta con la misma llave de idempotencia y recupera el resultado real.
-2. Si la llave ya expiró, busca la factura por receptor y fecha.
-3. Si sigue sin aparecer, **no emitas otra**. Escribe a soporte de Fiscalapi con el `traceIdentifier`, la fecha y hora exactas, la serie y el folio.
-4. La aplicación marca el borrador como bloqueado mientras el resultado sea incierto. Solo un humano lo desbloquea.
+1. Pulsa **Verificar resultado**. La aplicación reintenta con la misma llave de idempotencia y el mismo cuerpo, y recupera el resultado real.
+2. Si la llave ya expiró, busca la factura por el RFC del receptor, el total y la fecha.
+3. Si la encuentra, la registra en el historial y libera el borrador. Si sigue sin aparecer, **no emitas otra**. Escribe a soporte de Fiscalapi con la fecha y hora exactas, la serie, el folio y el total.
+4. Mientras el resultado sea incierto, el borrador queda bloqueado para edición y timbrado. La verificación es la única salida; solo una persona puede ejecutarla.
 
 Emitir de nuevo "porque no salió" es la forma más común de acabar con dos CFDIs vigentes por la misma venta, y la segunda hay que cancelarla ante el SAT.
 

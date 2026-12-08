@@ -33,6 +33,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
     public async Task<StampResult> StampAsync(
         StampRequest request,
+        Guid idempotencyKey,
         CancellationToken cancellationToken = default)
     {
         if (_options.ConfigurationError is string configurationError)
@@ -44,7 +45,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
         try
         {
-            var response = await _invoices!.CreateAsync(ToInvoice(request));
+            var response = await _invoices!.CreateAsync(ToInvoice(request), idempotencyKey.ToString());
             cancellationToken.ThrowIfCancellationRequested();
 
             if (response.Succeeded)
@@ -81,6 +82,66 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
     }
 
+    /// <summary>
+    /// Busca la Factura timbrada por RFC del Receptor y rango de fechas. Solo cuenta la que
+    /// coincide también en total: dos facturas del mismo Receptor en el mismo rango no se
+    /// pueden distinguir de otro modo.
+    /// </summary>
+    public async Task<Result<StampResult?>> FindStampedAsync(
+        StampLookupCriteria criteria,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return LookupFailure(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.GetListAsync(new InvoiceListFilters
+            {
+                RecipientTin = criteria.RecipientRfc,
+                From = criteria.From,
+                To = criteria.To,
+                PageNumber = 1,
+                PageSize = 50,
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!response.Succeeded)
+            {
+                return LookupFailure(DescribeFailure(
+                    response,
+                    "No se pudo buscar la factura en el Proveedor de timbrado.",
+                    "Fiscalapi no encontró facturas con esos datos."));
+            }
+
+            var match = response.Data?.Items?.FirstOrDefault(invoice =>
+                invoice.Recipient is not null &&
+                string.Equals(invoice.Recipient.Tin, criteria.RecipientRfc, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(invoice.Uuid) &&
+                !string.IsNullOrWhiteSpace(invoice.Number) &&
+                Math.Abs(invoice.Total - criteria.Total) < 0.01m);
+
+            return Result<StampResult?>.Success(match is null
+                ? null
+                : StampResult.Stamped(
+                    match.Uuid!,
+                    match.Number!,
+                    string.IsNullOrWhiteSpace(match.Id) ? null : match.Id));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return LookupFailure("No se pudo buscar la factura: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
     public Task<Result<StampFile>> DownloadXmlAsync(
         string providerInvoiceId,
         CancellationToken cancellationToken = default) =>
@@ -89,7 +150,6 @@ public sealed class FiscalapiStampProvider : IStampProvider
             id => _invoices!.GetXmlAsync(id),
             XmlFile,
             cancellationToken);
-
     public Task<Result<StampFile>> DownloadPdfAsync(
         string providerInvoiceId,
         CancellationToken cancellationToken = default) =>
@@ -145,7 +205,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
     {
         VersionCode = "4.0",
         Series = request.EmisorSerie,
-        Date = DateTime.Now,
+        Date = request.IssuedAt,
         PaymentFormCode = "01",
         PaymentMethodCode = "PUE",
         CurrencyCode = "MXN",
@@ -234,6 +294,9 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
     private static Result<StampFile> Failure(string message) =>
         Result<StampFile>.Failure([new ValidationError("Timbrado", message)]);
+
+    private static Result<StampResult?> LookupFailure(string message) =>
+        Result<StampResult?>.Failure([new ValidationError("Timbrado", message)]);
 
     private static bool IsUncertain(int statusCode) =>
         statusCode == 0 || statusCode == 408 || statusCode >= 500;

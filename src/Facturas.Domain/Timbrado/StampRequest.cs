@@ -17,7 +17,8 @@ public sealed record StampRequest(
     decimal Subtotal,
     decimal Taxes,
     decimal Total,
-    IReadOnlyList<StampRequestConcept> Concepts);
+    IReadOnlyList<StampRequestConcept> Concepts,
+    DateTime IssuedAt);
 
 public sealed record StampRequestConcept(
     string ProductSatKey,

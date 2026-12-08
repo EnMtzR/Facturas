@@ -42,6 +42,18 @@ _Avoid_: PAC, timbrador, Fiscalapi
 El acto de enviar una **Factura** al **Proveedor de timbrado** y obtener su UUID y sellos. Una **Factura** sin timbrar no existe fiscalmente.
 _Avoid_: emisión, facturación
 
+**Intento de timbrado**:
+La petición que se persiste antes de enviar una **Factura** al **Proveedor de timbrado**: lleva una llave UUID v4 y el cuerpo exacto de la petición. Mientras no se resuelva, impide generar una llave nueva y volver a timbrar.
+_Avoid_: solicitud, request, job
+
+**Resultado incierto**:
+El estado de un **Borrador de factura** cuando el **Timbrado** pudo haber ocurrido pero no se pudo confirmar. El borrador queda bloqueado para edición y timbrado; la única salida es la **Verificación**.
+_Avoid_: error de red, fallo, timeout
+
+**Verificación**:
+La acción humana que reintenta el **Intento de timbrado** con su misma llave y, si la llave expiró, busca la **Factura** ya timbrada por RFC del **Receptor** y rango de fechas. Si la encuentra, la registra en el historial; si no, el **Borrador de factura** sigue bloqueado.
+_Avoid_: reintento ciego, reemisión, consulta de estado
+
 ## Catálogo
 
 **Producto**:

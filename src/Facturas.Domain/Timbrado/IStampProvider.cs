@@ -14,9 +14,23 @@ public interface IStampProvider
     StampProviderCapabilities Capabilities { get; }
 
     /// <summary>
-    /// Envía la Factura a timbrar. Devuelve el UUID y el folio cuando el timbrado es exitoso.
+    /// Envía la Factura a timbrar. La llave de idempotencia acompaña siempre a la petición:
+    /// reenviar la misma llave con el mismo cuerpo devuelve el resultado original sin timbrar
+    /// otra vez. Devuelve el UUID y el folio cuando el timbrado es exitoso.
     /// </summary>
-    Task<StampResult> StampAsync(StampRequest request, CancellationToken cancellationToken = default);
+    Task<StampResult> StampAsync(
+        StampRequest request,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Busca una Factura ya timbrada por RFC del Receptor y rango de fechas. Se usa cuando la
+    /// llave de idempotencia expiró y el reintento no pudo confirmar el resultado.
+    /// Devuelve <c>null</c> cuando no encontró ninguna.
+    /// </summary>
+    Task<Result<StampResult?>> FindStampedAsync(
+        StampLookupCriteria criteria,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Descarga el XML timbrado de una Factura ya emitida.

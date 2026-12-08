@@ -27,6 +27,12 @@ public sealed class DraftInvoice
 
     public bool IsFactorApplied { get; private set; }
 
+    /// <summary>
+    /// Un timbrado quedó en duda y nadie lo ha verificado. Mientras sea verdadero, el borrador
+    /// no se puede editar ni volver a timbrar: la factura pudo haberse emitido ya.
+    /// </summary>
+    public bool IsStampUncertain { get; private set; }
+
     public bool IsFromCfdi => Origin == DraftOrigin.Cfdi;
 
     public IReadOnlyList<DraftConcept> Concepts => _concepts;
@@ -61,6 +67,7 @@ public sealed class DraftInvoice
         DraftOrigin origin,
         decimal? factorValue,
         bool isFactorApplied,
+        bool isStampUncertain,
         IEnumerable<DraftConceptState> concepts)
     {
         var draft = new DraftInvoice
@@ -71,6 +78,7 @@ public sealed class DraftInvoice
             Origin = origin,
             FactorValue = factorValue,
             IsFactorApplied = isFactorApplied,
+            IsStampUncertain = isStampUncertain,
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
@@ -79,6 +87,11 @@ public sealed class DraftInvoice
 
     public Result<DraftConcept> AddConcept(DraftConceptData data)
     {
+        if (IsStampUncertain)
+        {
+            return Result<DraftConcept>.Failure([new(nameof(IsStampUncertain), StampMessages.Locked)]);
+        }
+
         var result = DraftConcept.Create(data);
         if (!result.IsSuccess)
         {
@@ -100,6 +113,11 @@ public sealed class DraftInvoice
     /// </summary>
     public Result<DraftInvoice> ApplyFactor()
     {
+        if (IsStampUncertain)
+        {
+            return Result<DraftInvoice>.Failure([new(nameof(IsStampUncertain), StampMessages.Locked)]);
+        }
+
         if (!IsFromCfdi)
         {
             return Result<DraftInvoice>.Failure(
@@ -129,6 +147,11 @@ public sealed class DraftInvoice
 
     public IReadOnlyList<ValidationError> UpdateConcept(Guid conceptId, DraftConceptData data)
     {
+        if (IsStampUncertain)
+        {
+            return [new(nameof(IsStampUncertain), StampMessages.Locked)];
+        }
+
         var concept = _concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
         if (concept is null)
         {
@@ -140,11 +163,37 @@ public sealed class DraftInvoice
 
     public bool RemoveConcept(Guid conceptId)
     {
+        if (IsStampUncertain)
+        {
+            return false;
+        }
+
         var concept = _concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
         return concept is not null && _concepts.Remove(concept);
     }
 
-    public void SetCliente(int clienteId) => ClienteId = clienteId;
+    public bool SetCliente(int clienteId)
+    {
+        if (IsStampUncertain)
+        {
+            return false;
+        }
+
+        ClienteId = clienteId;
+        return true;
+    }
+
+    /// <summary>
+    /// Bloquea el borrador cuando el timbrado pudo haber ocurrido pero no se pudo confirmar.
+    /// La única salida es verificar el resultado.
+    /// </summary>
+    public void MarkStampUncertain() => IsStampUncertain = true;
+
+    /// <summary>
+    /// Se llama solo cuando la verificación confirmó que no hay una factura emitida pendiente,
+    /// o cuando la Factura se recuperó y se registró en el historial.
+    /// </summary>
+    public void ClearStampUncertain() => IsStampUncertain = false;
 
     /// <summary>
     /// Devuelve lo que falta para poder timbrar, con el nombre del dato que falta.
@@ -152,6 +201,11 @@ public sealed class DraftInvoice
     public IReadOnlyList<ValidationError> GetStampBlockers()
     {
         var errors = new List<ValidationError>();
+
+        if (IsStampUncertain)
+        {
+            errors.Add(new(nameof(IsStampUncertain), StampMessages.Locked));
+        }
 
         if (ClienteId is null)
         {

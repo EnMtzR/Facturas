@@ -10,7 +10,7 @@ public class SimulatedStampProviderTests
     {
         var provider = new SimulatedStampProvider();
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Guid.NewGuid());
 
         Assert.Equal(StampStatus.Stamped, result.Status);
         Assert.True(Guid.TryParse(result.Uuid, out _));
@@ -22,8 +22,8 @@ public class SimulatedStampProviderTests
     {
         var provider = new SimulatedStampProvider();
 
-        var first = await provider.StampAsync(Request());
-        var second = await provider.StampAsync(Request());
+        var first = await provider.StampAsync(Request(), Guid.NewGuid());
+        var second = await provider.StampAsync(Request(), Guid.NewGuid());
 
         Assert.NotEqual(first.Uuid, second.Uuid);
         Assert.NotEqual(first.Folio, second.Folio);
@@ -34,7 +34,7 @@ public class SimulatedStampProviderTests
     {
         var provider = new SimulatedStampProvider();
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Guid.NewGuid());
 
         Assert.Equal(result.Folio, result.ProviderInvoiceId);
         var xml = await provider.DownloadXmlAsync(result.ProviderInvoiceId!);
@@ -43,6 +43,35 @@ public class SimulatedStampProviderTests
         Assert.True(pdf.IsSuccess);
         Assert.Equal("application/xml", xml.Value!.ContentType);
         Assert.Equal("application/pdf", pdf.Value!.ContentType);
+    }
+
+    [Fact]
+    public async Task Reusing_the_idempotency_key_returns_the_original_stamp_without_stamping_again()
+    {
+        var provider = new SimulatedStampProvider();
+        var key = Guid.NewGuid();
+
+        var first = await provider.StampAsync(Request(), key);
+        var second = await provider.StampAsync(Request(), key);
+
+        Assert.Equal(first.Uuid, second.Uuid);
+        Assert.Equal(first.Folio, second.Folio);
+    }
+
+    [Fact]
+    public async Task FindStamped_returns_the_stamped_invoice_for_the_recipient_and_dates()
+    {
+        var provider = new SimulatedStampProvider();
+        var stamped = await provider.StampAsync(Request(), Guid.NewGuid());
+
+        var result = await provider.FindStampedAsync(new StampLookupCriteria(
+            "XAXX010101000",
+            116m,
+            DateTime.Now.AddMinutes(-5),
+            DateTime.Now.AddMinutes(5)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(stamped.Uuid, result.Value!.Uuid);
     }
 
     [Fact]
@@ -68,5 +97,6 @@ public class SimulatedStampProviderTests
         Subtotal: 100m,
         Taxes: 16m,
         Total: 116m,
-        Concepts: [new StampRequestConcept("01010101", "H87", "Martillo", 1m, 100m, 0.16m)]);
+        Concepts: [new StampRequestConcept("01010101", "H87", "Martillo", 1m, 100m, 0.16m)],
+        IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0));
 }

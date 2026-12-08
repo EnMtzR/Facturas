@@ -282,6 +282,9 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<bool>("IsFactorApplied")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsStampUncertain")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Origin")
                         .HasColumnType("INTEGER");
 
@@ -290,10 +293,72 @@ namespace Facturas.Web.Data.Migrations
                     b.ToTable("BorradoresFactura", (string)null);
                 });
 
+            modelBuilder.Entity("Facturas.Web.Data.StampAttemptRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DraftInvoiceRecordId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Folio")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderInvoiceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RequestBody")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Uuid")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DraftInvoiceRecordId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 3)");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("IntentosDeTimbrado", (string)null);
+                });
+
             modelBuilder.Entity("Facturas.Web.Data.DraftConceptRecord", b =>
                 {
                     b.HasOne("Facturas.Web.Data.DraftInvoiceRecord", null)
                         .WithMany("Concepts")
+                        .HasForeignKey("DraftInvoiceRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Facturas.Web.Data.StampAttemptRecord", b =>
+                {
+                    b.HasOne("Facturas.Web.Data.DraftInvoiceRecord", null)
+                        .WithMany()
                         .HasForeignKey("DraftInvoiceRecordId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

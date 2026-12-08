@@ -69,13 +69,21 @@ $env:Fiscalapi__Environment = "Live"
 
 El humo contra el sandbox se ejecuta a mano; la suite automatizada nunca llama a la API real. Los pasos están en `Instrucciones.md`.
 
+## Idempotencia y resultado incierto
+
+Antes de enviar una factura a timbrar, la aplicación guarda el **Intento de timbrado** con una llave UUID v4 y el cuerpo exacto de la petición. La llave viaja al Proveedor de timbrado y permite recuperar el resultado original sin timbrar otra vez.
+
+Si el Proveedor responde con un timeout o un error 5xx, la aplicación reintenta **una vez** con la misma llave y el mismo cuerpo. Si el reintento también deja el resultado en duda, el borrador queda **bloqueado en estado incierto**: no se puede editar, recargar ni volver a timbrar. La pantalla explica que la factura pudo haberse timbrado y ofrece **Verificar resultado**.
+
+La verificación reintenta el intento con su llave original y, si la llave ya expiró, busca la factura por RFC del receptor, total y rango de fechas. Si la encuentra, la registra en el historial y libera el borrador; si no, el borrador sigue bloqueado y la aplicación pide no emitir otra factura. En ningún caso se genera una llave nueva de forma automática para una factura que ya tuvo un intento sin resolver.
+
 ## Pruebas
 
 ```powershell
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado con el doble simulado, descarga de XML y PDF, rechazo del proveedor conservando el borrador e historial, incluida la lectura de los datos después de reiniciar la aplicación. El adaptador de Fiscalapi se prueba con un cliente en memoria: **ningún test automatizado llama a la API real**.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado con el doble simulado, descarga de XML y PDF, rechazo del proveedor conservando el borrador e historial, incluida la lectura de los datos después de reiniciar la aplicación. También se prueban el reintento idempotente ante timeout, el 500 persistente, la verificación con la misma llave, la búsqueda por receptor y fechas, el bloqueo del borrador incierto y su persistencia tras reiniciar. El adaptador de Fiscalapi se prueba con un cliente en memoria: **ningún test automatizado llama a la API real**.
 
 ## Estructura
 

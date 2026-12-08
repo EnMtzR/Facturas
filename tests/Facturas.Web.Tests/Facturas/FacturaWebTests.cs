@@ -332,6 +332,154 @@ public class FacturaWebTests
         }
     }
 
+    [Fact]
+    public async Task A_persistent_timeout_locks_the_draft_and_explains_what_to_do()
+    {
+        var provider = new ScriptedStampProvider().AlwaysTimesOut();
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+
+        var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
+        Assert.EndsWith($"/Facturas/Edit/{draftId}", stamp.Headers.Location!.ToString());
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("El resultado del timbrado está en duda", html);
+        Assert.Contains("pudo haberse timbrado", html);
+        Assert.Contains("Verificar resultado", html);
+        Assert.DoesNotContain("Timbrar factura", html);
+        Assert.DoesNotContain("name=\"NewConcept.ProductoId\"", html);
+
+        var other = await TestSeed.ProductoAsync(factory, sku: "CLAVO", description: "Clavo de acero");
+        var add = await PostFormAsync(client, $"/Facturas/AddConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
+        {
+            ["NewConcept.ProductoId"] = other.Id.ToString(),
+            ["NewConcept.Quantity"] = "1",
+            ["NewConcept.UnitValue"] = "10",
+        });
+
+        Assert.Equal(HttpStatusCode.Redirect, add.StatusCode);
+        var after = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.DoesNotContain("Clavo de acero", after);
+        Assert.Contains("Verifica el resultado", after);
+        var history = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Facturas"));
+        Assert.Contains("Todavía no hay facturas emitidas.", history);
+    }
+
+    [Fact]
+    public async Task Verification_recovers_the_stamp_with_the_same_key()
+    {
+        var provider = new ScriptedStampProvider()
+            .ThenTimeout()
+            .ThenTimeout()
+            .ThenStamped("UUID-RECOVERED", "F-RECOVERED", "provider-recovered");
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+        await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+        var originalKey = Assert.Single(provider.Keys.Distinct());
+
+        var verify = await PostFormAsync(client, $"/Facturas/Verify/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        Assert.Equal(HttpStatusCode.Redirect, verify.StatusCode);
+        Assert.Matches("/Facturas/Issued/\\d+", verify.Headers.Location!.ToString());
+        var issued = await HtmlTest.ReadHtmlAsync(await client.GetAsync(verify.Headers.Location));
+        Assert.Contains("UUID-RECOVERED", issued);
+        Assert.Contains("F-RECOVERED", issued);
+        Assert.Equal([originalKey, originalKey, originalKey], provider.Keys);
+    }
+
+    [Fact]
+    public async Task Verification_searches_by_recipient_and_dates_when_the_key_expired()
+    {
+        var provider = new ScriptedStampProvider()
+            .ThenTimeout()
+            .ThenTimeout()
+            .ThenTimeout()
+            .LookingUpFinds(StampResult.Stamped("UUID-LOOKED-UP", "F-LOOKED-UP", "provider-looked-up"));
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+        await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        var verify = await PostFormAsync(client, $"/Facturas/Verify/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        Assert.Equal(HttpStatusCode.Redirect, verify.StatusCode);
+        var issued = await HtmlTest.ReadHtmlAsync(await client.GetAsync(verify.Headers.Location));
+        Assert.Contains("UUID-LOOKED-UP", issued);
+        var lookup = Assert.Single(provider.Lookups);
+        Assert.Equal("XAXX010101000", lookup.RecipientRfc);
+        Assert.Equal(116m, lookup.Total);
+    }
+
+    [Fact]
+    public async Task Uncertain_state_survives_restart_and_is_verified_with_the_same_key()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"facturas-inciertas-{Guid.NewGuid():N}.db");
+        var firstProvider = new ScriptedStampProvider().AlwaysTimesOut();
+        Guid originalKey;
+        int draftId;
+
+        await using (var firstRun = WithProvider(firstProvider, new FacturasWebFactory(databasePath, deleteDatabaseOnDispose: false)))
+        {
+            using var client = firstRun.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            var cliente = await SeedEmisorAndClienteAsync(firstRun);
+            var producto = await TestSeed.ProductoAsync(firstRun);
+            draftId = await CreateDraftAsync(client);
+            await SetClienteAsync(client, draftId, cliente.Id);
+            await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+            var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+            Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
+            originalKey = Assert.Single(firstProvider.Keys.Distinct());
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+        var recoveringProvider = new ScriptedStampProvider()
+            .ThenStamped("UUID-AFTER-RESTART", "F-AR", "provider-ar");
+        await using (var secondRun = WithProvider(
+            recoveringProvider,
+            new FacturasWebFactory(databasePath, deleteDatabaseOnDispose: true)))
+        {
+            using var client = secondRun.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            var locked = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+            Assert.Contains("El resultado del timbrado está en duda", locked);
+            Assert.Contains("Verificar resultado", locked);
+
+            var verify = await PostFormAsync(client, $"/Facturas/Verify/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+            Assert.Equal(HttpStatusCode.Redirect, verify.StatusCode);
+            var issued = await HtmlTest.ReadHtmlAsync(await client.GetAsync(verify.Headers.Location));
+            Assert.Contains("UUID-AFTER-RESTART", issued);
+            Assert.Equal([originalKey], recoveringProvider.Keys);
+        }
+    }
+
+    private static WebApplicationFactory<Program> WithProvider(IStampProvider provider) =>
+        new FacturasWebFactory().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton(provider)));
+
+    private static WebApplicationFactory<Program> WithProvider(
+        IStampProvider provider,
+        WebApplicationFactory<Program> factory) =>
+        factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton(provider)));
+
     private static async Task<int> CreateDraftAsync(HttpClient client)
     {
         var post = await PostFormAsync(client, "/Facturas/Create", "/Facturas", []);
@@ -403,12 +551,84 @@ public class FacturaWebTests
         return cliente;
     }
 
+    private sealed class ScriptedStampProvider : IStampProvider
+    {
+        private readonly Queue<Func<StampResult>> _steps = new();
+        private StampResult? _lookupResult;
+
+        public StampProviderCapabilities Capabilities => StampProviderCapabilities.None;
+
+        public List<Guid> Keys { get; } = [];
+
+        public List<StampLookupCriteria> Lookups { get; } = [];
+
+        public ScriptedStampProvider AlwaysTimesOut() => this;
+
+        public ScriptedStampProvider ThenTimeout()
+        {
+            _steps.Enqueue(() => throw new TimeoutException("El proveedor no respondió."));
+            return this;
+        }
+
+        public ScriptedStampProvider ThenStamped(string uuid, string folio, string providerInvoiceId)
+        {
+            _steps.Enqueue(() => StampResult.Stamped(uuid, folio, providerInvoiceId));
+            return this;
+        }
+
+        public ScriptedStampProvider LookingUpFinds(StampResult result)
+        {
+            _lookupResult = result;
+            return this;
+        }
+
+        public Task<StampResult> StampAsync(
+            StampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default)
+        {
+            Keys.Add(idempotencyKey);
+            if (_steps.Count == 0)
+            {
+                throw new TimeoutException("El proveedor no respondió.");
+            }
+
+            return Task.FromResult(_steps.Dequeue()());
+        }
+
+        public Task<Result<StampResult?>> FindStampedAsync(
+            StampLookupCriteria criteria,
+            CancellationToken cancellationToken = default)
+        {
+            Lookups.Add(criteria);
+            return Task.FromResult(Result<StampResult?>.Success(_lookupResult));
+        }
+
+        public Task<Result<StampFile>> DownloadXmlAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StampFile>> DownloadPdfAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class FixedStampProvider(StampResult result) : IStampProvider
     {
         public StampProviderCapabilities Capabilities => StampProviderCapabilities.None;
 
-        public Task<StampResult> StampAsync(StampRequest request, CancellationToken cancellationToken = default) =>
+        public Task<StampResult> StampAsync(
+            StampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(result);
+
+        public Task<Result<StampResult?>> FindStampedAsync(
+            StampLookupCriteria criteria,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<StampResult?>.Success(null));
 
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,

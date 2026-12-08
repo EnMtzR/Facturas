@@ -23,7 +23,9 @@ builder.Services.AddScoped<IFactorRepository, EfFactorRepository>();
 builder.Services.AddScoped<IClienteRepository, EfClienteRepository>();
 builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();
+builder.Services.AddScoped<IStampAttemptRepository, EfStampAttemptRepository>();
 builder.Services.AddScoped<IIssuedInvoiceRepository, EfIssuedInvoiceRepository>();
+builder.Services.AddScoped<InvoiceStamper>();
 builder.Services.AddScoped<CfdiImportService>();
 
 // El Proveedor de timbrado se elige en configuración. El simulado es un doble explícito para

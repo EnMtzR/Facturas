@@ -17,7 +17,7 @@ public class FiscalapiStampProviderTests
         };
         var provider = Provider(client);
 
-        await provider.StampAsync(Request());
+        await provider.StampAsync(Request(), Key());
 
         var invoice = client.CreatedInvoice!;
         Assert.Equal("issuer-person-1", invoice.Issuer!.Id);
@@ -58,12 +58,131 @@ public class FiscalapiStampProviderTests
             CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Stamped, result.Status);
         Assert.Equal("UUID-1", result.Uuid);
         Assert.Equal("F-000123", result.Folio);
         Assert.Equal("invoice-1", result.ProviderInvoiceId);
+    }
+
+    [Fact]
+    public async Task Stamp_sends_the_idempotency_key_to_the_provider()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(Request(), Key());
+
+        Assert.Equal("11111111-2222-4333-8444-555555555555", client.CreatedIdempotencyKey);
+    }
+
+    [Fact]
+    public async Task Stamp_uses_the_request_date_so_a_retry_sends_the_same_body()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(Request(), Key());
+
+        Assert.Equal(new DateTime(2026, 12, 7, 12, 0, 0), client.CreatedInvoice!.Date);
+    }
+
+    [Fact]
+    public async Task FindStamped_returns_the_invoice_that_matches_recipient_total_and_dates()
+    {
+        var client = new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice>
+                {
+                    Items =
+                    [
+                        new Invoice
+                        {
+                            Id = "invoice-1",
+                            Uuid = "UUID-OTHER",
+                            Number = "F-1",
+                            Total = 99m,
+                            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                        },
+                        new Invoice
+                        {
+                            Id = "invoice-2",
+                            Uuid = "UUID-MATCH",
+                            Number = "F-2",
+                            Total = 116m,
+                            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                        },
+                    ],
+                },
+            },
+        };
+        var provider = Provider(client);
+
+        var result = await provider.FindStampedAsync(new StampLookupCriteria(
+            "XAXX010101000",
+            116m,
+            new DateTime(2026, 12, 7, 10, 0, 0),
+            new DateTime(2026, 12, 7, 12, 0, 0)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("UUID-MATCH", result.Value!.Uuid);
+        Assert.Equal("F-2", result.Value.Folio);
+        Assert.Equal("invoice-2", result.Value.ProviderInvoiceId);
+        Assert.Equal("XAXX010101000", client.RequestedFilters!.RecipientTin);
+        Assert.Equal(new DateTime(2026, 12, 7, 10, 0, 0), client.RequestedFilters.From);
+        Assert.Equal(new DateTime(2026, 12, 7, 12, 0, 0), client.RequestedFilters.To);
+    }
+
+    [Fact]
+    public async Task FindStamped_returns_null_when_no_invoice_matches()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice> { Items = [] },
+            },
+        });
+
+        var result = await provider.FindStampedAsync(new StampLookupCriteria(
+            "XAXX010101000",
+            116m,
+            new DateTime(2026, 12, 7, 10, 0, 0),
+            new DateTime(2026, 12, 7, 12, 0, 0)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task A_lookup_failure_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            ListResponse = Failure<PagedList<Invoice>>(503, "Service Unavailable"),
+        });
+
+        var result = await provider.FindStampedAsync(new StampLookupCriteria(
+            "XAXX010101000",
+            116m,
+            new DateTime(2026, 12, 7, 10, 0, 0),
+            new DateTime(2026, 12, 7, 12, 0, 0)));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("No se pudo buscar la factura", Assert.Single(result.Errors).Message);
     }
 
     [Fact]
@@ -75,7 +194,7 @@ public class FiscalapiStampProviderTests
             CreateResponse = Failure<Invoice>(400, message),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Rejected, result.Status);
         Assert.Contains("El Proveedor de timbrado rechazó la factura", result.Message);
@@ -91,7 +210,7 @@ public class FiscalapiStampProviderTests
             CreateResponse = Failure<Invoice>(400, "Error processing server response"),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Rejected, result.Status);
         Assert.Contains("El Proveedor de timbrado rechazó la factura", result.Message);
@@ -106,7 +225,7 @@ public class FiscalapiStampProviderTests
             CreateResponse = Failure<Invoice>(401, "Unauthorized"),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Rejected, result.Status);
         Assert.Contains("API key", result.Message);
@@ -120,7 +239,7 @@ public class FiscalapiStampProviderTests
             CreateResponse = Failure<Invoice>(503, "Service Unavailable"),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Uncertain, result.Status);
         Assert.Contains("pudo haberse timbrado", result.Message);
@@ -134,7 +253,7 @@ public class FiscalapiStampProviderTests
             CreateException = new HttpRequestException("La conexión se cortó."),
         });
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Uncertain, result.Status);
         Assert.Contains("pudo haberse timbrado", result.Message);
@@ -148,7 +267,7 @@ public class FiscalapiStampProviderTests
             new FiscalapiOptions { Environment = "Test", ApiKey = string.Empty },
             client);
 
-        var result = await provider.StampAsync(Request());
+        var result = await provider.StampAsync(Request(), Key());
 
         Assert.Equal(StampStatus.Rejected, result.Status);
         Assert.Contains("Falta configurar Fiscalapi", result.Message);
@@ -164,7 +283,7 @@ public class FiscalapiStampProviderTests
         };
         var provider = Provider(client);
 
-        await provider.StampAsync(Request(taxRate: 0m));
+        await provider.StampAsync(Request(taxRate: 0m), Key());
 
         var item = Assert.Single(client.CreatedInvoice!.Items!);
         Assert.Equal("01", item.TaxObjectCode);
@@ -244,6 +363,8 @@ public class FiscalapiStampProviderTests
             },
             client);
 
+    private static Guid Key() => Guid.Parse("11111111-2222-4333-8444-555555555555");
+
     private static StampRequest Request(decimal taxRate = 0.16m) => new(
         EmisorRfc: "ABC120101AB1",
         EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",
@@ -261,7 +382,8 @@ public class FiscalapiStampProviderTests
         Concepts:
         [
             new StampRequestConcept("01010101", "H87", "Martillo", 2m, 100m, taxRate, "Pieza"),
-        ]);
+        ],
+        IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0));
 
     private static ApiResponse<Invoice> StampedResponse(string uuid, string folio, string id) => new()
     {
@@ -289,9 +411,15 @@ public class FiscalapiStampProviderTests
     {
         public Invoice? CreatedInvoice { get; private set; }
 
+        public string? CreatedIdempotencyKey { get; private set; }
+
         public ApiResponse<Invoice> CreateResponse { get; set; } = new() { Succeeded = false };
 
         public Exception? CreateException { get; set; }
+
+        public InvoiceListFilters? RequestedFilters { get; private set; }
+
+        public ApiResponse<PagedList<Invoice>> ListResponse { get; set; } = new() { Succeeded = false };
 
         public string? RequestedXmlInvoiceId { get; private set; }
 
@@ -301,7 +429,7 @@ public class FiscalapiStampProviderTests
 
         public ApiResponse<FileResponse> PdfResponse { get; set; } = new() { Succeeded = false };
 
-        public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice)
+        public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice, string idempotencyKey)
         {
             if (CreateException is not null)
             {
@@ -309,7 +437,14 @@ public class FiscalapiStampProviderTests
             }
 
             CreatedInvoice = invoice;
+            CreatedIdempotencyKey = idempotencyKey;
             return Task.FromResult(CreateResponse);
+        }
+
+        public Task<ApiResponse<PagedList<Invoice>>> GetListAsync(InvoiceListFilters filters)
+        {
+            RequestedFilters = filters;
+            return Task.FromResult(ListResponse);
         }
 
         public Task<ApiResponse<FileResponse>> GetXmlAsync(string invoiceId)

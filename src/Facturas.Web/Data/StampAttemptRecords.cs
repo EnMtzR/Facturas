@@ -1,0 +1,31 @@
+using Facturas.Domain.Facturacion;
+
+namespace Facturas.Web.Data;
+
+/// <summary>
+/// Registro persistido de un Intento de timbrado. La lógica vive en el dominio.
+/// </summary>
+public sealed class StampAttemptRecord
+{
+    public int Id { get; set; }
+
+    public int DraftInvoiceRecordId { get; set; }
+
+    public Guid IdempotencyKey { get; set; }
+
+    public string RequestBody { get; set; } = string.Empty;
+
+    public DateTime CreatedAt { get; set; }
+
+    public StampAttemptStatus Status { get; set; }
+
+    public DateTime? ResolvedAt { get; set; }
+
+    public string? Uuid { get; set; }
+
+    public string? Folio { get; set; }
+
+    public string? ProviderInvoiceId { get; set; }
+
+    public string? Message { get; set; }
+}

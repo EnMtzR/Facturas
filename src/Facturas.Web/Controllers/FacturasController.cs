@@ -18,6 +18,7 @@ public class FacturasController(
     IProductoRepository productoRepository,
     IEmisorRepository emisorRepository,
     IStampProvider stampProvider,
+    InvoiceStamper invoiceStamper,
     CfdiImportService cfdiImportService) : Controller
 {
     [HttpGet]
@@ -99,6 +100,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         if (!draft.IsFromCfdi)
         {
             TempData["Error"] = "Solo los borradores de origen XML se pueden recargar desde un CFDI.";
@@ -133,6 +139,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         if (!applyFactor)
         {
             TempData["Error"] = "Marca la casilla para aplicar el Factor.";
@@ -162,6 +173,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         if (clienteId is null || await clienteRepository.GetAsync(clienteId.Value, cancellationToken) is null)
         {
             TempData["Error"] = "Selecciona un Cliente válido.";
@@ -184,6 +200,11 @@ public class FacturasController(
         if (draft is null)
         {
             return NotFound();
+        }
+
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
         }
 
         var producto = await productoRepository.GetAsync(line.ProductoId, cancellationToken);
@@ -232,6 +253,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         var line = draft.Concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
         if (line is null)
         {
@@ -268,6 +294,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         draft.RemoveConcept(conceptId);
         await draftRepository.SaveAsync(draft, cancellationToken);
         return RedirectToAction(nameof(Edit), new { id });
@@ -281,6 +312,11 @@ public class FacturasController(
         if (draft is null)
         {
             return NotFound();
+        }
+
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
         }
 
         foreach (var blocker in draft.GetStampBlockers())
@@ -307,37 +343,36 @@ public class FacturasController(
             return await EditViewAsync(id, search: null, cancellationToken);
         }
 
-        var request = BuildStampRequest(draft, emisor!, cliente!);
-        var stamp = await stampProvider.StampAsync(request, cancellationToken);
-        if (stamp.Status != StampStatus.Stamped)
+        var request = BuildStampRequest(draft, emisor!, cliente!, DateTime.Now);
+        var outcome = await invoiceStamper.StampAsync(draft, cliente!, request, request.IssuedAt, cancellationToken);
+        return RedirectToStampOutcome(outcome, id, isVerification: false);
+    }
+
+    /// <summary>
+    /// Verifica un resultado incierto: reintenta con la llave original y, si la llave expiró,
+    /// busca la factura timbrada. No crea llaves nuevas ni vuelve a timbrar a ciegas.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Verify(int id, CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
         {
-            TempData["Error"] = stamp.Status switch
-            {
-                StampStatus.Rejected => stamp.Message
-                    ?? "El Proveedor de timbrado rechazó la factura. El borrador se conserva para corregirlo.",
-                StampStatus.Uncertain =>
-                    "El timbrado quedó en duda: la factura pudo haberse timbrado. No vuelvas a timbrar hasta verificar el resultado con el Proveedor de timbrado.",
-                _ => "El timbrado no fue exitoso. El borrador se conserva.",
-            };
+            return NotFound();
+        }
+
+        var cliente = draft.ClienteId is int clienteId
+            ? await clienteRepository.GetAsync(clienteId, cancellationToken)
+            : null;
+        if (cliente is null)
+        {
+            TempData["Error"] = "El Cliente del borrador ya no existe; no se puede verificar el timbrado.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        var issued = IssuedInvoice.Create(draft, cliente!, stamp, DateTime.Now);
-        if (!issued.IsSuccess)
-        {
-            foreach (var error in issued.Errors)
-            {
-                ModelState.AddModelError(string.Empty, error.Message);
-            }
-
-            return await EditViewAsync(id, search: null, cancellationToken);
-        }
-
-        await issuedInvoiceRepository.AddAsync(issued.Value!, cancellationToken);
-        await draftRepository.DeleteAsync(draft.Id, cancellationToken);
-
-        TempData["Success"] = "La factura se timbró correctamente.";
-        return RedirectToAction(nameof(Issued), new { id = issued.Value!.Id });
+        var outcome = await invoiceStamper.VerifyAsync(draft, cliente, DateTime.Now, cancellationToken);
+        return RedirectToStampOutcome(outcome, id, isVerification: true);
     }
 
     [HttpGet]
@@ -396,6 +431,44 @@ public class FacturasController(
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
         TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
 
+    /// <summary>
+    /// Ninguna acción de edición puede tocar un borrador con un timbrado en duda.
+    /// </summary>
+    private bool BlockIfUncertain(DraftInvoice draft)
+    {
+        if (!draft.IsStampUncertain)
+        {
+            return false;
+        }
+
+        TempData["Error"] = StampMessages.Locked;
+        return true;
+    }
+
+    private IActionResult RedirectToStampOutcome(StampOutcome outcome, int draftId, bool isVerification)
+    {
+        if (outcome.Status == StampOutcomeStatus.Stamped && outcome.Invoice is not null)
+        {
+            TempData["Success"] = outcome.Message;
+            return RedirectToAction(nameof(Issued), new { id = outcome.Invoice.Id });
+        }
+
+        if (isVerification && outcome.Status == StampOutcomeStatus.Rejected)
+        {
+            TempData["Success"] = outcome.Message;
+            return RedirectToAction(nameof(Edit), new { id = draftId });
+        }
+
+        // El panel de resultado incierto ya explica qué pasó; no se duplica el aviso.
+        if (outcome.Status == StampOutcomeStatus.Uncertain && outcome.Message == StampMessages.Uncertain)
+        {
+            return RedirectToAction(nameof(Edit), new { id = draftId });
+        }
+
+        TempData["Error"] = outcome.Message;
+        return RedirectToAction(nameof(Edit), new { id = draftId });
+    }
+
     private static string FormatFactor(decimal? factor) =>
         factor?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -432,7 +505,7 @@ public class FacturasController(
         return $"{loadedText} {retiredText}: {retiredDetail}.";
     }
 
-    private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente) => new(
+    private static StampRequest BuildStampRequest(DraftInvoice draft, Emisor emisor, Cliente cliente, DateTime issuedAt) => new(
         emisor.Rfc,
         emisor.LegalName,
         emisor.RegimenFiscal,
@@ -455,5 +528,6 @@ public class FacturasController(
                 concept.UnitValue,
                 concept.TaxRate,
                 concept.Unit))
-            .ToList());
+            .ToList(),
+        issuedAt);
 }

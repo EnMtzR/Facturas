@@ -13,7 +13,11 @@ namespace Facturas.Web.Timbrado;
 /// </summary>
 public sealed class SdkFiscalapiInvoiceClient(IInvoiceService invoices) : IFiscalapiInvoiceClient
 {
-    public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice) => invoices.CreateAsync(invoice);
+    public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice, string idempotencyKey) =>
+        invoices.CreateAsync(invoice, idempotencyKey);
+
+    public Task<ApiResponse<PagedList<Invoice>>> GetListAsync(InvoiceListFilters filters) =>
+        invoices.GetListAsync(filters);
 
     public Task<ApiResponse<FileResponse>> GetXmlAsync(string invoiceId) => invoices.GetXmlAsync(invoiceId);
 

@@ -19,6 +19,11 @@ public sealed class DraftInvoiceRecord
 
     public bool IsFactorApplied { get; set; }
 
+    /// <summary>
+    /// El timbrado quedó en duda y nadie lo verificó: el borrador está bloqueado.
+    /// </summary>
+    public bool IsStampUncertain { get; set; }
+
     public List<DraftConceptRecord> Concepts { get; set; } = [];
 }
 

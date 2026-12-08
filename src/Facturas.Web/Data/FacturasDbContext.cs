@@ -21,6 +21,8 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
 
     public DbSet<DraftConceptRecord> DraftConcepts => Set<DraftConceptRecord>();
 
+    public DbSet<StampAttemptRecord> StampAttempts => Set<StampAttemptRecord>();
+
     public DbSet<IssuedInvoice> IssuedInvoices => Set<IssuedInvoice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -67,6 +69,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.Property(d => d.Origin).IsRequired();
         draft.Property(d => d.FactorValue).HasPrecision(18, 6);
         draft.Property(d => d.IsFactorApplied).IsRequired();
+        draft.Property(d => d.IsStampUncertain).IsRequired();
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)
@@ -83,6 +86,27 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         concept.Property(c => c.UnitValue).HasPrecision(18, 6);
         concept.Property(c => c.OriginalUnitValue).HasPrecision(18, 6);
         concept.Property(c => c.TaxRate).HasPrecision(5, 4);
+
+        var attempt = modelBuilder.Entity<StampAttemptRecord>();
+        attempt.ToTable("IntentosDeTimbrado");
+        attempt.HasKey(a => a.Id);
+        attempt.HasIndex(a => a.IdempotencyKey).IsUnique();
+        // Solo puede haber un intento sin resolver por borrador: ni un doble clic ni una
+        // carrera pueden abrir dos llaves para la misma factura.
+        attempt.HasIndex(a => a.DraftInvoiceRecordId)
+            .IsUnique()
+            .HasFilter("\"Status\" IN (0, 3)");
+        attempt.Property(a => a.CreatedAt).IsRequired();
+        attempt.Property(a => a.RequestBody).IsRequired();
+        attempt.Property(a => a.Status).IsRequired();
+        attempt.Property(a => a.Uuid).HasMaxLength(36);
+        attempt.Property(a => a.Folio).HasMaxLength(40);
+        attempt.Property(a => a.ProviderInvoiceId).HasMaxLength(64);
+        attempt.Property(a => a.Message).HasMaxLength(2000);
+        attempt.HasOne<DraftInvoiceRecord>()
+            .WithMany()
+            .HasForeignKey(a => a.DraftInvoiceRecordId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         var issued = modelBuilder.Entity<IssuedInvoice>();
         issued.ToTable("FacturasEmitidas");

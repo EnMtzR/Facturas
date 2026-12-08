@@ -50,6 +50,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.Origin = draft.Origin;
         record.FactorValue = draft.FactorValue;
         record.IsFactorApplied = draft.IsFactorApplied;
+        record.IsStampUncertain = draft.IsStampUncertain;
 
         foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
@@ -104,6 +105,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.Origin,
         record.FactorValue,
         record.IsFactorApplied,
+        record.IsStampUncertain,
         record.Concepts
             .OrderBy(line => line.Position)
             .ThenBy(line => line.Id)

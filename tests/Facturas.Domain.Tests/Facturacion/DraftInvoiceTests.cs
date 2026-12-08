@@ -136,6 +136,28 @@ public class DraftInvoiceTests
         Assert.Empty(draft.GetStampBlockers());
     }
 
+    [Fact]
+    public void An_uncertain_draft_rejects_edits_until_the_result_is_verified()
+    {
+        var draft = DraftInvoice.Create(CreatedAt);
+        draft.SetCliente(7);
+        var concept = draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m)).Value!;
+        draft.MarkStampUncertain();
+
+        Assert.False(draft.SetCliente(8));
+        Assert.Contains(
+            nameof(DraftInvoice.IsStampUncertain),
+            draft.AddConcept(new DraftConceptData("01010101", "H87", "Clavo", 1m, 10m, 0.16m)).Errors.Select(error => error.Field));
+        Assert.Contains(
+            nameof(DraftInvoice.IsStampUncertain),
+            draft.UpdateConcept(concept.Id, new DraftConceptData("01010101", "H87", "Martillo", 2m, 100m, 0.16m))
+                .Select(error => error.Field));
+        Assert.False(draft.RemoveConcept(concept.Id));
+        Assert.Contains(
+            draft.GetStampBlockers(),
+            error => error.Field == nameof(DraftInvoice.IsStampUncertain));
+    }
+
     [Theory]
     [InlineData("", "H87", "Martillo", 1, 100, "La clave de producto SAT es obligatoria.")]
     [InlineData("ABC", "H87", "Martillo", 1, 100, "La clave de producto SAT debe tener 8 dígitos.")]

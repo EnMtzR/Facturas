@@ -1,0 +1,127 @@
+namespace Facturas.Domain.Facturacion;
+
+/// <summary>
+/// Estado de un Intento de timbrado. Mientras no esté resuelto, la Factura no se puede
+/// volver a timbrar ni editar.
+/// </summary>
+public enum StampAttemptStatus
+{
+    /// <summary>Persistido antes de enviar; el proceso pudo morir antes de recibir la respuesta.</summary>
+    Pending = 0,
+
+    /// <summary>El Proveedor de timbrado confirmó la Factura con UUID y folio.</summary>
+    Stamped = 1,
+
+    /// <summary>El Proveedor de timbrado rechazó la Factura; no se timbró nada.</summary>
+    Rejected = 2,
+
+    /// <summary>No se pudo saber qué pasó con el timbrado.</summary>
+    Uncertain = 3,
+}
+
+/// <summary>
+/// Intento de timbrado persistido antes de enviar. Guarda la llave de idempotencia y el
+/// cuerpo exacto de la petición para que ningún reintento use datos distintos.
+/// </summary>
+public sealed class StampAttempt
+{
+    public int Id { get; private set; }
+
+    public int DraftInvoiceId { get; private set; }
+
+    /// <summary>Llave UUID v4 del intento. Nunca cambia mientras el intento siga sin resolverse.</summary>
+    public Guid IdempotencyKey { get; private set; }
+
+    /// <summary>Cuerpo exacto de la petición, serializado. Se reenvía tal cual en cada reintento.</summary>
+    public string RequestBody { get; private set; } = string.Empty;
+
+    public DateTime CreatedAt { get; private set; }
+
+    public StampAttemptStatus Status { get; private set; }
+
+    public DateTime? ResolvedAt { get; private set; }
+
+    public string? Uuid { get; private set; }
+
+    public string? Folio { get; private set; }
+
+    public string? ProviderInvoiceId { get; private set; }
+
+    public string? Message { get; private set; }
+
+    public bool IsResolved => Status is StampAttemptStatus.Stamped or StampAttemptStatus.Rejected;
+
+    private StampAttempt()
+    {
+    }
+
+    /// <summary>
+    /// Abre un Intento de timbrado nuevo. La llave la genera el llamador (UUID v4), para que
+    /// el servicio pueda garantizar que solo se crea cuando no hay un intento sin resolver.
+    /// </summary>
+    public static StampAttempt Start(
+        int draftInvoiceId,
+        Guid idempotencyKey,
+        string requestBody,
+        DateTime createdAt) => new()
+        {
+            DraftInvoiceId = draftInvoiceId,
+            IdempotencyKey = idempotencyKey,
+            RequestBody = requestBody,
+            CreatedAt = createdAt,
+            Status = StampAttemptStatus.Pending,
+        };
+
+    public static StampAttempt Restore(
+        int id,
+        int draftInvoiceId,
+        Guid idempotencyKey,
+        string requestBody,
+        DateTime createdAt,
+        StampAttemptStatus status,
+        DateTime? resolvedAt,
+        string? uuid,
+        string? folio,
+        string? providerInvoiceId,
+        string? message) => new()
+        {
+            Id = id,
+            DraftInvoiceId = draftInvoiceId,
+            IdempotencyKey = idempotencyKey,
+            RequestBody = requestBody,
+            CreatedAt = createdAt,
+            Status = status,
+            ResolvedAt = resolvedAt,
+            Uuid = uuid,
+            Folio = folio,
+            ProviderInvoiceId = providerInvoiceId,
+            Message = message,
+        };
+
+    public void MarkStamped(string uuid, string folio, string? providerInvoiceId, DateTime resolvedAt)
+    {
+        Status = StampAttemptStatus.Stamped;
+        Uuid = uuid;
+        Folio = folio;
+        ProviderInvoiceId = providerInvoiceId;
+        Message = null;
+        ResolvedAt = resolvedAt;
+    }
+
+    public void MarkRejected(string message, DateTime resolvedAt)
+    {
+        Status = StampAttemptStatus.Rejected;
+        Message = message;
+        ResolvedAt = resolvedAt;
+    }
+
+    /// <summary>
+    /// El intento sigue sin resolverse: la Factura queda bloqueada hasta que alguien verifique.
+    /// </summary>
+    public void MarkUncertain(string message)
+    {
+        Status = StampAttemptStatus.Uncertain;
+        Message = message;
+        ResolvedAt = null;
+    }
+}
