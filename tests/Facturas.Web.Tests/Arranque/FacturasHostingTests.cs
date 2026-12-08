@@ -1,5 +1,4 @@
 using Facturas.Web.Hosting;
-using Microsoft.Extensions.Configuration;
 
 namespace Facturas.Web.Tests.Arranque;
 
@@ -8,7 +7,7 @@ public sealed class FacturasHostingTests
     [Fact]
     public void Default_url_listens_only_on_the_local_machine()
     {
-        var url = FacturasHosting.ResolveUrl(BuildConfiguration());
+        var url = FacturasHosting.ResolveUrl(TestConfiguration.Build());
 
         Assert.Equal("http://localhost:5049", url);
     }
@@ -20,7 +19,7 @@ public sealed class FacturasHostingTests
     [InlineData("http://[::1]:6003")]
     public void Keeps_a_configured_loopback_url(string configured)
     {
-        var configuration = BuildConfiguration(("Facturas:Url", configured));
+        var configuration = TestConfiguration.Build((FacturasHosting.UrlConfigurationKey, configured));
 
         Assert.Equal(configured, FacturasHosting.ResolveUrl(configuration));
     }
@@ -33,13 +32,8 @@ public sealed class FacturasHostingTests
     [InlineData("http://localhost.ejemplo.com:5049")]
     public void Rejects_a_url_that_exposes_the_application_to_the_network(string configured)
     {
-        var configuration = BuildConfiguration(("Facturas:Url", configured));
+        var configuration = TestConfiguration.Build((FacturasHosting.UrlConfigurationKey, configured));
 
         Assert.Equal(FacturasHosting.DefaultUrl, FacturasHosting.ResolveUrl(configuration));
     }
-
-    private static IConfiguration BuildConfiguration(params (string Key, string Value)[] settings) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.ToDictionary(setting => setting.Key, setting => (string?)setting.Value))
-            .Build();
 }

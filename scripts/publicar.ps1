@@ -21,8 +21,16 @@ if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repositoryRoot "dist\Facturas"
 }
 
-if (Test-Path $OutputDirectory) {
-    Remove-Item $OutputDirectory -Recurse -Force
+$outputFullPath = [System.IO.Path]::GetFullPath($OutputDirectory)
+$repositoryFullPath = [System.IO.Path]::GetFullPath($repositoryRoot)
+$driveRoot = [System.IO.Path]::GetPathRoot($outputFullPath)
+
+if ($outputFullPath -eq $repositoryFullPath -or $outputFullPath -eq $driveRoot) {
+    throw "La carpeta de salida no puede ser la raíz del repositorio ni la raíz de una unidad: $outputFullPath"
+}
+
+if (Test-Path $outputFullPath) {
+    Remove-Item $outputFullPath -Recurse -Force
 }
 
 dotnet publish $project `
@@ -31,12 +39,12 @@ dotnet publish $project `
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    --output $OutputDirectory
+    --output $outputFullPath
 
 if ($LASTEXITCODE -ne 0) {
     throw "La publicación falló con el código $LASTEXITCODE."
 }
 
 Write-Host ""
-Write-Host "Publicación lista en $OutputDirectory"
+Write-Host "Publicación lista en $outputFullPath"
 Write-Host "Ejecuta scripts\instalar.ps1 o copia la carpeta a la PC y corre el instalar.ps1 que va dentro."

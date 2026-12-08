@@ -1,5 +1,4 @@
 using Facturas.Web.Hosting;
-using Microsoft.Extensions.Configuration;
 
 namespace Facturas.Web.Tests.Arranque;
 
@@ -8,7 +7,7 @@ public sealed class FacturasStorageTests
     [Fact]
     public void Data_directory_defaults_to_local_app_data_facturas()
     {
-        var configuration = BuildConfiguration();
+        var configuration = TestConfiguration.Build();
 
         var directory = FacturasStorage.ResolveDataDirectory(configuration);
 
@@ -22,7 +21,7 @@ public sealed class FacturasStorageTests
     {
         var directory = NewTemporaryDirectory();
 
-        var configuration = BuildConfiguration(("Facturas:DataDirectory", directory));
+        var configuration = TestConfiguration.Build((FacturasStorage.ConfigurationKey, directory));
 
         Assert.Equal(Path.GetFullPath(directory), FacturasStorage.ResolveDataDirectory(configuration));
     }
@@ -32,10 +31,10 @@ public sealed class FacturasStorageTests
     {
         var directory = NewTemporaryDirectory();
 
-        var configuration = BuildConfiguration(("Facturas:DataDirectory", directory));
+        var configuration = TestConfiguration.Build((FacturasStorage.ConfigurationKey, directory));
 
         Assert.Equal(
-            Path.Combine(Path.GetFullPath(directory), "facturas.db"),
+            Path.Combine(Path.GetFullPath(directory), FacturasStorage.DatabaseFileName),
             FacturasStorage.ResolveDatabasePath(configuration));
     }
 
@@ -46,23 +45,18 @@ public sealed class FacturasStorageTests
         var directory = Path.Combine(parent, "Facturas");
         try
         {
-            var configuration = BuildConfiguration(("Facturas:DataDirectory", directory));
+            var configuration = TestConfiguration.Build((FacturasStorage.ConfigurationKey, directory));
 
             var connectionString = FacturasStorage.EnsureDatabaseLocation(configuration);
 
             Assert.True(Directory.Exists(directory));
-            Assert.Contains(Path.Combine(directory, "facturas.db"), connectionString);
+            Assert.Contains(Path.Combine(directory, FacturasStorage.DatabaseFileName), connectionString);
         }
         finally
         {
             DeleteDirectory(parent);
         }
     }
-
-    private static IConfiguration BuildConfiguration(params (string Key, string Value)[] settings) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection(settings.ToDictionary(setting => setting.Key, setting => (string?)setting.Value))
-            .Build();
 
     private static string NewTemporaryDirectory() =>
         Path.Combine(Path.GetTempPath(), $"facturas-datos-{Guid.NewGuid():N}");

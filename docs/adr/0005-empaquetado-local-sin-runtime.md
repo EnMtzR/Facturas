@@ -6,7 +6,7 @@ Decisiones:
 
 1. **Publicación self-contained `win-x64` en un solo archivo** con `scripts/publicar.ps1`. El ejecutable incluye el runtime; la PC destino no instala nada. La extracción de las librerías nativas de SQLite se hace a la carpeta temporal del usuario.
 2. **Acceso directo en el escritorio** creado por `scripts/instalar.ps1`. Apunta a `Facturas.Web.exe` con el argumento `--abrir-navegador` y directorio de trabajo en la carpeta de instalación. La aplicación abre el navegador en `http://localhost:5049` cuando ya está escuchando.
-3. **Solo loopback.** `FacturasHosting.ResolveUrl` acepta únicamente direcciones cuyo host sea local (`localhost`, `127.0.0.1`, `::1`); cualquier otra configuración cae al valor por omisión. La base de facturación no queda expuesta a la red local.
+3. **Solo loopback.** `FacturasHosting.ResolveUrl` acepta únicamente direcciones cuyo host sea local (`localhost`, cualquier `127.0.0.0/8`, `::1`); cualquier otra configuración cae al valor por omisión. La base de facturación no queda expuesta a la red local.
 4. **Sin permisos de administrador.** La aplicación se instala en `%LOCALAPPDATA%\Facturas\App` y la base vive en `%LOCALAPPDATA%\Facturas\facturas.db`. Nadie más en la PC la ve, y el respaldo es copiar ese archivo.
 5. **La configuración de Fiscalapi sigue siendo de la máquina.** Las credenciales se leen de variables de entorno o de user-secrets; el paquete publicado no las incluye.
 

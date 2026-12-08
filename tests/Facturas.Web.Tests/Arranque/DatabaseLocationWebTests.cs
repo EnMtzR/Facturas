@@ -35,7 +35,7 @@ public sealed class DatabaseLocationWebTests
             SqliteConnection.ClearAllPools();
 
             Assert.True(
-                File.Exists(Path.Combine(dataDirectory, "facturas.db")),
+                File.Exists(Path.Combine(dataDirectory, FacturasStorage.DatabaseFileName)),
                 $"La base debía crearse en {dataDirectory}.");
         }
         finally

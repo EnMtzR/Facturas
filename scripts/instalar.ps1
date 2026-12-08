@@ -56,6 +56,7 @@ if (-not $NoShortcut) {
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $executable
+    # Debe coincidir con BrowserLauncher.OpenFlag en src/Facturas.Web/Hosting/BrowserLauncher.cs.
     $shortcut.Arguments = "--abrir-navegador"
     $shortcut.WorkingDirectory = $InstallDirectory
     $shortcut.IconLocation = "$executable,0"
