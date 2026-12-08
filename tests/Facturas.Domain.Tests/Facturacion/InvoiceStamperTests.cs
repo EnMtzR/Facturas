@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Facturas.Domain;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Facturacion;
@@ -115,7 +116,7 @@ public class InvoiceStamperTests
         Assert.Equal(3, scenario.Provider.Calls.Count);
         Assert.All(scenario.Provider.Calls, call => Assert.Equal(originalKey, call.Key));
         var lookup = Assert.Single(scenario.Provider.Lookups);
-        Assert.Equal("XAXX010101000", lookup.RecipientRfc);
+        Assert.Equal("XAXX010101000", lookup.ReceptorRfc);
         Assert.Equal(116m, lookup.Total);
         Assert.True(lookup.From < lookup.To);
         Assert.False(scenario.Draft.IsStampUncertain);
@@ -189,6 +190,70 @@ public class InvoiceStamperTests
         Assert.True(scenario.Drafts.Deleted);
     }
 
+    [Fact]
+    public async Task A_successful_stamp_is_persisted_as_a_resolved_attempt()
+    {
+        var scenario = new Scenario();
+        scenario.Provider.ThenStamped("UUID-1", "F-1", "provider-1");
+
+        await scenario.StampAsync();
+
+        var attempt = Assert.Single(scenario.Attempts.All);
+        Assert.True(attempt.IsResolved);
+        Assert.Equal(StampAttemptStatus.Stamped, attempt.Status);
+        Assert.Equal("UUID-1", attempt.Uuid);
+        Assert.Equal("F-1", attempt.Folio);
+    }
+
+    [Fact]
+    public async Task Verification_recovers_a_stamped_attempt_left_behind_by_a_restart()
+    {
+        var scenario = new Scenario();
+        scenario.Attempts.All.Add(scenario.ResolvedAttempt(StampAttemptStatus.Stamped));
+        scenario.Draft.MarkStampUncertain();
+
+        var outcome = await scenario.VerifyAsync();
+
+        Assert.Equal(StampOutcomeStatus.Stamped, outcome.Status);
+        Assert.Equal("UUID-LEFT", outcome.Invoice!.Uuid);
+        Assert.Empty(scenario.Provider.Calls);
+        Assert.False(scenario.Draft.IsStampUncertain);
+        Assert.True(scenario.Drafts.Deleted);
+    }
+
+    [Fact]
+    public async Task Verification_recovers_a_rejected_attempt_left_behind_by_a_restart()
+    {
+        var scenario = new Scenario();
+        scenario.Attempts.All.Add(scenario.ResolvedAttempt(StampAttemptStatus.Rejected));
+        scenario.Draft.MarkStampUncertain();
+
+        var outcome = await scenario.VerifyAsync();
+
+        Assert.Equal(StampOutcomeStatus.Rejected, outcome.Status);
+        Assert.Equal(StampMessages.PreviousRejectionRecovered, outcome.Message);
+        Assert.False(scenario.Draft.IsStampUncertain);
+        Assert.Empty(scenario.Provider.Calls);
+    }
+
+    [Fact]
+    public async Task Verification_keeps_the_draft_locked_when_the_lookup_is_ambiguous()
+    {
+        var scenario = new Scenario();
+        scenario.Provider.ThenUncertain().ThenUncertain();
+        await scenario.StampAsync();
+        scenario.Provider
+            .ThenUncertain()
+            .LookupFails("Se encontraron varias facturas con los mismos datos.");
+
+        var outcome = await scenario.VerifyAsync();
+
+        Assert.Equal(StampOutcomeStatus.Uncertain, outcome.Status);
+        Assert.Equal("Se encontraron varias facturas con los mismos datos.", outcome.Message);
+        Assert.True(scenario.Draft.IsStampUncertain);
+        Assert.Empty(scenario.Issued.Invoices);
+    }
+
     private sealed class Scenario
     {
         public const int DraftId = 1;
@@ -234,6 +299,25 @@ public class InvoiceStamperTests
 
         public Task<StampOutcome> VerifyAsync() => Stamper.VerifyAsync(Draft, Cliente, Now);
 
+        public StampAttempt ResolvedAttempt(StampAttemptStatus status)
+        {
+            var body = JsonSerializer.Serialize(
+                Request(),
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            var attempt = StampAttempt.Start(DraftId, Guid.NewGuid(), body, Now);
+            switch (status)
+            {
+                case StampAttemptStatus.Stamped:
+                    attempt.MarkStamped("UUID-LEFT", "F-LEFT", "provider-left", Now);
+                    break;
+                case StampAttemptStatus.Rejected:
+                    attempt.MarkRejected(StampMessages.Rejected, Now);
+                    break;
+            }
+
+            return attempt;
+        }
+
         private static StampRequest Request() => new(
             EmisorRfc: "ABC120101AB1",
             EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",
@@ -255,7 +339,7 @@ public class InvoiceStamperTests
     private sealed class ScriptedStampProvider : IStampProvider
     {
         private readonly Queue<Func<StampRequest, Guid, StampResult>> _steps = new();
-        private StampResult? _lookupResult;
+        private Result<StampResult?> _lookupResult = Result<StampResult?>.Success(null);
 
         public StampProviderCapabilities Capabilities => StampProviderCapabilities.None;
 
@@ -291,13 +375,19 @@ public class InvoiceStamperTests
 
         public ScriptedStampProvider FoundWhenLookingUp(StampResult result)
         {
-            _lookupResult = result;
+            _lookupResult = Result<StampResult?>.Success(result);
             return this;
         }
 
         public ScriptedStampProvider FoundNothingWhenLookingUp()
         {
-            _lookupResult = null;
+            _lookupResult = Result<StampResult?>.Success(null);
+            return this;
+        }
+
+        public ScriptedStampProvider LookupFails(string message)
+        {
+            _lookupResult = Result<StampResult?>.Failure([new("Timbrado", message)]);
             return this;
         }
 
@@ -323,7 +413,7 @@ public class InvoiceStamperTests
             CancellationToken cancellationToken = default)
         {
             Lookups.Add(criteria);
-            return Task.FromResult(Result<StampResult?>.Success(_lookupResult));
+            return Task.FromResult(_lookupResult);
         }
 
         public Task<Result<StampFile>> DownloadXmlAsync(
@@ -346,6 +436,11 @@ public class InvoiceStamperTests
             int draftInvoiceId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(UnresolvedFor(draftInvoiceId));
+
+        public Task<StampAttempt?> GetLatestAsync(
+            int draftInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(All.LastOrDefault(attempt => attempt.DraftInvoiceId == draftInvoiceId));
 
         public Task AddAsync(StampAttempt attempt, CancellationToken cancellationToken = default)
         {

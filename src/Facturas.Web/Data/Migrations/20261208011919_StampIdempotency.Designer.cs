@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Facturas.Web.Data.Migrations
 {
     [DbContext(typeof(FacturasDbContext))]
-    [Migration("20261208011142_StampIdempotency")]
+    [Migration("20261208011919_StampIdempotency")]
     partial class StampIdempotency
     {
         /// <inheritdoc />
@@ -305,7 +305,7 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("DraftInvoiceRecordId")
+                    b.Property<int?>("DraftInvoiceRecordId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Folio")
@@ -363,8 +363,7 @@ namespace Facturas.Web.Data.Migrations
                     b.HasOne("Facturas.Web.Data.DraftInvoiceRecord", null)
                         .WithMany()
                         .HasForeignKey("DraftInvoiceRecordId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Facturas.Web.Data.DraftInvoiceRecord", b =>

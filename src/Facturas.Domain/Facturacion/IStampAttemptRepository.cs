@@ -11,6 +11,12 @@ public interface IStampAttemptRepository
     /// </summary>
     Task<StampAttempt?> GetUnresolvedAsync(int draftInvoiceId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Devuelve el último Intento de timbrado del borrador, resuelto o no. Sirve para recuperar
+    /// un estado que quedó a medias si la aplicación se reinició entre dos escrituras.
+    /// </summary>
+    Task<StampAttempt?> GetLatestAsync(int draftInvoiceId, CancellationToken cancellationToken = default);
+
     Task AddAsync(StampAttempt attempt, CancellationToken cancellationToken = default);
 
     Task SaveAsync(StampAttempt attempt, CancellationToken cancellationToken = default);

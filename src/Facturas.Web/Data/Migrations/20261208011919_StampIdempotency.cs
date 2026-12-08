@@ -24,7 +24,7 @@ namespace Facturas.Web.Data.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    DraftInvoiceRecordId = table.Column<int>(type: "INTEGER", nullable: false),
+                    DraftInvoiceRecordId = table.Column<int>(type: "INTEGER", nullable: true),
                     IdempotencyKey = table.Column<Guid>(type: "TEXT", nullable: false),
                     RequestBody = table.Column<string>(type: "TEXT", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
@@ -43,7 +43,7 @@ namespace Facturas.Web.Data.Migrations
                         column: x => x.DraftInvoiceRecordId,
                         principalTable: "BorradoresFactura",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateIndex(

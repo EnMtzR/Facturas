@@ -25,6 +25,9 @@ public static class StampMessages
     public const string NothingToVerify =
         "Esta factura no tiene un resultado incierto que verificar.";
 
+    public const string PreviousRejectionRecovered =
+        "El intento anterior fue rechazado: no hay una factura emitida. Ya puedes corregir el borrador y volver a timbrar.";
+
     public const string VerificationNotFound =
         "No se pudo confirmar el timbrado y no se encontró una factura timbrada con los datos de este borrador. " +
         "El borrador sigue bloqueado: no emitas otra factura. Anota la fecha y la hora y contacta a soporte de tu Proveedor de timbrado.";

@@ -25,9 +25,23 @@ public enum StampAttemptStatus
 /// </summary>
 public sealed class StampAttempt
 {
+    /// <summary>
+    /// Estados que dejan el Intento sin resolver. Centraliza la regla que usan el dominio,
+    /// la consulta de persistencia y el índice único de la base.
+    /// </summary>
+    public static readonly StampAttemptStatus[] UnresolvedStatuses =
+    [
+        StampAttemptStatus.Pending,
+        StampAttemptStatus.Uncertain,
+    ];
+
     public int Id { get; private set; }
 
-    public int DraftInvoiceId { get; private set; }
+    /// <summary>
+    /// Borrador al que pertenece el intento. Pasa a <c>null</c> si el borrador se borra al
+    /// registrar la Factura: el intento queda como bitácora de la llave y del UUID.
+    /// </summary>
+    public int? DraftInvoiceId { get; private set; }
 
     /// <summary>Llave UUID v4 del intento. Nunca cambia mientras el intento siga sin resolverse.</summary>
     public Guid IdempotencyKey { get; private set; }
@@ -49,7 +63,7 @@ public sealed class StampAttempt
 
     public string? Message { get; private set; }
 
-    public bool IsResolved => Status is StampAttemptStatus.Stamped or StampAttemptStatus.Rejected;
+    public bool IsResolved => !UnresolvedStatuses.Contains(Status);
 
     private StampAttempt()
     {
@@ -74,7 +88,7 @@ public sealed class StampAttempt
 
     public static StampAttempt Restore(
         int id,
-        int draftInvoiceId,
+        int? draftInvoiceId,
         Guid idempotencyKey,
         string requestBody,
         DateTime createdAt,

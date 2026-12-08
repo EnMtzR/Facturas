@@ -93,9 +93,12 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         attempt.HasIndex(a => a.IdempotencyKey).IsUnique();
         // Solo puede haber un intento sin resolver por borrador: ni un doble clic ni una
         // carrera pueden abrir dos llaves para la misma factura.
+        var unresolved = string.Join(
+            ", ",
+            StampAttempt.UnresolvedStatuses.Select(status => (int)status));
         attempt.HasIndex(a => a.DraftInvoiceRecordId)
             .IsUnique()
-            .HasFilter("\"Status\" IN (0, 3)");
+            .HasFilter($"\"Status\" IN ({unresolved})");
         attempt.Property(a => a.CreatedAt).IsRequired();
         attempt.Property(a => a.RequestBody).IsRequired();
         attempt.Property(a => a.Status).IsRequired();
@@ -106,7 +109,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         attempt.HasOne<DraftInvoiceRecord>()
             .WithMany()
             .HasForeignKey(a => a.DraftInvoiceRecordId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.SetNull);
 
         var issued = modelBuilder.Entity<IssuedInvoice>();
         issued.ToTable("FacturasEmitidas");

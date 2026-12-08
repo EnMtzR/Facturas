@@ -79,8 +79,8 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 Si la aplicación muestra **"resultado incierto"**, significa que la petición salió pero no volvió la respuesta. La factura **puede** haberse timbrado y consumido un timbre y un folio.
 
 1. Pulsa **Verificar resultado**. La aplicación reintenta con la misma llave de idempotencia y el mismo cuerpo, y recupera el resultado real.
-2. Si la llave ya expiró, busca la factura por el RFC del receptor, el total y la fecha.
-3. Si la encuentra, la registra en el historial y libera el borrador. Si sigue sin aparecer, **no emitas otra**. Escribe a soporte de Fiscalapi con la fecha y hora exactas, la serie, el folio y el total.
+2. Si la llave ya expiró, busca la factura por el RFC del emisor y del receptor, el total, los conceptos y la fecha. Solo la da por buena si hay una única coincidencia.
+3. Si la encuentra, la registra en el historial y libera el borrador. Si sigue sin aparecer o hay más de una candidata, **no emitas otra**. Escribe a soporte de Fiscalapi con la fecha y hora exactas, la serie, el folio y el total.
 4. Mientras el resultado sea incierto, el borrador queda bloqueado para edición y timbrado. La verificación es la única salida; solo una persona puede ejecutarla.
 
 Emitir de nuevo "porque no salió" es la forma más común de acabar con dos CFDIs vigentes por la misma venta, y la segunda hay que cancelarla ante el SAT.

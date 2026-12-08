@@ -75,7 +75,7 @@ Antes de enviar una factura a timbrar, la aplicación guarda el **Intento de tim
 
 Si el Proveedor responde con un timeout o un error 5xx, la aplicación reintenta **una vez** con la misma llave y el mismo cuerpo. Si el reintento también deja el resultado en duda, el borrador queda **bloqueado en estado incierto**: no se puede editar, recargar ni volver a timbrar. La pantalla explica que la factura pudo haberse timbrado y ofrece **Verificar resultado**.
 
-La verificación reintenta el intento con su llave original y, si la llave ya expiró, busca la factura por RFC del receptor, total y rango de fechas. Si la encuentra, la registra en el historial y libera el borrador; si no, el borrador sigue bloqueado y la aplicación pide no emitir otra factura. En ningún caso se genera una llave nueva de forma automática para una factura que ya tuvo un intento sin resolver.
+La verificación reintenta el intento con su llave original y, si la llave ya expiró, busca la factura por RFC del emisor y del receptor, total, conceptos y rango de fechas. Solo resuelve si hay exactamente una coincidencia; si hay varias, no adivina. Si la encuentra, la registra en el historial y libera el borrador; si no, el borrador sigue bloqueado y la aplicación pide no emitir otra factura. En ningún caso se genera una llave nueva de forma automática para una factura que ya tuvo un intento sin resolver.
 
 ## Pruebas
 

@@ -4,6 +4,9 @@ using Facturas.Domain;
 using Facturas.Domain.Clientes;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Timbrado;
+using Facturas.Web.Timbrado;
+using Fiscalapi.Common;
+using Fiscalapi.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -372,6 +375,35 @@ public class FacturaWebTests
     }
 
     [Fact]
+    public async Task A_persistent_500_locks_the_draft_after_one_idempotent_retry()
+    {
+        var invoiceClient = new ServerErrorInvoiceClient();
+        var provider = new FiscalapiStampProvider(
+            new FiscalapiOptions
+            {
+                Environment = "Test",
+                ApiKey = "test-key",
+                Tenant = "test-tenant",
+                IssuerPersonId = "issuer-person-1",
+            },
+            invoiceClient);
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
+
+        await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        Assert.Contains("El resultado del timbrado está en duda", html);
+        Assert.Contains("Verificar resultado", html);
+        Assert.Equal(2, invoiceClient.CreateCalls);
+    }
+
+    [Fact]
     public async Task Verification_recovers_the_stamp_with_the_same_key()
     {
         var provider = new ScriptedStampProvider()
@@ -421,7 +453,7 @@ public class FacturaWebTests
         var issued = await HtmlTest.ReadHtmlAsync(await client.GetAsync(verify.Headers.Location));
         Assert.Contains("UUID-LOOKED-UP", issued);
         var lookup = Assert.Single(provider.Lookups);
-        Assert.Equal("XAXX010101000", lookup.RecipientRfc);
+        Assert.Equal("XAXX010101000", lookup.ReceptorRfc);
         Assert.Equal(116m, lookup.Total);
     }
 
@@ -549,6 +581,31 @@ public class FacturaWebTests
             Email: "cliente@example.com")).Value!;
         await scope.ServiceProvider.GetRequiredService<IClienteRepository>().SaveAsync(cliente);
         return cliente;
+    }
+
+    private sealed class ServerErrorInvoiceClient : IFiscalapiInvoiceClient
+    {
+        public int CreateCalls { get; private set; }
+
+        public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice, string idempotencyKey)
+        {
+            CreateCalls++;
+            return Task.FromResult(new ApiResponse<Invoice>
+            {
+                Succeeded = false,
+                HttpStatusCode = 500,
+                Message = "Internal Server Error",
+            });
+        }
+
+        public Task<ApiResponse<PagedList<Invoice>>> GetListAsync(InvoiceListFilters filters) =>
+            Task.FromResult(new ApiResponse<PagedList<Invoice>> { Succeeded = false, HttpStatusCode = 500 });
+
+        public Task<ApiResponse<FileResponse>> GetXmlAsync(string invoiceId) =>
+            throw new NotSupportedException();
+
+        public Task<ApiResponse<FileResponse>> GetPdfAsync(CreatePdfRequest request) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ScriptedStampProvider : IStampProvider

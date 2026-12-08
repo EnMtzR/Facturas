@@ -9,7 +9,7 @@ public sealed class StampAttemptRecord
 {
     public int Id { get; set; }
 
-    public int DraftInvoiceRecordId { get; set; }
+    public int? DraftInvoiceRecordId { get; set; }
 
     public Guid IdempotencyKey { get; set; }
 

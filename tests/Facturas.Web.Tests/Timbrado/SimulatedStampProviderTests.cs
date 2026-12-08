@@ -65,10 +65,12 @@ public class SimulatedStampProviderTests
         var stamped = await provider.StampAsync(Request(), Guid.NewGuid());
 
         var result = await provider.FindStampedAsync(new StampLookupCriteria(
-            "XAXX010101000",
-            116m,
-            DateTime.Now.AddMinutes(-5),
-            DateTime.Now.AddMinutes(5)));
+            EmisorRfc: "ABC120101AB1",
+            ReceptorRfc: "XAXX010101000",
+            Total: 116m,
+            Concepts: [new StampRequestConcept("01010101", "H87", "Martillo", 1m, 100m, 0.16m)],
+            From: DateTime.Now.AddMinutes(-5),
+            To: DateTime.Now.AddMinutes(5)));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(stamped.Uuid, result.Value!.Uuid);

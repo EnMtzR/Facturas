@@ -13,8 +13,20 @@ public sealed class EfStampAttemptRepository(FacturasDbContext context) : IStamp
             .AsNoTracking()
             .Where(attempt =>
                 attempt.DraftInvoiceRecordId == draftInvoiceId &&
-                attempt.Status != StampAttemptStatus.Stamped &&
-                attempt.Status != StampAttemptStatus.Rejected)
+                StampAttempt.UnresolvedStatuses.Contains(attempt.Status))
+            .OrderByDescending(attempt => attempt.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return record is null ? null : ToDomain(record);
+    }
+
+    public async Task<StampAttempt?> GetLatestAsync(
+        int draftInvoiceId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await context.StampAttempts
+            .AsNoTracking()
+            .Where(attempt => attempt.DraftInvoiceRecordId == draftInvoiceId)
             .OrderByDescending(attempt => attempt.Id)
             .FirstOrDefaultAsync(cancellationToken);
 

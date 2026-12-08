@@ -34,7 +34,12 @@ public sealed class SimulatedStampProvider : IStampProvider
             var folio = $"SIM-{Interlocked.Increment(ref _folio):D6}";
             var result = StampResult.Stamped(uuid, folio, folio);
             _results[idempotencyKey] = result;
-            _stamped.Add(new SimulatedInvoice(request.ReceptorRfc, request.Total, DateTime.Now, result));
+            _stamped.Add(new SimulatedInvoice(
+                request.EmisorRfc,
+                request.ReceptorRfc,
+                request.Total,
+                DateTime.Now,
+                result));
             return Task.FromResult(result);
         }
     }
@@ -45,16 +50,22 @@ public sealed class SimulatedStampProvider : IStampProvider
     {
         lock (_gate)
         {
-            var match = _stamped
+            var candidates = _stamped
                 .Where(invoice =>
-                    string.Equals(invoice.RecipientRfc, criteria.RecipientRfc, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(invoice.EmisorRfc, criteria.EmisorRfc, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(invoice.ReceptorRfc, criteria.ReceptorRfc, StringComparison.OrdinalIgnoreCase) &&
                     Math.Abs(invoice.Total - criteria.Total) < 0.01m &&
                     invoice.StampedAt >= criteria.From &&
                     invoice.StampedAt <= criteria.To)
-                .Select(invoice => invoice.Result)
-                .FirstOrDefault();
+                .ToList();
 
-            return Task.FromResult(Result<StampResult?>.Success(match));
+            if (candidates.Count > 1)
+            {
+                return Task.FromResult(Result<StampResult?>.Failure(
+                    [new ValidationError("Timbrado", "Hay más de una factura con los mismos datos; no se puede verificar.")]));
+            }
+
+            return Task.FromResult(Result<StampResult?>.Success(candidates.SingleOrDefault()?.Result));
         }
     }
 
@@ -85,7 +96,8 @@ public sealed class SimulatedStampProvider : IStampProvider
     }
 
     private sealed record SimulatedInvoice(
-        string RecipientRfc,
+        string EmisorRfc,
+        string ReceptorRfc,
         decimal Total,
         DateTime StampedAt,
         StampResult Result);

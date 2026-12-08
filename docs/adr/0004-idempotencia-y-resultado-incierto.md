@@ -5,7 +5,7 @@ Un timeout o un 5xx al timbrar **no** significa que la factura no se emitió: Fi
 1. Antes de enviar, persiste el **Intento de timbrado** con una llave UUID v4 y el cuerpo exacto de la petición (incluida la fecha de emisión).
 2. Ante timeout o 5xx, reintenta **una vez** con la misma llave y el mismo cuerpo. Fiscalapi devuelve el resultado original si ya se timbró.
 3. Si el reintento sigue sin confirmar, bloquea el **Borrador de factura** en estado incierto: no se edita ni se vuelve a timbrar.
-4. La acción **Verificar resultado** reintenta con la llave original y, si la llave expiró (24 h), busca la factura por RFC del receptor, total y rango de fechas. Si la encuentra, la registra; si no, el borrador sigue bloqueado.
+4. La acción **Verificar resultado** reintenta con la llave original y, si la llave expiró (24 h), busca la factura por RFC del emisor y del receptor, total, conceptos y rango de fechas. Solo resuelve si hay exactamente una coincidencia; si hay varias, no adivina. Si la encuentra, la registra; si no, el borrador sigue bloqueado.
 5. Nunca se genera una llave nueva de forma automática para una factura con un intento sin resolver.
 
 ## Considered Options
@@ -17,9 +17,9 @@ Un timeout o un 5xx al timbrar **no** significa que la factura no se emitió: Fi
 
 ## Consequences
 
-- Existe una tabla de Intentos de timbrado con la llave y el cuerpo; la llave es única.
+- Existe una tabla de Intentos de timbrado con la llave y el cuerpo; la llave es única. El intento resuelto se conserva como bitácora aunque el borrador se borre.
 - El Borrador de factura guarda la bandera de resultado incierto para sobrevivir a un reinicio.
 - El estado incierto solo lo resuelve una persona: nadie más puede editar ni timbrar ese borrador.
-- La búsqueda de respaldo exige que coincidan RFC del receptor, total y fecha; si la factura no aparece, el borrador sigue bloqueado y se contacta a soporte.
-- La resolución es idempotente: si el registro de la factura ya existe por su UUID, no se duplica.
+- La búsqueda de respaldo exige que coincidan RFC del emisor y del receptor, total, conceptos y fecha, y solo resuelve cuando hay una única coincidencia; si la factura no aparece o hay ambigüedad, el borrador sigue bloqueado y se contacta a soporte.
+- La resolución es idempotente: si el registro de la factura ya existe por su UUID, no se duplica; si la aplicación se reinició a medias, el último intento guardado permite reconstruir el desenlace.
 - El cuerpo persistido incluye la fecha de emisión para que el reintento envíe exactamente la misma factura.

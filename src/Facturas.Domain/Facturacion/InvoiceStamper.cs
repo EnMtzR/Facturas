@@ -18,6 +18,12 @@ public sealed class InvoiceStamper(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    private enum StampOperation
+    {
+        Stamp,
+        Verify,
+    }
+
     /// <summary>
     /// Timbra un borrador listo. Si no se puede confirmar el resultado tras un reintento
     /// idempotente, deja el borrador bloqueado en estado incierto.
@@ -60,12 +66,12 @@ public sealed class InvoiceStamper(
             result = await SendAsync(attempt, cancellationToken);
         }
 
-        return await ApplyAsync(draft, cliente, attempt, result, now, isVerification: false, cancellationToken);
+        return await ApplyAsync(draft, cliente, attempt, result, now, StampOperation.Stamp, cancellationToken);
     }
 
     /// <summary>
     /// Verifica un resultado incierto: reintenta con la llave original y, si el proveedor aún no
-    /// confirma, busca la Factura por RFC del Receptor y rango de fechas. Nunca abre una llave nueva.
+    /// confirma, busca la Factura por Emisor, Receptor, Conceptos y fechas. Nunca abre una llave nueva.
     /// </summary>
     public async Task<StampOutcome> VerifyAsync(
         DraftInvoice draft,
@@ -76,7 +82,7 @@ public sealed class InvoiceStamper(
         var attempt = await attemptRepository.GetUnresolvedAsync(draft.Id, cancellationToken);
         if (attempt is null)
         {
-            return Blocked(StampMessages.NothingToVerify);
+            return await RecoverResolvedStateAsync(draft, cliente, cancellationToken);
         }
 
         if (!draft.IsStampUncertain)
@@ -87,10 +93,10 @@ public sealed class InvoiceStamper(
         var result = await SendAsync(attempt, cancellationToken);
         if (result.Status != StampStatus.Uncertain)
         {
-            return await ApplyAsync(draft, cliente, attempt, result, now, isVerification: true, cancellationToken);
+            return await ApplyAsync(draft, cliente, attempt, result, now, StampOperation.Verify, cancellationToken);
         }
 
-        // La llave pudo expirar: se busca la Factura ya timbrada por Receptor y fechas.
+        // La llave pudo expirar: se busca la Factura ya timbrada.
         var request = Deserialize(attempt);
         var lookup = await FindAsync(attempt, request, now, cancellationToken);
         if (lookup.IsSuccess && lookup.Value is not null)
@@ -107,34 +113,65 @@ public sealed class InvoiceStamper(
 
         var message = lookup.IsSuccess
             ? StampMessages.VerificationNotFound
-            : StampMessages.VerificationLookupFailed;
+            : lookup.Errors.FirstOrDefault()?.Message ?? StampMessages.VerificationLookupFailed;
         return await MarkUncertainAsync(attempt, message, cancellationToken);
     }
 
-    private async Task<Result<StampResult?>> FindAsync(
+    /// <summary>
+    /// Si el proceso se reinició entre dos escrituras, el borrador puede seguir bloqueado sin un
+    /// intento sin resolver. Se reconstruye el desenlace a partir del último intento guardado:
+    /// un rechazo lo desbloquea; un timbrado ya resuelto se registra. Sin bitácora, sigue bloqueado.
+    /// </summary>
+    private async Task<StampOutcome> RecoverResolvedStateAsync(
+        DraftInvoice draft,
+        Cliente cliente,
+        CancellationToken cancellationToken)
+    {
+        var latest = await attemptRepository.GetLatestAsync(draft.Id, cancellationToken);
+        switch (latest?.Status)
+        {
+            case StampAttemptStatus.Rejected:
+                draft.ClearStampUncertain();
+                await draftRepository.SaveAsync(draft, cancellationToken);
+                return new StampOutcome(
+                    StampOutcomeStatus.Rejected,
+                    null,
+                    StampMessages.PreviousRejectionRecovered);
+
+            case StampAttemptStatus.Stamped
+                when !string.IsNullOrWhiteSpace(latest.Uuid) && !string.IsNullOrWhiteSpace(latest.Folio):
+                return await ResolveStampedAsync(
+                    draft,
+                    cliente,
+                    latest,
+                    StampResult.Stamped(latest.Uuid!, latest.Folio!, latest.ProviderInvoiceId),
+                    latest.CreatedAt,
+                    StampMessages.ResolvedFromLookup,
+                    cancellationToken);
+
+            default:
+                return Blocked(StampMessages.NothingToVerify);
+        }
+    }
+
+    private Task<Result<StampResult?>> FindAsync(
         StampAttempt attempt,
         StampRequest request,
         DateTime now,
         CancellationToken cancellationToken)
     {
         var criteria = new StampLookupCriteria(
+            request.EmisorRfc,
             request.ReceptorRfc,
             request.Total,
+            request.Concepts,
             attempt.CreatedAt.AddHours(-1),
             now);
 
-        try
-        {
-            return await stampProvider.FindStampedAsync(criteria, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception) when (IsTransportFailure(exception))
-        {
-            return Result<StampResult?>.Failure([new("Timbrado", StampMessages.VerificationLookupFailed)]);
-        }
+        return GuardAsync(
+            () => stampProvider.FindStampedAsync(criteria, cancellationToken),
+            () => Result<StampResult?>.Failure([new("Timbrado", StampMessages.VerificationLookupFailed)]),
+            cancellationToken);
     }
 
     private async Task<StampOutcome> ApplyAsync(
@@ -142,8 +179,8 @@ public sealed class InvoiceStamper(
         Cliente cliente,
         StampAttempt attempt,
         StampResult result,
-        DateTime now,
-        bool isVerification,
+        DateTime resolvedAt,
+        StampOperation operation,
         CancellationToken cancellationToken) =>
         result.Status switch
         {
@@ -153,33 +190,29 @@ public sealed class InvoiceStamper(
                 attempt,
                 result,
                 attempt.CreatedAt,
-                StampMessages.Stamped,
+                operation == StampOperation.Verify
+                    ? StampMessages.ResolvedFromLookup
+                    : StampMessages.Stamped,
                 cancellationToken),
             StampStatus.Rejected => await ResolveRejectedAsync(
                 draft,
                 attempt,
-                isVerification ? StampMessages.VerifiedRejected(result.Message) : StampMessages.RejectionDetail(result.Message),
-                now,
+                operation == StampOperation.Verify
+                    ? StampMessages.VerifiedRejected(result.Message)
+                    : StampMessages.RejectionDetail(result.Message),
+                resolvedAt,
                 cancellationToken),
             _ => await MarkUncertainAsync(attempt, StampMessages.Uncertain, cancellationToken),
         };
 
-    private async Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken)
+    private Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken)
     {
         var request = Deserialize(attempt);
 
-        try
-        {
-            return await stampProvider.StampAsync(request, attempt.IdempotencyKey, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception) when (IsTransportFailure(exception))
-        {
-            return StampResult.Uncertain(StampMessages.Uncertain);
-        }
+        return GuardAsync(
+            () => stampProvider.StampAsync(request, attempt.IdempotencyKey, cancellationToken),
+            () => StampResult.Uncertain(StampMessages.Uncertain),
+            cancellationToken);
     }
 
     private async Task<StampOutcome> ResolveStampedAsync(
@@ -187,12 +220,12 @@ public sealed class InvoiceStamper(
         Cliente cliente,
         StampAttempt attempt,
         StampResult result,
-        DateTime now,
+        DateTime stampedAt,
         string message,
         CancellationToken cancellationToken)
     {
         draft.ClearStampUncertain();
-        var issued = IssuedInvoice.Create(draft, cliente, result, now);
+        var issued = IssuedInvoice.Create(draft, cliente, result, stampedAt);
         if (!issued.IsSuccess)
         {
             draft.MarkStampUncertain();
@@ -202,11 +235,11 @@ public sealed class InvoiceStamper(
                 string.Join(" ", issued.Errors.Select(error => error.Message)));
         }
 
-        attempt.MarkStamped(result.Uuid!, result.Folio!, result.ProviderInvoiceId, now);
+        attempt.MarkStamped(result.Uuid!, result.Folio!, result.ProviderInvoiceId, stampedAt);
+        await attemptRepository.SaveAsync(attempt, cancellationToken);
 
         // Si la aplicación se reinició entre registrar la Factura y borrar el borrador, el
-        // borrador sigue bloqueado y el reintento vuelve a caer aquí. Se reutiliza la Factura
-        // ya registrada en vez de duplicarla.
+        // reintento vuelve a caer aquí. Se reutiliza la Factura ya registrada, no se duplica.
         var invoice = await issuedInvoiceRepository.GetByUuidAsync(issued.Value!.Uuid, cancellationToken);
         if (invoice is null)
         {
@@ -223,10 +256,10 @@ public sealed class InvoiceStamper(
         DraftInvoice draft,
         StampAttempt attempt,
         string message,
-        DateTime now,
+        DateTime resolvedAt,
         CancellationToken cancellationToken)
     {
-        attempt.MarkRejected(message, now);
+        attempt.MarkRejected(message, resolvedAt);
         await attemptRepository.SaveAsync(attempt, cancellationToken);
 
         draft.ClearStampUncertain();
@@ -249,6 +282,25 @@ public sealed class InvoiceStamper(
     {
         draft.MarkStampUncertain();
         await draftRepository.SaveAsync(draft, cancellationToken);
+    }
+
+    private static async Task<T> GuardAsync<T>(
+        Func<Task<T>> action,
+        Func<T> onTransportFailure,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return onTransportFailure();
+        }
     }
 
     private static StampRequest Deserialize(StampAttempt attempt) =>

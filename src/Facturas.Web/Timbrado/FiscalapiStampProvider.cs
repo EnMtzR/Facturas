@@ -83,9 +83,8 @@ public sealed class FiscalapiStampProvider : IStampProvider
     }
 
     /// <summary>
-    /// Busca la Factura timbrada por RFC del Receptor y rango de fechas. Solo cuenta la que
-    /// coincide también en total: dos facturas del mismo Receptor en el mismo rango no se
-    /// pueden distinguir de otro modo.
+    /// Busca la Factura timbrada por Emisor, Receptor, total y Conceptos dentro del rango de
+    /// fechas. Solo resuelve cuando hay exactamente una coincidencia: si hay varias, no adivina.
     /// </summary>
     public async Task<Result<StampResult?>> FindStampedAsync(
         StampLookupCriteria criteria,
@@ -102,7 +101,8 @@ public sealed class FiscalapiStampProvider : IStampProvider
         {
             var response = await _invoices!.GetListAsync(new InvoiceListFilters
             {
-                RecipientTin = criteria.RecipientRfc,
+                IssuerTin = criteria.EmisorRfc,
+                RecipientTin = criteria.ReceptorRfc,
                 From = criteria.From,
                 To = criteria.To,
                 PageNumber = 1,
@@ -118,13 +118,18 @@ public sealed class FiscalapiStampProvider : IStampProvider
                     "Fiscalapi no encontró facturas con esos datos."));
             }
 
-            var match = response.Data?.Items?.FirstOrDefault(invoice =>
-                invoice.Recipient is not null &&
-                string.Equals(invoice.Recipient.Tin, criteria.RecipientRfc, StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(invoice.Uuid) &&
-                !string.IsNullOrWhiteSpace(invoice.Number) &&
-                Math.Abs(invoice.Total - criteria.Total) < 0.01m);
+            var candidates = (response.Data?.Items ?? [])
+                .Where(invoice => Matches(invoice, criteria))
+                .ToList();
 
+            if (candidates.Count > 1)
+            {
+                return LookupFailure(
+                    "Se encontraron varias facturas con los mismos datos y no se puede saber cuál corresponde. " +
+                    "No emitas otra factura: contacta a soporte de tu Proveedor de timbrado.");
+            }
+
+            var match = candidates.SingleOrDefault();
             return Result<StampResult?>.Success(match is null
                 ? null
                 : StampResult.Stamped(
@@ -150,6 +155,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
             id => _invoices!.GetXmlAsync(id),
             XmlFile,
             cancellationToken);
+
     public Task<Result<StampFile>> DownloadPdfAsync(
         string providerInvoiceId,
         CancellationToken cancellationToken = default) =>
@@ -298,8 +304,71 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private static Result<StampResult?> LookupFailure(string message) =>
         Result<StampResult?>.Failure([new ValidationError("Timbrado", message)]);
 
+    /// <summary>
+    /// Una coincidencia válida exige Emisor, Receptor, total y, cuando la lista trae los
+    /// Conceptos, la misma composición de partidas. Así no se confunde una factura recurrente
+    /// del mismo Cliente con la que se está verificando.
+    /// </summary>
+    private static bool Matches(Invoice invoice, StampLookupCriteria criteria)
+    {
+        if (invoice.Recipient is null ||
+            !string.Equals(invoice.Recipient.Tin, criteria.ReceptorRfc, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (invoice.Issuer is not null &&
+            !string.Equals(invoice.Issuer.Tin, criteria.EmisorRfc, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (Math.Abs(invoice.Total - criteria.Total) >= 0.01m ||
+            string.IsNullOrWhiteSpace(invoice.Uuid) ||
+            string.IsNullOrWhiteSpace(invoice.Number))
+        {
+            return false;
+        }
+
+        return MatchesConcepts(invoice.Items, criteria.Concepts);
+    }
+
+    private static bool MatchesConcepts(
+        IReadOnlyCollection<InvoiceItem>? items,
+        IReadOnlyList<StampRequestConcept> concepts)
+    {
+        // La lista puede no traer las partidas; en ese caso basta la coincidencia única
+        // por Emisor, Receptor, total y fechas.
+        if (items is null || items.Count == 0)
+        {
+            return true;
+        }
+
+        if (items.Count != concepts.Count)
+        {
+            return false;
+        }
+
+        var remaining = items.ToList();
+        foreach (var concept in concepts)
+        {
+            var index = remaining.FindIndex(item =>
+                string.Equals(item.ItemCode, concept.ProductSatKey, StringComparison.Ordinal) &&
+                item.Quantity == concept.Quantity &&
+                Math.Abs(item.UnitPrice - concept.UnitValue) < 0.000001m);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            remaining.RemoveAt(index);
+        }
+
+        return true;
+    }
+
     private static bool IsUncertain(int statusCode) =>
-        statusCode == 0 || statusCode == 408 || statusCode >= 500;
+        statusCode == 0 || statusCode == 408 || statusCode == 409 || statusCode == 429 || statusCode >= 500;
 
     private static bool IsTransportFailure(Exception exception) =>
         exception is HttpRequestException or TaskCanceledException or TimeoutException;

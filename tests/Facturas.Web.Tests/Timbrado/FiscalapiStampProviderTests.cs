@@ -121,7 +121,18 @@ public class FiscalapiStampProviderTests
                             Uuid = "UUID-MATCH",
                             Number = "F-2",
                             Total = 116m,
+                            Issuer = new InvoiceIssuer { Tin = "ABC120101AB1" },
                             Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                            Items =
+                            [
+                                new InvoiceItem
+                                {
+                                    ItemCode = "01010101",
+                                    Quantity = 2m,
+                                    UnitPrice = 100m,
+                                    Description = "Martillo",
+                                },
+                            ],
                         },
                     ],
                 },
@@ -129,17 +140,14 @@ public class FiscalapiStampProviderTests
         };
         var provider = Provider(client);
 
-        var result = await provider.FindStampedAsync(new StampLookupCriteria(
-            "XAXX010101000",
-            116m,
-            new DateTime(2026, 12, 7, 10, 0, 0),
-            new DateTime(2026, 12, 7, 12, 0, 0)));
+        var result = await provider.FindStampedAsync(Lookup());
 
         Assert.True(result.IsSuccess);
         Assert.Equal("UUID-MATCH", result.Value!.Uuid);
         Assert.Equal("F-2", result.Value.Folio);
         Assert.Equal("invoice-2", result.Value.ProviderInvoiceId);
-        Assert.Equal("XAXX010101000", client.RequestedFilters!.RecipientTin);
+        Assert.Equal("ABC120101AB1", client.RequestedFilters!.IssuerTin);
+        Assert.Equal("XAXX010101000", client.RequestedFilters.RecipientTin);
         Assert.Equal(new DateTime(2026, 12, 7, 10, 0, 0), client.RequestedFilters.From);
         Assert.Equal(new DateTime(2026, 12, 7, 12, 0, 0), client.RequestedFilters.To);
     }
@@ -157,14 +165,107 @@ public class FiscalapiStampProviderTests
             },
         });
 
-        var result = await provider.FindStampedAsync(new StampLookupCriteria(
-            "XAXX010101000",
-            116m,
-            new DateTime(2026, 12, 7, 10, 0, 0),
-            new DateTime(2026, 12, 7, 12, 0, 0)));
+        var result = await provider.FindStampedAsync(Lookup());
 
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task FindStamped_does_not_match_an_invoice_with_different_concepts()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice>
+                {
+                    Items =
+                    [
+                        new Invoice
+                        {
+                            Id = "invoice-1",
+                            Uuid = "UUID-WRONG",
+                            Number = "F-1",
+                            Total = 116m,
+                            Issuer = new InvoiceIssuer { Tin = "ABC120101AB1" },
+                            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                            Items =
+                            [
+                                new InvoiceItem
+                                {
+                                    ItemCode = "01010101",
+                                    Quantity = 1m,
+                                    UnitPrice = 100m,
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+        });
+
+        var result = await provider.FindStampedAsync(Lookup());
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task FindStamped_refuses_to_choose_between_two_matching_invoices()
+    {
+        var invoice = new Invoice
+        {
+            Id = "invoice-1",
+            Uuid = "UUID-1",
+            Number = "F-1",
+            Total = 116m,
+            Issuer = new InvoiceIssuer { Tin = "ABC120101AB1" },
+            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+            Items = [new InvoiceItem { ItemCode = "01010101", Quantity = 2m, UnitPrice = 100m }],
+        };
+        var other = new Invoice
+        {
+            Id = "invoice-2",
+            Uuid = "UUID-2",
+            Number = "F-2",
+            Total = 116m,
+            Issuer = new InvoiceIssuer { Tin = "ABC120101AB1" },
+            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+            Items = [new InvoiceItem { ItemCode = "01010101", Quantity = 2m, UnitPrice = 100m }],
+        };
+        var provider = Provider(new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice> { Items = [invoice, other] },
+            },
+        });
+
+        var result = await provider.FindStampedAsync(Lookup());
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("varias facturas", Assert.Single(result.Errors).Message);
+    }
+
+    [Theory]
+    [InlineData(409)]
+    [InlineData(429)]
+    public async Task Transient_client_errors_leave_the_result_uncertain(int statusCode)
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CreateResponse = Failure<Invoice>(statusCode, "Transient error"),
+        });
+
+        var result = await provider.StampAsync(Request(), Key());
+
+        Assert.Equal(StampStatus.Uncertain, result.Status);
+        Assert.Contains("pudo haberse timbrado", result.Message);
     }
 
     [Fact]
@@ -175,11 +276,7 @@ public class FiscalapiStampProviderTests
             ListResponse = Failure<PagedList<Invoice>>(503, "Service Unavailable"),
         });
 
-        var result = await provider.FindStampedAsync(new StampLookupCriteria(
-            "XAXX010101000",
-            116m,
-            new DateTime(2026, 12, 7, 10, 0, 0),
-            new DateTime(2026, 12, 7, 12, 0, 0)));
+        var result = await provider.FindStampedAsync(Lookup());
 
         Assert.False(result.IsSuccess);
         Assert.Contains("No se pudo buscar la factura", Assert.Single(result.Errors).Message);
@@ -364,6 +461,14 @@ public class FiscalapiStampProviderTests
             client);
 
     private static Guid Key() => Guid.Parse("11111111-2222-4333-8444-555555555555");
+
+    private static StampLookupCriteria Lookup() => new(
+        EmisorRfc: "ABC120101AB1",
+        ReceptorRfc: "XAXX010101000",
+        Total: 116m,
+        Concepts: [new StampRequestConcept("01010101", "H87", "Martillo", 2m, 100m, 0.16m, "Pieza")],
+        From: new DateTime(2026, 12, 7, 10, 0, 0),
+        To: new DateTime(2026, 12, 7, 12, 0, 0));
 
     private static StampRequest Request(decimal taxRate = 0.16m) => new(
         EmisorRfc: "ABC120101AB1",

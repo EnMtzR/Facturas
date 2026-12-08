@@ -69,12 +69,17 @@ public class FacturasController(
             return NotFound();
         }
 
+        var emisor = await emisorRepository.GetAsync(cancellationToken);
+        if (draft.IsStampUncertain)
+        {
+            return View("Uncertain", new UncertainDraftViewModel { Draft = draft });
+        }
+
         var clientes = await clienteRepository.ListAsync(cancellationToken);
         var productos = await productoRepository.ListAsync(
             search,
             isBlacklisted: false,
             cancellationToken);
-        var emisor = await emisorRepository.GetAsync(cancellationToken);
 
         return View("Edit", new DraftEditorViewModel
         {
@@ -184,7 +189,12 @@ public class FacturasController(
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        draft.SetCliente(clienteId.Value);
+        if (!draft.SetCliente(clienteId.Value))
+        {
+            TempData["Error"] = StampMessages.Locked;
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         await draftRepository.SaveAsync(draft, cancellationToken);
         return RedirectToAction(nameof(Edit), new { id });
     }
@@ -299,7 +309,12 @@ public class FacturasController(
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        draft.RemoveConcept(conceptId);
+        if (!draft.RemoveConcept(conceptId))
+        {
+            TempData["Error"] = "El Concepto ya no existe en el borrador.";
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         await draftRepository.SaveAsync(draft, cancellationToken);
         return RedirectToAction(nameof(Edit), new { id });
     }
