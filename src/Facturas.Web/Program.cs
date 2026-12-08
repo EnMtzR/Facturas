@@ -82,7 +82,8 @@ app.MapControllerRoute(
 
 // El acceso directo del escritorio pasa --abrir-navegador: cuando el servidor ya
 // está escuchando se abre la dirección local para que nadie tenga que teclearla.
-if (BrowserLauncher.IsRequested(args))
+var openBrowser = BrowserLauncher.IsRequested(args);
+if (openBrowser)
 {
     app.Lifetime.ApplicationStarted.Register(() =>
     {
@@ -97,6 +98,14 @@ if (BrowserLauncher.IsRequested(args))
     });
 }
 
-app.Run();
+try
+{
+    app.Run();
+}
+catch (IOException) when (openBrowser && FacturasHosting.IsListening(applicationUrl))
+{
+    // Ya hay una instancia de Facturas escuchando: el segundo doble clic solo abre el navegador.
+    BrowserLauncher.Open(applicationUrl);
+}
 
 public partial class Program;

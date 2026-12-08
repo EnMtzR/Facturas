@@ -5,10 +5,11 @@ La PC de la empresa no tiene el SDK ni el runtime de .NET, y quien factura no de
 Decisiones:
 
 1. **Publicación self-contained `win-x64` en un solo archivo** con `scripts/publicar.ps1`. El ejecutable incluye el runtime; la PC destino no instala nada. La extracción de las librerías nativas de SQLite se hace a la carpeta temporal del usuario.
-2. **Acceso directo en el escritorio** creado por `scripts/instalar.ps1`. Apunta a `Facturas.Web.exe` con el argumento `--abrir-navegador` y directorio de trabajo en la carpeta de instalación. La aplicación abre el navegador en `http://localhost:5049` cuando ya está escuchando.
-3. **Solo loopback.** `FacturasHosting.ResolveUrl` acepta únicamente direcciones cuyo host sea local (`localhost`, cualquier `127.0.0.0/8`, `::1`); cualquier otra configuración cae al valor por omisión. La base de facturación no queda expuesta a la red local.
-4. **Sin permisos de administrador.** La aplicación se instala en `%LOCALAPPDATA%\Facturas\App` y la base vive en `%LOCALAPPDATA%\Facturas\facturas.db`. Nadie más en la PC la ve, y el respaldo es copiar ese archivo.
-5. **La configuración de Fiscalapi sigue siendo de la máquina.** Las credenciales se leen de variables de entorno o de user-secrets; el paquete publicado no las incluye.
+2. **Acceso directo en el escritorio** creado por `scripts/instalar.ps1`. Apunta a `Facturas.Web.exe` con el argumento `--abrir-navegador` y directorio de trabajo en la carpeta de instalación. La aplicación abre el navegador en `http://localhost:5049` cuando ya está escuchando. Si se vuelve a pulsar el acceso directo, detecta que ya hay una instancia escuchando y solo abre el navegador.
+3. **Sin ventana de consola.** Se publica como `WinExe` y la aplicación se cierra con el botón **Cerrar aplicación** al pie de la página. Cerrar la pestaña del navegador no la detiene.
+4. **Solo loopback.** `FacturasHosting.ResolveUrl` acepta únicamente direcciones HTTP cuyo host sea local (`localhost`, cualquier `127.0.0.0/8`, `::1`); cualquier otra configuración cae al valor por omisión. La base de facturación no queda expuesta a la red local.
+5. **Sin permisos de administrador.** La aplicación se instala en `%LOCALAPPDATA%\Facturas\App` y la base vive en `%LOCALAPPDATA%\Facturas\facturas.db`. Nadie más en la PC la ve, y el respaldo es copiar ese archivo.
+6. **La configuración de Fiscalapi sigue siendo de la máquina.** Las credenciales se leen de variables de entorno o de user-secrets; el paquete publicado no las incluye.
 
 ## Considered Options
 

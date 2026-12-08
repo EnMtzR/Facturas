@@ -12,7 +12,8 @@ La PC donde se factura **no** necesita el SDK ni el runtime de .NET: el paquete 
    ```
 2. Copia la carpeta `dist\Facturas` a la PC destino.
 3. En la PC destino, abre la carpeta y haz doble clic en `instalar.cmd`. Deja la aplicación en `%LOCALAPPDATA%\Facturas\App` y crea el acceso directo **Facturas** en el escritorio.
-4. De ahí en adelante se abre con ese acceso directo, que levanta la aplicación y abre el navegador. No hay terminal ni comandos.
+4. De ahí en adelante se abre con ese acceso directo, que levanta la aplicación y abre el navegador. No hay ventana de consola ni comandos.
+5. Para cerrarla, usa el botón **Cerrar aplicación** al pie de cualquier página. Cerrar la pestaña del navegador **no** la detiene: el acceso directo la vuelve a abrir.
 
 La aplicación escucha solo en `http://localhost:5049`: no es accesible desde otra PC de la red. Si el puerto está ocupado por otro programa, no arranca; hay que liberarlo.
 
@@ -120,8 +121,8 @@ Emitir de nuevo "porque no salió" es la forma más común de acabar con dos CFD
   %LOCALAPPDATA%\Facturas\facturas.db
   ```
   Normalmente es `C:\Users\<usuario>\AppData\Local\Facturas\facturas.db`.
-- **Respaldar** es copiar ese archivo a otro disco. Hazlo con Facturas cerrada para que la copia quede completa; si está abierta, copia también `facturas.db-wal` y `facturas.db-shm` si existen.
-- **Restaurar** es cerrar Facturas y reemplazar `facturas.db` por la copia. Al abrir de nuevo, el historial está ahí.
+- **Respaldar** es copiar ese archivo a otro disco. Hazlo con Facturas cerrada (botón **Cerrar aplicación**) para que la copia quede completa; si está abierta, copia también `facturas.db-wal` y `facturas.db-shm` si existen.
+- **Restaurar** es cerrar Facturas y reemplazar `facturas.db` por la copia. Al abrir de nuevo desde el acceso directo, el historial está ahí.
 - El CSD no se respalda aquí: vive en Fiscalapi.
 - Lo que el SAT ya tiene no se pierde: los CFDIs timbrados se pueden recuperar desde el portal del SAT.
 

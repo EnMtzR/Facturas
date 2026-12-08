@@ -26,4 +26,9 @@
     <UserSecretsId>50a13f57-4168-4707-bf67-f0f8a011be45</UserSecretsId>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- La PC de la empresa no debe ver una ventana de consola. La aplicación se cierra desde la página. -->
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
 </Project>

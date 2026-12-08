@@ -50,8 +50,13 @@
     </div>
 
     <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - Facturas
+        <div class="container d-flex justify-content-between align-items-center">
+            <span>&copy; 2026 - Facturas</span>
+            <form asp-controller="Home" asp-action="Cerrar" method="post"
+                  onsubmit="return confirm('¿Cerrar Facturas? Las páginas abiertas dejarán de funcionar.');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-link btn-sm text-muted p-0">Cerrar aplicación</button>
+            </form>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
