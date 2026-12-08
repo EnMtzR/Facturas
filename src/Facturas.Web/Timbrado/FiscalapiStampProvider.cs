@@ -92,7 +92,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
     {
         if (_options.ConfigurationError is string configurationError)
         {
-            return LookupFailure(configurationError);
+            return Failure<StampResult?>(configurationError);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,7 +112,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
             if (!response.Succeeded)
             {
-                return LookupFailure(DescribeFailure(
+                return Failure<StampResult?>(DescribeFailure(
                     response,
                     "No se pudo buscar la factura en el Proveedor de timbrado.",
                     "Fiscalapi no encontró facturas con esos datos."));
@@ -124,7 +124,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
             if (candidates.Count > 1)
             {
-                return LookupFailure(
+                return Failure<StampResult?>(
                     "Se encontraron varias facturas con los mismos datos y no se puede saber cuál corresponde. " +
                     "No emitas otra factura: contacta a soporte de tu Proveedor de timbrado.");
             }
@@ -143,7 +143,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return LookupFailure("No se pudo buscar la factura: no hubo respuesta del Proveedor de timbrado.");
+            return Failure<StampResult?>("No se pudo buscar la factura: no hubo respuesta del Proveedor de timbrado.");
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
     {
         if (_options.ConfigurationError is string configurationError)
         {
-            return FailureResult(configurationError);
+            return Failure(configurationError);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -188,10 +188,11 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
             return response.Succeeded
                 ? Result.Success()
-                : FailureResult(DescribeFailure(
+                : Failure(DescribeFailure(
                     response,
-                    "No se pudo enviar la factura por correo.",
-                    "Fiscalapi no encontró la factura en su cuenta; no se puede enviar el correo."));
+                    "El Proveedor de timbrado rechazó el envío del correo.",
+                    "Fiscalapi no encontró la factura en su cuenta; no se puede enviar el correo.",
+                    "Fiscalapi rechazó el envío del correo. Revisa el estado de la cuenta."));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -199,8 +200,8 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return FailureResult(
-                "No se pudo enviar la factura por correo: no hubo respuesta del Proveedor de timbrado.");
+            return Failure(
+                "No hubo respuesta del Proveedor de timbrado al enviar el correo.");
         }
     }
 
@@ -212,7 +213,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
     {
         if (_options.ConfigurationError is string configurationError)
         {
-            return Failure(configurationError);
+            return Failure<StampFile>(configurationError);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -229,7 +230,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return Failure($"No se pudo descargar {format.Description}: no hubo respuesta del Proveedor de timbrado.");
+            return Failure<StampFile>($"No se pudo descargar {format.Description}: no hubo respuesta del Proveedor de timbrado.");
         }
     }
 
@@ -304,7 +305,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
     {
         if (!response.Succeeded)
         {
-            return Failure(DescribeFailure(
+            return Failure<StampFile>(DescribeFailure(
                 response,
                 $"No se pudo descargar {format.Description} de la factura.",
                 "Fiscalapi no encontró la factura en su cuenta; no se puede descargar el archivo."));
@@ -313,7 +314,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         var file = response.Data;
         if (file is null || string.IsNullOrWhiteSpace(file.Base64File))
         {
-            return Failure($"Fiscalapi no devolvió {format.Description} de la factura.");
+            return Failure<StampFile>($"Fiscalapi no devolvió {format.Description} de la factura.");
         }
 
         byte[] content;
@@ -323,7 +324,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (FormatException)
         {
-            return Failure($"Fiscalapi devolvió {format.Description} en un formato que no se pudo leer.");
+            return Failure<StampFile>($"Fiscalapi devolvió {format.Description} en un formato que no se pudo leer.");
         }
 
         var fileName = string.IsNullOrWhiteSpace(file.FileName)
@@ -337,14 +338,11 @@ public sealed class FiscalapiStampProvider : IStampProvider
         return Result<StampFile>.Success(new StampFile(content, fileName, format.ContentType));
     }
 
-    private static Result<StampFile> Failure(string message) =>
-        Result<StampFile>.Failure([new ValidationError("Timbrado", message)]);
-
-    private static Result FailureResult(string message) =>
+    private static Result Failure(string message) =>
         Result.Failure([new ValidationError("Timbrado", message)]);
 
-    private static Result<StampResult?> LookupFailure(string message) =>
-        Result<StampResult?>.Failure([new ValidationError("Timbrado", message)]);
+    private static Result<T> Failure<T>(string message) =>
+        Result<T>.Failure([new ValidationError("Timbrado", message)]);
 
     /// <summary>
     /// Una coincidencia válida exige Emisor, Receptor, total y, cuando la lista trae los
@@ -415,7 +413,11 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private static bool IsTransportFailure(Exception exception) =>
         exception is HttpRequestException or TaskCanceledException or TimeoutException;
 
-    private static string DescribeFailure<T>(ApiResponse<T> response, string fallback, string notFound)
+    private static string DescribeFailure<T>(
+        ApiResponse<T> response,
+        string fallback,
+        string notFound,
+        string? paymentRequired = null)
     {
         var detail = string.IsNullOrWhiteSpace(response.Details)
             ? response.Message
@@ -432,7 +434,8 @@ public sealed class FiscalapiStampProvider : IStampProvider
             401 or 403 =>
                 "Fiscalapi rechazó la API key o el tenant. Revisa la configuración de esta máquina.",
             402 =>
-                "Fiscalapi no tiene timbres disponibles. Revisa el saldo de la cuenta antes de reintentar.",
+                paymentRequired
+                ?? "Fiscalapi no tiene timbres disponibles. Revisa el saldo de la cuenta antes de reintentar.",
             404 => notFound,
             _ => string.IsNullOrWhiteSpace(detail)
                 ? fallback

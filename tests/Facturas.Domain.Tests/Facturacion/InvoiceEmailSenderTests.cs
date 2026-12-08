@@ -68,7 +68,7 @@ public class InvoiceEmailSenderTests
         var outcome = await scenario.SendAsync();
 
         Assert.False(outcome.Sent);
-        Assert.Contains("Fiscalapi rechazó la API key.", outcome.Message);
+        Assert.Equal("No se pudo enviar la factura por correo. Fiscalapi rechazó la API key.", outcome.Message);
         Assert.Equal(EmailStatus.Failed, scenario.Invoice.EmailStatus);
         Assert.Equal("Fiscalapi rechazó la API key.", scenario.Invoice.EmailFailureReason);
         Assert.Null(scenario.Invoice.EmailSentAt);

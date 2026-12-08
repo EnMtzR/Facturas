@@ -1,3 +1,4 @@
+using Facturas.Domain.Clientes;
 using Facturas.Domain.Facturacion;
 
 namespace Facturas.Web.Models;
@@ -9,15 +10,15 @@ public sealed class IssuedInvoiceViewModel
 {
     public required IssuedInvoice Invoice { get; init; }
 
+    public required Cliente? Cliente { get; init; }
+
     /// <summary>El Proveedor de timbrado declara que puede enviar correo.</summary>
     public required bool ProviderCanSendEmail { get; init; }
 
-    /// <summary>Correo vigente del Cliente, vacío si no tiene.</summary>
-    public required string ClienteEmail { get; init; }
+    public string ClienteEmail => Cliente?.Email ?? string.Empty;
 
-    public bool HasClienteEmail => !string.IsNullOrWhiteSpace(ClienteEmail);
+    public EmailSendBlocker Blocker =>
+        InvoiceEmailSender.BlockerFor(Invoice, Cliente, ProviderCanSendEmail);
 
-    public bool HasProviderInvoiceId => !string.IsNullOrWhiteSpace(Invoice.ProviderInvoiceId);
-
-    public bool CanSendEmail => ProviderCanSendEmail && HasClienteEmail && HasProviderInvoiceId;
+    public bool CanSendEmail => Blocker == EmailSendBlocker.None;
 }

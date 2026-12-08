@@ -468,8 +468,25 @@ public class FiscalapiStampProviderTests
 
         Assert.False(result.IsSuccess);
         var error = Assert.Single(result.Errors);
-        Assert.Contains("No se pudo enviar la factura por correo", error.Message);
+        Assert.Contains("El Proveedor de timbrado rechazó el envío del correo.", error.Message);
         Assert.Contains("El correo no es válido.", error.Message);
+        Assert.DoesNotContain("No se pudo enviar la factura por correo", error.Message);
+    }
+
+    [Fact]
+    public async Task A_402_while_sending_email_does_not_talk_about_stamps()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            SendResponse = Failure<bool>(402, "Payment Required"),
+        });
+
+        var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
+
+        Assert.False(result.IsSuccess);
+        var message = Assert.Single(result.Errors).Message;
+        Assert.Contains("Revisa el estado de la cuenta", message);
+        Assert.DoesNotContain("timbres", message);
     }
 
     [Fact]
@@ -498,7 +515,9 @@ public class FiscalapiStampProviderTests
         var result = await provider.SendEmailAsync("invoice-1", "cliente@example.com");
 
         Assert.False(result.IsSuccess);
-        Assert.Contains("no hubo respuesta del Proveedor de timbrado", Assert.Single(result.Errors).Message);
+        Assert.Contains(
+            "No hubo respuesta del Proveedor de timbrado al enviar el correo.",
+            Assert.Single(result.Errors).Message);
     }
 
     [Fact]

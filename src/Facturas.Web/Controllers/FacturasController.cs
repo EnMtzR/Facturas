@@ -404,8 +404,8 @@ public class FacturasController(
         return View(new IssuedInvoiceViewModel
         {
             Invoice = invoice,
+            Cliente = cliente,
             ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
-            ClienteEmail = cliente?.Email ?? string.Empty,
         });
     }
 

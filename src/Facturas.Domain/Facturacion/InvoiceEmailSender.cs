@@ -13,25 +13,47 @@ public sealed class InvoiceEmailSender(
     IStampProvider stampProvider,
     IIssuedInvoiceRepository issuedInvoiceRepository)
 {
+    /// <summary>
+    /// La única regla de si una Factura se puede enviar. La pantalla la usa para ofrecer el
+    /// botón o explicar qué falta, y el envío la repite antes de llamar al proveedor.
+    /// </summary>
+    public static EmailSendBlocker BlockerFor(
+        IssuedInvoice invoice,
+        Cliente? cliente,
+        bool providerCanSendEmail)
+    {
+        if (!providerCanSendEmail)
+        {
+            return EmailSendBlocker.ProviderCannotSendEmail;
+        }
+
+        if (cliente is null || string.IsNullOrWhiteSpace(cliente.Email))
+        {
+            return EmailSendBlocker.MissingClienteEmail;
+        }
+
+        if (string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
+        {
+            return EmailSendBlocker.MissingProviderInvoiceId;
+        }
+
+        return EmailSendBlocker.None;
+    }
+
     public async Task<EmailDeliveryOutcome> SendAsync(
         IssuedInvoice invoice,
         Cliente cliente,
         DateTime now,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
+        switch (BlockerFor(invoice, cliente, stampProvider.Capabilities.CanSendEmail))
         {
-            return EmailDeliveryOutcome.NotSent(EmailMessages.MissingProviderInvoiceId);
-        }
-
-        if (!stampProvider.Capabilities.CanSendEmail)
-        {
-            return EmailDeliveryOutcome.NotSent(EmailMessages.NotSupported);
-        }
-
-        if (string.IsNullOrWhiteSpace(cliente.Email))
-        {
-            return EmailDeliveryOutcome.NotSent(EmailMessages.MissingClienteEmail);
+            case EmailSendBlocker.ProviderCannotSendEmail:
+                return EmailDeliveryOutcome.NotSent(EmailMessages.NotSupported);
+            case EmailSendBlocker.MissingClienteEmail:
+                return EmailDeliveryOutcome.NotSent(EmailMessages.MissingClienteEmail);
+            case EmailSendBlocker.MissingProviderInvoiceId:
+                return EmailDeliveryOutcome.NotSent(EmailMessages.MissingProviderInvoiceId);
         }
 
         var email = cliente.Email.Trim();
