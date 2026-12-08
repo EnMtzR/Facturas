@@ -6,17 +6,26 @@ using Facturas.Domain.Productos;
 using Facturas.Domain.Timbrado;
 using Facturas.Web.Data;
 using Facturas.Web.Facturacion;
+using Facturas.Web.Hosting;
 using Facturas.Web.Timbrado;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// La aplicación escucha solo en la interfaz local: nunca queda expuesta a la red.
+var applicationUrl = FacturasHosting.ResolveUrl(builder.Configuration);
+builder.WebHost.UseUrls(applicationUrl);
+
 // Servicios de la aplicación.
 builder.Services.AddControllersWithViews(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 
-var connectionString = builder.Configuration.GetConnectionString("Facturas")
-    ?? $"Data Source={Path.Combine(builder.Environment.ContentRootPath, "facturas.db")}";
+// La base vive en una ruta conocida (%LOCALAPPDATA%\Facturas\facturas.db) salvo que
+// la configuración de la máquina indique otra cadena de conexión.
+var configuredConnectionString = builder.Configuration.GetConnectionString("Facturas");
+var connectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
+    ? FacturasStorage.EnsureDatabaseLocation(builder.Configuration)
+    : configuredConnectionString;
 builder.Services.AddDbContext<FacturasDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.AddScoped<IEmisorRepository, EfEmisorRepository>();
 builder.Services.AddScoped<IFactorRepository, EfFactorRepository>();
@@ -71,6 +80,22 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+// El acceso directo del escritorio pasa --abrir-navegador: cuando el servidor ya
+// está escuchando se abre la dirección local para que nadie tenga que teclearla.
+if (BrowserLauncher.IsRequested(args))
+{
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        try
+        {
+            BrowserLauncher.Open(applicationUrl);
+        }
+        catch (Exception)
+        {
+            // Abrir el navegador es una comodidad; si falla, la aplicación sigue en la dirección local.
+        }
+    });
+}
 
 app.Run();
 

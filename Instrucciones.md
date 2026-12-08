@@ -2,6 +2,22 @@
 
 Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **no** hace y alguien tiene que hacer a mano. Este documento crece y se encoge con cada entrega: cuando un ticket automatice algo de aquí, se borra la línea.
 
+## Poner la aplicación en la PC
+
+La PC donde se factura **no** necesita el SDK ni el runtime de .NET: el paquete es autocontenido.
+
+1. En la máquina de desarrollo, publica:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/publicar.ps1
+   ```
+2. Copia la carpeta `dist\Facturas` a la PC destino.
+3. En la PC destino, abre la carpeta y haz doble clic en `instalar.cmd`. Deja la aplicación en `%LOCALAPPDATA%\Facturas\App` y crea el acceso directo **Facturas** en el escritorio.
+4. De ahí en adelante se abre con ese acceso directo, que levanta la aplicación y abre el navegador. No hay terminal ni comandos.
+
+La aplicación escucha solo en `http://localhost:5049`: no es accesible desde otra PC de la red. Si el puerto está ocupado por otro programa, no arranca; hay que liberarlo.
+
+**Actualizar**: cierra Facturas, publica de nuevo y vuelve a ejecutar `instalar.cmd`. La base de datos y el historial no se tocan.
+
 ## Antes de la primera factura
 
 ### En el SAT
@@ -29,6 +45,26 @@ Todo lo que hay que preparar **fuera** del sistema, y todo lo que el sistema **n
 
 La API key, el tenant y el identificador de la persona emisora son credenciales de facturación: viven solo en la configuración de esa máquina, nunca en la base de datos ni en el repositorio.
 
+En la PC instalada **no hay SDK**, así que se configuran como variables de entorno del usuario, una sola vez:
+
+```powershell
+setx Fiscalapi__ApiKey "<api-key>"
+setx Fiscalapi__Tenant "<tenant>"
+setx Fiscalapi__IssuerPersonId "<id-de-la-persona-emisora-en-Fiscalapi>"
+```
+
+El ambiente por omisión es el sandbox (`Test`). Para timbrar de verdad hay que cambiarlo de forma explícita:
+
+```powershell
+setx Fiscalapi__Environment "Live"
+```
+
+Cierra y vuelve a abrir Facturas después de cambiar cualquier variable. `setx` escribe en el perfil del usuario, no en el sistema: no hace falta ser administrador.
+
+> **Timbrado simulado.** `Timbrado:Provider = "Simulado"` queda solo como doble para pruebas automatizadas y humo sin red. Con `"Fiscalapi"` —el valor por omisión— el timbrado es real y consume timbres.
+
+En la máquina de desarrollo —con SDK— se puede usar user-secrets desde `src/Facturas.Web`:
+
 ```powershell
 cd src/Facturas.Web
 dotnet user-secrets set "Fiscalapi:ApiKey" "<api-key>"
@@ -36,15 +72,7 @@ dotnet user-secrets set "Fiscalapi:Tenant" "<tenant>"
 dotnet user-secrets set "Fiscalapi:IssuerPersonId" "<id-de-la-persona-emisora-en-Fiscalapi>"
 ```
 
-El ambiente por omisión es el sandbox (`Test`). Para timbrar de verdad hay que cambiarlo de forma explícita:
-
-```powershell
-$env:Fiscalapi__Environment = "Live"
-```
-
-También se pueden usar variables de entorno con el mismo nombre (`Fiscalapi__ApiKey`, `Fiscalapi__Tenant`, `Fiscalapi__IssuerPersonId`). El adaptador usa un `HttpClient` propio con timeout de 90 segundos, mayor al fijo de 30 segundos del SDK.
-
-> **Timbrado simulado.** `Timbrado:Provider = "Simulado"` queda solo como doble para pruebas automatizadas y humo sin red. Con `"Fiscalapi"` —el valor por omisión— el timbrado es real y consume timbres.
+El adaptador usa un `HttpClient` propio con timeout de 90 segundos, mayor al fijo de 30 segundos del SDK.
 
 ### Humo de timbrado manual
 
@@ -87,7 +115,13 @@ Emitir de nuevo "porque no salió" es la forma más común de acabar con dos CFD
 
 ## Respaldos
 
-- La base de datos es un archivo **SQLite** en la misma máquina. Cópialo a otro disco cada noche; si se pierde, se pierde el historial de facturas emitidas.
+- La base es un solo archivo SQLite en una ruta conocida:
+  ```
+  %LOCALAPPDATA%\Facturas\facturas.db
+  ```
+  Normalmente es `C:\Users\<usuario>\AppData\Local\Facturas\facturas.db`.
+- **Respaldar** es copiar ese archivo a otro disco. Hazlo con Facturas cerrada para que la copia quede completa; si está abierta, copia también `facturas.db-wal` y `facturas.db-shm` si existen.
+- **Restaurar** es cerrar Facturas y reemplazar `facturas.db` por la copia. Al abrir de nuevo, el historial está ahí.
 - El CSD no se respalda aquí: vive en Fiscalapi.
 - Lo que el SAT ya tiene no se pierde: los CFDIs timbrados se pueden recuperar desde el portal del SAT.
 

@@ -12,7 +12,24 @@ Aplicación web local para emitir facturas a partir de un CFDI de proveedor.
 dotnet run --project src/Facturas.Web
 ```
 
-La aplicación abre en `http://localhost:5xxx` (el puerto está en `src/Facturas.Web/Properties/launchSettings.json`). En el primer arranque la base SQLite se crea y migra sola en `src/Facturas.Web/facturas.db`.
+La aplicación abre en `http://localhost:5049` y solo escucha en la interfaz local. En el primer arranque la base SQLite se crea y migra sola en `%LOCALAPPDATA%\Facturas\facturas.db`; la ruta se puede cambiar con `Facturas:DataDirectory`.
+
+## Instalar en la PC de la empresa
+
+La PC donde se factura **no** necesita el SDK ni el runtime de .NET. La publicación es *self-contained* y el acceso directo levanta la aplicación y abre el navegador.
+
+1. En una máquina con el SDK, publica el ejecutable:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/publicar.ps1
+```
+
+2. Copia la carpeta `dist\Facturas` a la PC destino (o usa esa misma máquina).
+3. En la PC destino, abre la carpeta copiada y haz doble clic en `instalar.cmd` (o ejecuta `scripts/instalar.ps1` si estás en el repositorio).
+
+El instalador copia la aplicación a `%LOCALAPPDATA%\Facturas\App` y crea el acceso directo **Facturas** en el escritorio. No requiere permisos de administrador. Desde ahí en adelante, la persona que factura solo abre ese acceso directo: no hay terminal ni comandos.
+
+La base vive en `%LOCALAPPDATA%\Facturas\facturas.db`. El respaldo es copiar ese archivo; el procedimiento está en `Instrucciones.md`.
 
 ## Configurar el Emisor
 
@@ -69,6 +86,8 @@ dotnet user-secrets set "Fiscalapi:IssuerPersonId" "<id-de-la-persona-emisora>"
 $env:Fiscalapi__Environment = "Live"
 ```
 
+En la PC instalada no hay SDK: ahí las mismas credenciales se configuran como variables de entorno del usuario con `setx` (ver `Instrucciones.md`).
+
 El humo contra el sandbox se ejecuta a mano; la suite automatizada nunca llama a la API real. Los pasos están en `Instrucciones.md`.
 
 ## Idempotencia y resultado incierto
@@ -85,7 +104,7 @@ La verificación reintenta el intento con su llave original y, si la llave ya ex
 dotnet test
 ```
 
-Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado con el doble simulado, descarga de XML y PDF, rechazo del proveedor conservando el borrador e historial, el detalle con sus Conceptos y el UUID del CFDI de origen, el filtrado del historial por fechas y Cliente, la entrada en duda sin descargas, incluida la lectura de los datos después de reiniciar la aplicación. También se prueban el reintento idempotente ante timeout, el 500 persistente, la verificación con la misma llave, la búsqueda por receptor y fechas, el bloqueo del borrador incierto y su persistencia tras reiniciar, y el Envío por correo con las dos variantes del doble: proveedor que declara la capacidad y proveedor que no. El adaptador de Fiscalapi se prueba con un cliente en memoria: **ningún test automatizado llama a la API real**.
+Las pruebas cubren la validación del dominio, la normalización e identidad del SKU, el cálculo de totales, el parser del CFDI de origen contra las dos muestras del repositorio, el cálculo del Factor y su redondeo hacia arriba, la persistencia contra una base SQLite temporal y el flujo web completo: alta de Producto y Cliente, lista negra de Productos y su exclusión del selector de la factura manual y del borrador cargado desde un CFDI de origen, carga de un CFDI de origen con alta automática de Productos, configuración y aplicación del Factor con su recarga de XML, captura del borrador desde el catálogo, timbrado con el doble simulado, descarga de XML y PDF, rechazo del proveedor conservando el borrador e historial, el detalle con sus Conceptos y el UUID del CFDI de origen, el filtrado del historial por fechas y Cliente, la entrada en duda sin descargas, incluida la lectura de los datos después de reiniciar la aplicación. También se prueban el reintento idempotente ante timeout, el 500 persistente, la verificación con la misma llave, la búsqueda por receptor y fechas, el bloqueo del borrador incierto y su persistencia tras reiniciar, y el Envío por correo con las dos variantes del doble: proveedor que declara la capacidad y proveedor que no. El arranque se prueba con la carpeta de datos, la dirección local obligatoria y la bandera del navegador; las pruebas confirman que la base se crea en la carpeta configurada. El adaptador de Fiscalapi se prueba con un cliente en memoria: **ningún test automatizado llama a la API real**.
 
 ## Estructura
 
@@ -93,6 +112,7 @@ Las pruebas cubren la validación del dominio, la normalización e identidad del
 - `src/Facturas.Web`: aplicación ASP.NET Core MVC y adaptadores de persistencia (EF Core + SQLite).
 - `tests/Facturas.Domain.Tests`: validación del dominio.
 - `tests/Facturas.Web.Tests`: persistencia y flujo web contra una base temporal.
+- `scripts`: publicación self-contained e instalación con acceso directo en la PC.
 
 ## Migraciones
 

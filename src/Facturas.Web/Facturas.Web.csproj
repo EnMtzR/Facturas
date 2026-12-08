@@ -13,6 +13,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- El instalador viaja dentro de la carpeta publicada. -->
+    <None Include="..\..\scripts\instalar.ps1" Link="instalar.ps1" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\instalar.cmd" Link="instalar.cmd" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

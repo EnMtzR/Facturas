@@ -11,16 +11,21 @@ namespace Facturas.Web.Tests;
 public sealed class FacturasWebFactory : WebApplicationFactory<Program>
 {
     private readonly bool _deleteDatabaseOnDispose;
+    private readonly Action<IWebHostBuilder>? _configure;
 
     public FacturasWebFactory()
         : this(NewDatabasePath(), deleteDatabaseOnDispose: true)
     {
     }
 
-    public FacturasWebFactory(string databasePath, bool deleteDatabaseOnDispose)
+    public FacturasWebFactory(
+        string databasePath,
+        bool deleteDatabaseOnDispose,
+        Action<IWebHostBuilder>? configure = null)
     {
         DatabasePath = databasePath;
         _deleteDatabaseOnDispose = deleteDatabaseOnDispose;
+        _configure = configure;
     }
 
     public string DatabasePath { get; }
@@ -30,6 +35,7 @@ public sealed class FacturasWebFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Facturas", $"Data Source={DatabasePath};Pooling=False");
         // Las pruebas nunca llaman a la API real: usan el doble explícito del Proveedor de timbrado.
         builder.UseSetting(StampProviderNames.ConfigurationKey, StampProviderNames.Simulated);
+        _configure?.Invoke(builder);
     }
 
     protected override void Dispose(bool disposing)
