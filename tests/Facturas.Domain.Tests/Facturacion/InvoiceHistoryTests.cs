@@ -1,0 +1,152 @@
+using Facturas.Domain.Clientes;
+using Facturas.Domain.Facturacion;
+using Facturas.Domain.Timbrado;
+
+namespace Facturas.Domain.Tests.Facturacion;
+
+public class InvoiceHistoryTests
+{
+    private static readonly DateTime IssuedAt = new(2026, 12, 6, 11, 0, 0);
+
+    [Fact]
+    public void Filter_by_date_range_includes_both_ends_and_excludes_everything_outside()
+    {
+        var entries = new[]
+        {
+            Entry(id: 1, date: new DateTime(2026, 11, 30, 18, 0, 0)),
+            Entry(id: 2, date: new DateTime(2026, 12, 1, 8, 30, 0)),
+            Entry(id: 3, date: new DateTime(2026, 12, 7, 23, 59, 0)),
+            Entry(id: 4, date: new DateTime(2026, 12, 8, 0, 0, 0)),
+        };
+
+        var filtered = new InvoiceHistoryFilter(
+                From: new DateTime(2026, 12, 1),
+                To: new DateTime(2026, 12, 7),
+                ClienteId: null)
+            .Apply(entries);
+
+        Assert.Equal([3, 2], filtered.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void Filter_by_cliente_keeps_only_that_cliente()
+    {
+        var entries = new[]
+        {
+            Entry(id: 1, clienteId: 7),
+            Entry(id: 2, clienteId: 9),
+            Entry(id: 3, clienteId: 7),
+        };
+
+        var filtered = new InvoiceHistoryFilter(From: null, To: null, ClienteId: 7).Apply(entries);
+
+        Assert.Equal([3, 1], filtered.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void Filter_combines_the_date_range_and_the_cliente()
+    {
+        var entries = new[]
+        {
+            Entry(id: 1, date: new DateTime(2026, 12, 1), clienteId: 7),
+            Entry(id: 2, date: new DateTime(2026, 12, 5), clienteId: 9),
+            Entry(id: 3, date: new DateTime(2026, 12, 10), clienteId: 7),
+        };
+
+        var filtered = new InvoiceHistoryFilter(
+                From: null,
+                To: new DateTime(2026, 12, 5),
+                ClienteId: 7)
+            .Apply(entries);
+
+        Assert.Equal([1], filtered.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void Without_filters_the_entries_are_listed_newest_first()
+    {
+        var entries = new[]
+        {
+            Entry(id: 1, date: new DateTime(2026, 12, 1)),
+            Entry(id: 2, date: new DateTime(2026, 12, 7)),
+            Entry(id: 3, date: new DateTime(2026, 12, 3)),
+        };
+
+        var filtered = InvoiceHistoryFilter.None.Apply(entries);
+
+        Assert.Equal([2, 3, 1], filtered.Select(entry => entry.Id));
+    }
+
+    [Fact]
+    public void An_uncertain_entry_has_no_folio_and_cannot_be_downloaded()
+    {
+        var draft = DraftInvoice.Create(new DateTime(2026, 12, 6, 9, 0, 0), DraftOrigin.Cfdi);
+        draft.SetCliente(7);
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        var cliente = Cliente.Create(new ClienteData(
+            Rfc: "XAXX010101000",
+            LegalName: "Comercializadora del Valle, S.A. de C.V.",
+            PostalCode: "64000",
+            RegimenFiscal: "601",
+            UsoCfdi: "G03",
+            Email: "cliente@example.com")).Value!;
+
+        var entry = InvoiceHistoryEntry.FromUncertain(draft, cliente);
+
+        Assert.Equal(InvoiceHistoryStatus.Uncertain, entry.Status);
+        Assert.Equal("En duda", entry.StatusLabel);
+        Assert.Equal(string.Empty, entry.Folio);
+        Assert.Equal(116m, entry.Total);
+        Assert.Equal("Comercializadora del Valle, S.A. de C.V.", entry.ClienteName);
+        Assert.False(entry.CanDownload);
+    }
+
+    [Fact]
+    public void An_issued_entry_exposes_its_folio_and_its_origin_cfdi_uuid()
+    {
+        var entry = InvoiceHistoryEntry.FromIssued(IssuedInvoiceWithOrigin());
+
+        Assert.Equal(InvoiceHistoryStatus.Issued, entry.Status);
+        Assert.Equal("Timbrada", entry.StatusLabel);
+        Assert.Equal("F-000123", entry.Folio);
+        Assert.True(entry.CanDownload);
+        Assert.Equal("ORIGIN-UUID-1", entry.OriginCfdiUuid);
+    }
+
+    private static IssuedInvoice IssuedInvoiceWithOrigin()
+    {
+        var draft = DraftInvoice.Create(
+            IssuedAt,
+            DraftOrigin.Cfdi,
+            factorValue: null,
+            originCfdiUuid: "ORIGIN-UUID-1");
+        draft.SetCliente(7);
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        var cliente = Cliente.Create(new ClienteData(
+            Rfc: "XAXX010101000",
+            LegalName: "Comercializadora del Valle, S.A. de C.V.",
+            PostalCode: "64000",
+            RegimenFiscal: "601",
+            UsoCfdi: "G03",
+            Email: "cliente@example.com")).Value!;
+
+        return IssuedInvoice.Create(
+            draft,
+            cliente,
+            StampResult.Stamped("UUID-1", "F-000123", "provider-1"),
+            IssuedAt).Value!;
+    }
+
+    private static InvoiceHistoryEntry Entry(int id, DateTime? date = null, int? clienteId = null) =>
+        new(
+            Id: id,
+            Status: InvoiceHistoryStatus.Issued,
+            Date: date ?? IssuedAt,
+            Folio: $"F-{id}",
+            ClienteId: clienteId,
+            ClienteName: "Cliente",
+            ClienteRfc: "XAXX010101000",
+            Total: 100m,
+            OriginCfdiUuid: null,
+            CanDownload: true);
+}

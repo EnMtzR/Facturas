@@ -20,6 +20,12 @@ public sealed class DraftInvoiceRecord
     public bool IsFactorApplied { get; set; }
 
     /// <summary>
+    /// UUID del CFDI de origen, cuando el borrador nació de uno. Nulo en la captura manual y
+    /// en los CFDI sin Timbre Fiscal Digital.
+    /// </summary>
+    public string? OriginCfdiUuid { get; set; }
+
+    /// <summary>
     /// El timbrado quedó en duda y nadie lo verificó: el borrador está bloqueado.
     /// </summary>
     public bool IsStampUncertain { get; set; }

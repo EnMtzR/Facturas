@@ -23,10 +23,32 @@ public class FacturasController(
     CfdiImportService cfdiImportService) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(
+        DateTime? from,
+        DateTime? to,
+        int? clienteId,
+        CancellationToken cancellationToken)
     {
-        var invoices = await issuedInvoiceRepository.ListAsync(cancellationToken);
-        return View(invoices);
+        var issued = await issuedInvoiceRepository.ListAsync(cancellationToken);
+        var uncertain = await draftRepository.ListUncertainAsync(cancellationToken);
+        var clientes = await clienteRepository.ListAsync(cancellationToken);
+        var clientesById = clientes.ToDictionary(cliente => cliente.Id);
+
+        var entries = issued
+            .Select(InvoiceHistoryEntry.FromIssued)
+            .Concat(uncertain.Select(draft => InvoiceHistoryEntry.FromUncertain(
+                draft,
+                draft.ClienteId is int draftClienteId && clientesById.TryGetValue(draftClienteId, out var cliente)
+                    ? cliente
+                    : null)));
+
+        var filter = new InvoiceHistoryFilter(from, to, clienteId);
+        return View(new InvoiceHistoryViewModel
+        {
+            Entries = filter.Apply(entries),
+            Clientes = clientes,
+            Filter = filter,
+        });
     }
 
     [HttpPost]
@@ -486,8 +508,7 @@ public class FacturasController(
         var parsed = CfdiParser.Parse(stream);
         return parsed.IsSuccess
             ? await cfdiImportService.ImportAsync(parsed.Value!, cancellationToken)
-            : Result<CfdiImportResult>.Failure(parsed.Errors);
-    }
+            : Result<CfdiImportResult>.Failure(parsed.Errors);    }
 
     private void SetLoadError(IReadOnlyList<ValidationError> errors) =>
         TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));

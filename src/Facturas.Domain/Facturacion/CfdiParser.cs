@@ -6,9 +6,9 @@ using Facturas.Domain.Productos;
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
-/// Lee un CFDI 4.0 de ingreso y entrega sus Conceptos con cantidad, datos fiscales,
-/// valor unitario y tasa de IVA. Confía en el contenido del archivo: no valida su
-/// autenticidad ante el SAT.
+/// Lee un CFDI 4.0 de ingreso y entrega su UUID de Timbre Fiscal Digital y sus Conceptos con
+/// cantidad, datos fiscales, valor unitario y tasa de IVA. Confía en el contenido del archivo:
+/// no valida su autenticidad ante el SAT.
 /// </summary>
 public static class CfdiParser
 {
@@ -17,7 +17,7 @@ public static class CfdiParser
     private const NumberStyles DecimalStyles =
         NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
-    public static Result<IReadOnlyList<SourceConcept>> Parse(Stream stream)
+    public static Result<SourceCfdi> Parse(Stream stream)
     {
         XDocument document;
         try
@@ -79,8 +79,22 @@ public static class CfdiParser
         }
 
         return errors.Count > 0
-            ? Result<IReadOnlyList<SourceConcept>>.Failure(errors)
-            : Result<IReadOnlyList<SourceConcept>>.Success(concepts);
+            ? Result<SourceCfdi>.Failure(errors)
+            : Result<SourceCfdi>.Success(new SourceCfdi(ReadTimbreUuid(root), concepts));
+    }
+
+    /// <summary>
+    /// Toma el UUID del Timbre Fiscal Digital del Complemento. Un CFDI sin timbre —por ejemplo,
+    /// un borrador exportado— se acepta con UUID nulo.
+    /// </summary>
+    private static string? ReadTimbreUuid(XElement root)
+    {
+        var timbre = root
+            .Element(Cfdi + "Complemento")?
+            .Elements()
+            .LastOrDefault(element => element.Name.LocalName == "TimbreFiscalDigital");
+        var uuid = timbre is null ? string.Empty : Attribute(timbre, "UUID");
+        return uuid.Length > 0 ? uuid : null;
     }
 
     /// <summary>
@@ -202,7 +216,7 @@ public static class CfdiParser
             .Elements(Cfdi + "Traslado")
             .FirstOrDefault(candidate => Attribute(candidate, "Impuesto") == "002");
 
-    private static Result<IReadOnlyList<SourceConcept>> WrongVersion(XElement root) =>
+    private static Result<SourceCfdi> WrongVersion(XElement root) =>
         Failure(
             "Version",
             $"El archivo no es un CFDI 4.0: la versión es {OrUnknown(Attribute(root, "Version"))}.");
@@ -215,6 +229,6 @@ public static class CfdiParser
 
     private static string OrUnknown(string value) => value.Length > 0 ? value : "desconocida";
 
-    private static Result<IReadOnlyList<SourceConcept>> Failure(string field, string message) =>
-        Result<IReadOnlyList<SourceConcept>>.Failure([new ValidationError(field, message)]);
+    private static Result<SourceCfdi> Failure(string field, string message) =>
+        Result<SourceCfdi>.Failure([new ValidationError(field, message)]);
 }

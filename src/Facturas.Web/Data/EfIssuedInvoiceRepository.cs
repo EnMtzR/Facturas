@@ -15,11 +15,13 @@ public sealed class EfIssuedInvoiceRepository(FacturasDbContext context) : IIssu
     public Task<IssuedInvoice?> GetAsync(int id, CancellationToken cancellationToken = default) =>
         context.IssuedInvoices
             .AsNoTracking()
+            .Include(invoice => invoice.Concepts)
             .FirstOrDefaultAsync(invoice => invoice.Id == id, cancellationToken);
 
     public Task<IssuedInvoice?> GetByUuidAsync(string uuid, CancellationToken cancellationToken = default) =>
         context.IssuedInvoices
             .AsNoTracking()
+            .Include(invoice => invoice.Concepts)
             .FirstOrDefaultAsync(invoice => invoice.Uuid == uuid, cancellationToken);
 
     public async Task AddAsync(IssuedInvoice invoice, CancellationToken cancellationToken = default)

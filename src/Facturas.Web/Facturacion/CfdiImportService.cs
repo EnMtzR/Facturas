@@ -17,9 +17,10 @@ public sealed class CfdiImportService(
     IFactorRepository factorRepository)
 {
     public async Task<Result<CfdiImportResult>> ImportAsync(
-        IReadOnlyList<SourceConcept> concepts,
+        SourceCfdi source,
         CancellationToken cancellationToken = default)
     {
+        var concepts = source.Concepts;
         var existingProducts = new Dictionary<string, Producto?>(StringComparer.Ordinal);
         var draftConcepts = new List<SourceConcept>();
         var retiredConcepts = new List<RetiredConcept>();
@@ -96,7 +97,11 @@ public sealed class CfdiImportService(
         // configuración solo afecte a los borradores nuevos. Sin configuración queda nulo y
         // el borrador no ofrece la casilla hasta que se configure.
         var factor = (await factorRepository.GetAsync(cancellationToken))?.Value;
-        var draft = await draftRepository.CreateAsync(DraftOrigin.Cfdi, factor, cancellationToken);
+        var draft = await draftRepository.CreateAsync(
+            DraftOrigin.Cfdi,
+            factor,
+            source.Uuid,
+            cancellationToken);
         foreach (var concept in draftConcepts)
         {
             var added = draft.AddConcept(concept.ToDraftConceptData());

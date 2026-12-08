@@ -8,6 +8,8 @@ namespace Facturas.Domain.Facturacion;
 /// </summary>
 public sealed class IssuedInvoice
 {
+    private readonly List<IssuedConcept> _concepts = [];
+
     public int Id { get; private set; }
 
     public string Uuid { get; private set; } = string.Empty;
@@ -32,6 +34,15 @@ public sealed class IssuedInvoice
     public decimal Taxes { get; private set; }
 
     public decimal Total { get; private set; }
+
+    /// <summary>
+    /// UUID del CFDI de origen del que nació la Factura. Queda nulo cuando la Factura se capturó
+    /// a mano o cuando su CFDI de origen no traía Timbre Fiscal Digital.
+    /// </summary>
+    public string? OriginCfdiUuid { get; private set; }
+
+    /// <summary>Copia de los Conceptos tal como se timbraron, con sus importes e impuestos.</summary>
+    public IReadOnlyList<IssuedConcept> Concepts => _concepts;
 
     /// <summary>
     /// Estado del último Envío por correo. No afecta la validez fiscal de la Factura.
@@ -77,7 +88,7 @@ public sealed class IssuedInvoice
             return Result<IssuedInvoice>.Failure(errors);
         }
 
-        return Result<IssuedInvoice>.Success(new IssuedInvoice
+        var invoice = new IssuedInvoice
         {
             Uuid = stamp.Uuid!.Trim(),
             Folio = stamp.Folio!.Trim(),
@@ -89,7 +100,12 @@ public sealed class IssuedInvoice
             Subtotal = draft.Subtotal,
             Taxes = draft.Taxes,
             Total = draft.Total,
-        });
+            OriginCfdiUuid = draft.OriginCfdiUuid,
+        };
+
+        invoice._concepts.AddRange(draft.Concepts.Select(IssuedConcept.Snapshot));
+
+        return Result<IssuedInvoice>.Success(invoice);
     }
 
     /// <summary>

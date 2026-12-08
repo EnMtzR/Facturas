@@ -70,6 +70,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.Property(d => d.FactorValue).HasPrecision(18, 6);
         draft.Property(d => d.IsFactorApplied).IsRequired();
         draft.Property(d => d.IsStampUncertain).IsRequired();
+        draft.Property(d => d.OriginCfdiUuid).HasMaxLength(36);
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)
@@ -127,5 +128,28 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.Property(invoice => invoice.EmailStatus).IsRequired();
         issued.Property(invoice => invoice.EmailRecipient).HasMaxLength(Cliente.MaxEmailLength);
         issued.Property(invoice => invoice.EmailFailureReason).HasMaxLength(2000);
+        issued.Property(invoice => invoice.OriginCfdiUuid).HasMaxLength(36);
+        issued.HasMany(invoice => invoice.Concepts)
+            .WithOne()
+            .HasForeignKey("IssuedInvoiceId")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        issued.Navigation(invoice => invoice.Concepts)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        var issuedConcept = modelBuilder.Entity<IssuedConcept>();
+        issuedConcept.ToTable("ConceptosFacturaEmitida");
+        issuedConcept.HasKey(concept => concept.Id);
+        issuedConcept.Ignore(concept => concept.Total);
+        issuedConcept.Property(concept => concept.Position).IsRequired();
+        issuedConcept.Property(concept => concept.ProductSatKey).HasMaxLength(8).IsRequired();
+        issuedConcept.Property(concept => concept.UnitKey).HasMaxLength(20).IsRequired();
+        issuedConcept.Property(concept => concept.Description).HasMaxLength(DraftConcept.MaxDescriptionLength).IsRequired();
+        issuedConcept.Property(concept => concept.Unit).HasMaxLength(DraftConcept.MaxUnitLength).IsRequired();
+        issuedConcept.Property(concept => concept.Quantity).HasPrecision(18, 6);
+        issuedConcept.Property(concept => concept.UnitValue).HasPrecision(18, 6);
+        issuedConcept.Property(concept => concept.TaxRate).HasPrecision(5, 4);
+        issuedConcept.Property(concept => concept.Amount).HasPrecision(18, 2);
+        issuedConcept.Property(concept => concept.Tax).HasPrecision(18, 2);
     }
 }

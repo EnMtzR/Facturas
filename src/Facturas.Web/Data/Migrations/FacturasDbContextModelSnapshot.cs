@@ -109,6 +109,65 @@ namespace Facturas.Web.Data.Migrations
                     b.ToTable("Emisores", (string)null);
                 });
 
+            modelBuilder.Entity("Facturas.Domain.Facturacion.IssuedConcept", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IssuedInvoiceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProductSatKey")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Tax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UnitKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("UnitValue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedInvoiceId");
+
+                    b.ToTable("ConceptosFacturaEmitida", (string)null);
+                });
+
             modelBuilder.Entity("Facturas.Domain.Facturacion.IssuedInvoice", b =>
                 {
                     b.Property<int>("Id")
@@ -148,6 +207,10 @@ namespace Facturas.Web.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OriginCfdiUuid")
+                        .HasMaxLength(36)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ProviderInvoiceId")
@@ -302,6 +365,10 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<int>("Origin")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OriginCfdiUuid")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("BorradoresFactura", (string)null);
@@ -360,6 +427,15 @@ namespace Facturas.Web.Data.Migrations
                     b.ToTable("IntentosDeTimbrado", (string)null);
                 });
 
+            modelBuilder.Entity("Facturas.Domain.Facturacion.IssuedConcept", b =>
+                {
+                    b.HasOne("Facturas.Domain.Facturacion.IssuedInvoice", null)
+                        .WithMany("Concepts")
+                        .HasForeignKey("IssuedInvoiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Facturas.Web.Data.DraftConceptRecord", b =>
                 {
                     b.HasOne("Facturas.Web.Data.DraftInvoiceRecord", null)
@@ -375,6 +451,11 @@ namespace Facturas.Web.Data.Migrations
                         .WithMany()
                         .HasForeignKey("DraftInvoiceRecordId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Facturas.Domain.Facturacion.IssuedInvoice", b =>
+                {
+                    b.Navigation("Concepts");
                 });
 
             modelBuilder.Entity("Facturas.Web.Data.DraftInvoiceRecord", b =>

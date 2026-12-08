@@ -371,7 +371,11 @@ public class FacturaWebTests
         Assert.DoesNotContain("Clavo de acero", after);
         Assert.Contains("Verifica el resultado", after);
         var history = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Facturas"));
-        Assert.Contains("Todavía no hay facturas emitidas.", history);
+        Assert.Contains("En duda", history);
+        Assert.Contains("Comercializadora del Valle, S.A. de C.V.", history);
+        Assert.Contains("116.00", history);
+        Assert.DoesNotContain("/Facturas/DownloadXml/", history);
+        Assert.DoesNotContain("/Facturas/DownloadPdf/", history);
     }
 
     [Fact]

@@ -6,11 +6,12 @@ namespace Facturas.Web.Data;
 public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraftInvoiceRepository
 {
     public Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default) =>
-        CreateAsync(DraftOrigin.Manual, factorValue: null, cancellationToken);
+        CreateAsync(DraftOrigin.Manual, factorValue: null, cancellationToken: cancellationToken);
 
     public async Task<DraftInvoice> CreateAsync(
         DraftOrigin origin,
         decimal? factorValue,
+        string? originCfdiUuid = null,
         CancellationToken cancellationToken = default)
     {
         var record = new DraftInvoiceRecord
@@ -18,6 +19,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
             CreatedAt = DateTime.Now,
             Origin = origin,
             FactorValue = factorValue,
+            OriginCfdiUuid = originCfdiUuid,
         };
         context.DraftInvoices.Add(record);
         await context.SaveChangesAsync(cancellationToken);
@@ -33,6 +35,18 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
             .FirstOrDefaultAsync(draft => draft.Id == id, cancellationToken);
 
         return record is null ? null : ToDomain(record);
+    }
+
+    public async Task<IReadOnlyList<DraftInvoice>> ListUncertainAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var records = await context.DraftInvoices
+            .Include(draft => draft.Concepts)
+            .AsNoTracking()
+            .Where(draft => draft.IsStampUncertain)
+            .ToListAsync(cancellationToken);
+
+        return records.Select(ToDomain).ToList();
     }
 
     public async Task SaveAsync(DraftInvoice draft, CancellationToken cancellationToken = default)
@@ -51,6 +65,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.FactorValue = draft.FactorValue;
         record.IsFactorApplied = draft.IsFactorApplied;
         record.IsStampUncertain = draft.IsStampUncertain;
+        record.OriginCfdiUuid = draft.OriginCfdiUuid;
 
         foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
@@ -118,7 +133,8 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.UnitValue,
                 line.TaxRate,
                 line.Unit,
-                line.OriginalUnitValue)));
+                line.OriginalUnitValue)),
+        record.OriginCfdiUuid);
 
     private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {

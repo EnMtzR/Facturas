@@ -20,6 +20,10 @@ _Avoid_: vista previa, preview, resumen, carrito
 Una partida de la **Factura**: clave de producto SAT, clave de unidad, unidad, cantidad, valor unitario, importe e impuestos.
 _Avoid_: línea, partida, producto
 
+**Historial**:
+La lista de las **Facturas** emitidas y de los **Borradores de factura** con **Resultado incierto**. Muestra fecha, folio, **Cliente**, total y estado; se filtra por rango de fechas y por **Cliente**. Cada **Factura** lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo, y desde ahí se descargan su XML y su PDF.
+_Avoid_: listado, registro, bandeja
+
 ## Actores
 
 **Emisor**:
@@ -51,7 +55,7 @@ La petición que se persiste antes de enviar una **Factura** al **Proveedor de t
 _Avoid_: solicitud, request, job
 
 **Resultado incierto**:
-El estado de un **Borrador de factura** cuando el **Timbrado** pudo haber ocurrido pero no se pudo confirmar. El borrador queda bloqueado para edición y timbrado; la única salida es la **Verificación**.
+El estado de un **Borrador de factura** cuando el **Timbrado** pudo haber ocurrido pero no se pudo confirmar. El borrador queda bloqueado para edición y timbrado; la única salida es la **Verificación**. Aparece en el **Historial** marcado En duda y no ofrece descargas.
 _Avoid_: error de red, fallo, timeout
 
 **Verificación**:

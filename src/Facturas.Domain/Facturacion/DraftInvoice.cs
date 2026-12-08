@@ -28,6 +28,12 @@ public sealed class DraftInvoice
     public bool IsFactorApplied { get; private set; }
 
     /// <summary>
+    /// UUID del CFDI de origen del que nació el borrador. Queda nulo en la captura manual y en
+    /// los CFDI sin Timbre Fiscal Digital; sirve para rastrear de dónde salió la Factura.
+    /// </summary>
+    public string? OriginCfdiUuid { get; private set; }
+
+    /// <summary>
     /// Un timbrado quedó en duda y nadie lo ha verificado. Mientras sea verdadero, el borrador
     /// no se puede editar ni volver a timbrar: la factura pudo haberse emitido ya.
     /// </summary>
@@ -50,11 +56,13 @@ public sealed class DraftInvoice
     public static DraftInvoice Create(
         DateTime createdAt,
         DraftOrigin origin = DraftOrigin.Manual,
-        decimal? factorValue = null) => new()
+        decimal? factorValue = null,
+        string? originCfdiUuid = null) => new()
         {
             CreatedAt = createdAt,
             Origin = origin,
             FactorValue = factorValue,
+            OriginCfdiUuid = NormalizeUuid(origin, originCfdiUuid),
         };
 
     /// <summary>
@@ -68,7 +76,8 @@ public sealed class DraftInvoice
         decimal? factorValue,
         bool isFactorApplied,
         bool isStampUncertain,
-        IEnumerable<DraftConceptState> concepts)
+        IEnumerable<DraftConceptState> concepts,
+        string? originCfdiUuid = null)
     {
         var draft = new DraftInvoice
         {
@@ -79,11 +88,18 @@ public sealed class DraftInvoice
             FactorValue = factorValue,
             IsFactorApplied = isFactorApplied,
             IsStampUncertain = isStampUncertain,
+            OriginCfdiUuid = NormalizeUuid(origin, originCfdiUuid),
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
         return draft;
     }
+
+    /// <summary>
+    /// Un borrador de captura manual nunca guarda un CFDI de origen, aunque el llamador lo envíe.
+    /// </summary>
+    private static string? NormalizeUuid(DraftOrigin origin, string? uuid) =>
+        origin == DraftOrigin.Cfdi && !string.IsNullOrWhiteSpace(uuid) ? uuid.Trim() : null;
 
     public Result<DraftConcept> AddConcept(DraftConceptData data)
     {

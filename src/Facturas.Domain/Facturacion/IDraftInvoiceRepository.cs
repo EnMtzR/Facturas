@@ -11,14 +11,22 @@ public interface IDraftInvoiceRepository
     Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Crea y guarda un borrador vacío con su origen y el valor del Factor vigente.
+    /// Crea y guarda un borrador vacío con su origen, el valor del Factor vigente y, cuando
+    /// nace de un CFDI de origen, su UUID.
     /// </summary>
     Task<DraftInvoice> CreateAsync(
         DraftOrigin origin,
         decimal? factorValue,
+        string? originCfdiUuid = null,
         CancellationToken cancellationToken = default);
 
     Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lista los borradores con Timbrado incierto, con sus Conceptos para calcular su total.
+    /// Son las entradas "en duda" del historial.
+    /// </summary>
+    Task<IReadOnlyList<DraftInvoice>> ListUncertainAsync(CancellationToken cancellationToken = default);
 
     Task SaveAsync(DraftInvoice draft, CancellationToken cancellationToken = default);
 

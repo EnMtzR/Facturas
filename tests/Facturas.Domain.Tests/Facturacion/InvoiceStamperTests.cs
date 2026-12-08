@@ -492,10 +492,16 @@ public class InvoiceStamperTests
         public Task<DraftInvoice> CreateAsync(
             DraftOrigin origin,
             decimal? factorValue,
+            string? originCfdiUuid = null,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult(Draft?.Id == id ? Draft : null);
+
+        public Task<IReadOnlyList<DraftInvoice>> ListUncertainAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<DraftInvoice>>(
+                Draft is { IsStampUncertain: true } ? [Draft] : []);
 
         public Task SaveAsync(DraftInvoice draft, CancellationToken cancellationToken = default)
         {

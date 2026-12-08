@@ -11,7 +11,7 @@ public class CfdiParserTests
         var result = ParseSample("FACT-LM-109359.xml");
 
         Assert.True(result.IsSuccess);
-        var concepts = result.Value!;
+        var concepts = result.Value!.Concepts;
         Assert.Equal(13, concepts.Count);
 
         var first = concepts[0];
@@ -33,7 +33,7 @@ public class CfdiParserTests
         var result = ParseSample("71C06749-3946-5FE4-8073-B97DA674B65E.xml");
 
         Assert.True(result.IsSuccess);
-        var concepts = result.Value!;
+        var concepts = result.Value!.Concepts;
         Assert.Equal(12, concepts.Count);
 
         var antenna = concepts[0];
@@ -51,7 +51,25 @@ public class CfdiParserTests
         Assert.Equal(301.724138m, shipping.UnitValue);
     }
 
-    private static Result<IReadOnlyList<SourceConcept>> ParseSample(string name)
+    [Fact]
+    public void Parse_reads_the_timbre_uuid_of_the_source_cfdi()
+    {
+        var result = ParseSample("FACT-LM-109359.xml");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("X0000X-3B99-4CA8-99B2-BXX00X036EC", result.Value!.Uuid);
+    }
+
+    [Fact]
+    public void Parse_leaves_the_uuid_empty_when_the_source_cfdi_has_no_timbre()
+    {
+        var result = ParseXml(Cfdi(Concept));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value!.Uuid);
+    }
+
+    private static Result<SourceCfdi> ParseSample(string name)
     {
         using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "samples", name));
         return CfdiParser.Parse(stream);
@@ -134,7 +152,7 @@ public class CfdiParserTests
         var result = ParseXml(Cfdi(concept));
 
         Assert.True(result.IsSuccess);
-        var parsedConcept = Assert.Single(result.Value!);
+        var parsedConcept = Assert.Single(result.Value!.Concepts);
         Assert.Equal("43221703 H87 ANTENA PARA TV", parsedConcept.Sku);
         Assert.Equal("Antena   para TV", parsedConcept.Description);
     }
@@ -156,7 +174,7 @@ public class CfdiParserTests
         var result = ParseXml(Cfdi(concept));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(0.08m, Assert.Single(result.Value!).TaxRate);
+        Assert.Equal(0.08m, Assert.Single(result.Value!.Concepts).TaxRate);
     }
 
     [Fact]
@@ -179,7 +197,7 @@ public class CfdiParserTests
         Assert.Contains("Concepto 1: el IVA exento no está soportado.", result.Errors.Select(error => error.Message));
     }
 
-    private static Result<IReadOnlyList<SourceConcept>> ParseXml(string xml)
+    private static Result<SourceCfdi> ParseXml(string xml)
     {
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
         return CfdiParser.Parse(stream);

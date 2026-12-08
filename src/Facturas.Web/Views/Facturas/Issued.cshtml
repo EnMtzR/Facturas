@@ -36,6 +36,12 @@
                 <div class="small text-muted">@invoice.ClienteRfc</div>
             </dd>
 
+            @if (!string.IsNullOrWhiteSpace(invoice.OriginCfdiUuid))
+            {
+                <dt class="col-sm-4">CFDI de origen</dt>
+                <dd class="col-sm-8"><code>@invoice.OriginCfdiUuid</code></dd>
+            }
+
             <dt class="col-sm-4">Subtotal</dt>
             <dd class="col-sm-8">@invoice.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
 
@@ -45,6 +51,49 @@
             <dt class="col-sm-4 fw-bold">Total</dt>
             <dd class="col-sm-8 fw-bold">@invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
+    </div>
+</div>
+
+<div class="card col-lg-8 mb-4">
+    <div class="card-header">Conceptos</div>
+    <div class="card-body">
+        @if (invoice.Concepts.Count == 0)
+        {
+            <p class="mb-0">La Factura no tiene Conceptos registrados.</p>
+        }
+        else
+        {
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Concepto</th>
+                        <th class="text-end">Cantidad</th>
+                        <th class="text-end">Valor unitario</th>
+                        <th class="text-end">Importe</th>
+                        <th class="text-end">Impuestos</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in invoice.Concepts)
+                    {
+                        <tr>
+                            <td>
+                                @line.Description
+                                <div class="small text-muted">
+                                    @line.ProductSatKey · @line.UnitKey@(string.IsNullOrEmpty(line.Unit) ? "" : $" · {line.Unit}")
+                                </div>
+                            </td>
+                            <td class="text-end">@line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@line.UnitValue.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@line.Amount.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@line.Tax.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@line.Total.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     </div>
 </div>
 
