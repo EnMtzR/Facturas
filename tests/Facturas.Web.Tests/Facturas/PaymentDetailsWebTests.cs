@@ -87,7 +87,7 @@ public class PaymentDetailsWebTests
     }
 
     [Fact]
-    public async Task Stamping_a_draft_whose_cfdi_use_differs_from_the_client_is_blocked_before_calling_the_provider()
+    public async Task A_cfdi_use_that_differs_from_the_client_is_allowed_and_sent_to_the_provider()
     {
         var provider = new RecordingStampProvider();
         await using var factory = new FacturasWebFactory().WithWebHostBuilder(builder =>
@@ -110,10 +110,9 @@ public class PaymentDetailsWebTests
 
         var stamp = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
 
-        Assert.Equal(HttpStatusCode.OK, stamp.StatusCode);
-        var html = await HtmlTest.ReadHtmlAsync(stamp);
-        Assert.Contains("El uso de CFDI del borrador no coincide con el del Cliente.", html);
-        Assert.Null(provider.LastRequest);
+        Assert.Equal(HttpStatusCode.Redirect, stamp.StatusCode);
+        Assert.Matches("/Facturas/Issued/\\d+", stamp.Headers.Location!.ToString());
+        Assert.Equal("G01", Assert.IsType<StampRequest>(provider.LastRequest).UsoCfdi);
     }
 
     [Fact]

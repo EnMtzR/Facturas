@@ -17,7 +17,7 @@ Conjunto editable de **Conceptos** y datos fiscales antes del **Timbrado**. Pued
 _Avoid_: vista previa, preview, resumen, carrito
 
 **Datos fiscales de la operación**:
-El uso de CFDI, la forma de pago, el método de pago y, cuando hacen falta, las condiciones de pago de un **Borrador de factura**. Viven en el borrador y no en el **Cliente**, porque una misma persona puede recibir facturas con distintos usos de CFDI o distintas formas de pago. El uso de CFDI se precarga con el del Cliente y debe coincidir con él al timbrar.
+El uso de CFDI, la forma de pago, el método de pago y, cuando hacen falta, las condiciones de pago de un **Borrador de factura**. Viven en el borrador y no en el **Cliente**, porque una misma persona puede recibir facturas con distintos usos de CFDI o distintas formas de pago. El uso de CFDI se precarga con el del Cliente y puede cambiarse; el editor solo advierte si no coincide con el habitual del Cliente.
 _Avoid_: datos de pago, encabezado, parámetros de factura
 
 **Concepto**:

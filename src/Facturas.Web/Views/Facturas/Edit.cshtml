@@ -97,11 +97,15 @@
                         }
                         @foreach (var form in Model.PaymentFormOptions)
                         {
-                            <option value="@form.Code" selected="@(form.Code == Model.Draft.PaymentFormCode)">
+                            <option value="@form.Code" selected="@(form.Code == Model.Draft.PaymentFormCode)"
+                                    data-method="@(form.Code is "98" or "99" ? "PPD" : "PUE,PPD")">
                                 @form.Code — @form.Description
                             </option>
                         }
                     </select>
+                    <div class="form-text">
+                        Las formas 98 y 99 solo aplican al método de pago PPD.
+                    </div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="paymentMethodCode">Método de pago</label>
@@ -124,7 +128,7 @@
                            maxlength="@DraftInvoice.MaxPaymentConditionsLength"
                            value="@Model.Draft.PaymentConditions"
                            placeholder="Ej. Pago en 2 parcialidades: 50% a la firma, 50% a 30 días" />
-                    <div class="form-text">
+                    <div class="form-text" id="paymentConditionsHint">
                         Obligatorias cuando la forma de pago es «99» o el método es «PPD».
                     </div>
                 </div>
@@ -132,15 +136,51 @@
 
             @if (useMismatch)
             {
-                <div class="alert alert-warning mt-3 mb-0" role="alert">
-                    El uso de CFDI del borrador (<strong>@Model.Draft.UsoCfdi</strong>) no coincide con el del Cliente
-                    (<strong>@Model.SelectedCliente!.UsoCfdi</strong>). El timbrado se rechazará mientras no coincidan:
-                    ajústalo aquí o corrige al Cliente.
+                <div class="alert alert-info mt-3 mb-0" role="alert">
+                    El uso de CFDI del borrador (<strong>@Model.Draft.UsoCfdi</strong>) no es el habitual del Cliente
+                    (<strong>@Model.SelectedCliente!.UsoCfdi</strong>). Está permitido si esta factura es distinta; verifica que sea el correcto.
                 </div>
             }
 
             <button type="submit" class="btn btn-outline-primary mt-3">Guardar datos fiscales</button>
         </form>
+
+        <script>
+            (function () {
+                var method = document.getElementById("paymentMethodCode");
+                var form = document.getElementById("paymentFormCode");
+                if (!method || !form) {
+                    return;
+                }
+
+                function refresh() {
+                    var wantsInstallments = method.value === "PPD";
+                    Array.prototype.forEach.call(form.options, function (option) {
+                        var allowed = !option.dataset.method;
+                        if (!allowed) {
+                            allowed = option.dataset.method.split(",").indexOf(method.value) >= 0;
+                        }
+
+                        option.hidden = !allowed;
+                        option.disabled = !allowed;
+                    });
+
+                    if (form.selectedOptions.length === 0 || form.selectedOptions[0].disabled) {
+                        var first = Array.prototype.find.call(form.options, function (option) { return !option.disabled; });
+                        if (first) {
+                            first.selected = true;
+                        }
+                    }
+
+                    var conditions = document.getElementById("paymentConditions");
+                    conditions.required = wantsInstallments || form.value === "99";
+                }
+
+                method.addEventListener("change", refresh);
+                form.addEventListener("change", refresh);
+                refresh();
+            })();
+        </script>
     </div>
 </div>
 

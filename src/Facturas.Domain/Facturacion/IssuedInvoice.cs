@@ -93,8 +93,6 @@ public sealed class IssuedInvoice
             errors.Add(new("Timbrado", "El timbrado no fue exitoso."));
         }
 
-        errors.AddRange(ValidateRequest(draft, cliente));
-
         if (errors.Count > 0)
         {
             return Result<IssuedInvoice>.Failure(errors);
@@ -122,23 +120,6 @@ public sealed class IssuedInvoice
         invoice._concepts.AddRange(draft.Concepts.Select(IssuedConcept.Snapshot));
 
         return Result<IssuedInvoice>.Success(invoice);
-    }
-
-    /// <summary>
-    /// La Factura conserva los datos fiscales que se timbraron. Si el Cliente o el borrador
-    /// cambian después del envío, no se registra una Factura con datos que no corresponden.
-    /// </summary>
-    private static IReadOnlyList<ValidationError> ValidateRequest(DraftInvoice draft, Cliente cliente)
-    {
-        var errors = new List<ValidationError>();
-        var use = string.IsNullOrWhiteSpace(cliente.UsoCfdi) ? draft.UsoCfdi : cliente.UsoCfdi;
-
-        if (!string.Equals(draft.UsoCfdi, use, StringComparison.OrdinalIgnoreCase))
-        {
-            errors.Add(new(nameof(DraftInvoice.UsoCfdi), "El uso de CFDI del borrador no coincide con el del Cliente."));
-        }
-
-        return errors;
     }
 
     /// <summary>

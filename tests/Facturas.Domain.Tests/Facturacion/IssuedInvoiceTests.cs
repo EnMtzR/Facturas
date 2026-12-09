@@ -112,8 +112,10 @@ public class IssuedInvoiceTests
     }
 
     [Fact]
-    public void Create_rejects_a_draft_whose_cfdi_use_does_not_match_the_client()
+    public void Create_accepts_a_cfdi_use_that_differs_from_the_client()
     {
+        // El uso de CFDI es de la factura, no del Cliente: una misma persona puede recibir
+        // facturas con distintos usos, así que no se bloquea.
         var draft = StampableDraft();
         draft.UpdatePaymentDetails("G01", "01", "PUE", string.Empty);
 
@@ -123,8 +125,8 @@ public class IssuedInvoiceTests
             StampResult.Stamped("UUID-1", "F-1"),
             IssuedAt);
 
-        Assert.False(result.IsSuccess);
-        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.UsoCfdi));
+        Assert.True(result.IsSuccess);
+        Assert.Equal("G01", result.Value!.UsoCfdi);
     }
 
     private static DraftInvoice StampableDraft()

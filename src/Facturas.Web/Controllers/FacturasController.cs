@@ -422,21 +422,13 @@ public class FacturasController(
             ModelState.AddModelError(string.Empty, "El Cliente del borrador ya no existe.");
         }
 
-        // El sistema deja capturar un uso de CFDI distinto al del Cliente, pero el SAT exige que
-        // coincidan: se detiene aquí, antes de gastar un timbre en una factura condenada.
-        if (draft.ClienteId is not null &&
-            cliente is not null &&
-            !string.Equals(draft.UsoCfdi, cliente.UsoCfdi, StringComparison.OrdinalIgnoreCase))
-        {
-            ModelState.AddModelError(string.Empty, "El uso de CFDI del borrador no coincide con el del Cliente.");
-        }
-
         if (!ModelState.IsValid)
         {
             return await EditViewAsync(id, search: null, cancellationToken);
         }
 
-        var request = BuildStampRequest(draft, emisor!, cliente!, DateTime.Now);        var outcome = await invoiceStamper.StampAsync(draft, cliente!, request, request.IssuedAt, cancellationToken);
+        var request = BuildStampRequest(draft, emisor!, cliente!, DateTime.Now);
+        var outcome = await invoiceStamper.StampAsync(draft, cliente!, request, request.IssuedAt, cancellationToken);
         return RedirectToStampOutcome(outcome, id, isVerification: false);
     }
 

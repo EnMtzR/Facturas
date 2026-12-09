@@ -240,7 +240,7 @@ public sealed class DraftInvoice
         return concept is not null && _concepts.Remove(concept);
     }
 
-    public bool SetCliente(int clienteId, string? usoCfdi = null)
+    public bool SetCliente(int clienteId, string? useCfdi = null)
     {
         if (IsStampUncertain)
         {
@@ -250,7 +250,7 @@ public sealed class DraftInvoice
         ClienteId = clienteId;
 
         // El uso de CFDI del Cliente solo precarga el borrador; una vez elegido a mano, se respeta.
-        var defaultUso = NormalizeCode(usoCfdi);
+        var defaultUso = NormalizeCode(useCfdi);
         if (!_usoCfdiChosen && defaultUso.Length > 0)
         {
             UsoCfdi = defaultUso;
