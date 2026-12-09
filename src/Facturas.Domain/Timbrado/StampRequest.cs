@@ -18,7 +18,10 @@ public sealed record StampRequest(
     decimal Taxes,
     decimal Total,
     IReadOnlyList<StampRequestConcept> Concepts,
-    DateTime IssuedAt);
+    DateTime IssuedAt,
+    string PaymentFormCode = "",
+    string PaymentMethodCode = "",
+    string PaymentConditions = "");
 
 public sealed record StampRequestConcept(
     string ProductSatKey,

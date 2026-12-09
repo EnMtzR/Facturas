@@ -82,10 +82,11 @@ La suite automatizada **nunca** llama a la API real. El humo se ejecuta a mano c
 1. Configura las credenciales con `Fiscalapi:Environment = Test`.
 2. Arranca la aplicación y captura el **Emisor**, un **Cliente** y un **Producto**.
 3. Crea un **Borrador de factura** manual, agrega un **Concepto** y timbra.
-4. Verifica que el UUID y el folio **no** empiecen con `SIM-` y que la Factura aparezca en el historial.
-5. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"` y el `TimbreFiscalDigital` con el UUID devuelto.
-6. Desde el mismo detalle, envía la factura al correo del **Cliente** y confirma que el resultado queda registrado. Si el proveedor no declara la capacidad de correo, la pantalla lo avisa y deja el XML y el PDF para entregarla a mano.
-7. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
+4. En **Datos fiscales de la operación** elige el uso de CFDI, la forma y el método de pago. Para una factura a crédito usa forma **03 — Transferencia electrónica de fondos** y método **PPD**, y captura las **condiciones de pago**: sin ellas el sistema no deja timbrar.
+5. Verifica que el UUID y el folio **no** empiecen con `SIM-` y que la Factura aparezca en el historial.
+6. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"`, que `FormaPago`, `MetodoPago` y `CondicionesDePago` coincidan con lo capturado y el `TimbreFiscalDigital` con el UUID devuelto.
+7. Desde el mismo detalle, envía la factura al correo del **Cliente** y confirma que el resultado queda registrado. Si el proveedor no declara la capacidad de correo, la pantalla lo avisa y deja el XML y el PDF para entregarla a mano.
+8. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
 
 Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la integración.
 

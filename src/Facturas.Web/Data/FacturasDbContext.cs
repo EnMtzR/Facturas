@@ -71,6 +71,11 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.Property(d => d.IsFactorApplied).IsRequired();
         draft.Property(d => d.IsStampUncertain).IsRequired();
         draft.Property(d => d.OriginCfdiUuid).HasMaxLength(36);
+        draft.Property(d => d.UsoCfdi).HasMaxLength(4).IsRequired();
+        draft.Property(d => d.PaymentFormCode).HasMaxLength(2).IsRequired();
+        draft.Property(d => d.PaymentMethodCode).HasMaxLength(3).IsRequired();
+        draft.Property(d => d.PaymentConditions).HasMaxLength(DraftInvoice.MaxPaymentConditionsLength).IsRequired();
+        draft.Property(d => d.IsUsoCfdiChosen).IsRequired();
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)
@@ -129,6 +134,10 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.Property(invoice => invoice.EmailRecipient).HasMaxLength(Cliente.MaxEmailLength);
         issued.Property(invoice => invoice.EmailFailureReason).HasMaxLength(2000);
         issued.Property(invoice => invoice.OriginCfdiUuid).HasMaxLength(36);
+        issued.Property(invoice => invoice.UsoCfdi).HasMaxLength(4).IsRequired();
+        issued.Property(invoice => invoice.PaymentFormCode).HasMaxLength(2).IsRequired();
+        issued.Property(invoice => invoice.PaymentMethodCode).HasMaxLength(3).IsRequired();
+        issued.Property(invoice => invoice.PaymentConditions).HasMaxLength(IssuedInvoice.MaxPaymentConditionsLength).IsRequired();
         issued.HasMany(invoice => invoice.Concepts)
             .WithOne()
             .HasForeignKey("IssuedInvoiceId")

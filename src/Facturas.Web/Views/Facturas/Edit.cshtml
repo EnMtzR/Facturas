@@ -3,6 +3,11 @@
 @{
     ViewData["Title"] = "Borrador de factura";
     var factorText = Model.Draft.FactorValue?.ToString("0.######", CultureInfo.InvariantCulture) ?? "—";
+    var selectedUso = Model.UsoCfdiOptions.FirstOrDefault(uso => uso.Code == Model.Draft.UsoCfdi);
+    var selectedForm = Model.PaymentFormOptions.FirstOrDefault(form => form.Code == Model.Draft.PaymentFormCode);
+    var selectedMethod = Model.PaymentMethodOptions.FirstOrDefault(method => method.Code == Model.Draft.PaymentMethodCode);
+    var useMismatch = Model.SelectedCliente is Cliente cliente &&
+        !string.Equals(cliente.UsoCfdi, Model.Draft.UsoCfdi, StringComparison.OrdinalIgnoreCase);
 }
 
 <h1>Borrador de factura</h1>
@@ -56,6 +61,86 @@
                 </div>
             </form>
         }
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Datos fiscales de la operación</div>
+    <div class="card-body">
+        <form asp-action="SetPaymentDetails" asp-route-id="@Model.Draft.Id" method="post">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="useCfdi">Uso de CFDI</label>
+                    <select id="useCfdi" name="useCfdi" class="form-select" required>
+                        @if (selectedUso is null)
+                        {
+                            <option value="" selected>— Selecciona un uso de CFDI —</option>
+                        }
+                        @foreach (var uso in Model.UsoCfdiOptions)
+                        {
+                            <option value="@uso.Code" selected="@(uso.Code == Model.Draft.UsoCfdi)">
+                                @uso.Code — @uso.Description
+                            </option>
+                        }
+                    </select>
+                    <div class="form-text">
+                        Es el uso que le dará el Cliente. Se precarga con el del Cliente; cámbialo si
+                        esta compra es distinta.
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="paymentFormCode">Forma de pago</label>
+                    <select id="paymentFormCode" name="paymentFormCode" class="form-select" required>
+                        @if (selectedForm is null)
+                        {
+                            <option value="" selected>— Selecciona una forma de pago —</option>
+                        }
+                        @foreach (var form in Model.PaymentFormOptions)
+                        {
+                            <option value="@form.Code" selected="@(form.Code == Model.Draft.PaymentFormCode)">
+                                @form.Code — @form.Description
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="paymentMethodCode">Método de pago</label>
+                    <select id="paymentMethodCode" name="paymentMethodCode" class="form-select" required>
+                        @if (selectedMethod is null)
+                        {
+                            <option value="" selected>— Selecciona un método de pago —</option>
+                        }
+                        @foreach (var method in Model.PaymentMethodOptions)
+                        {
+                            <option value="@method.Code" selected="@(method.Code == Model.Draft.PaymentMethodCode)">
+                                @method.Code — @method.Description
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="paymentConditions">Condiciones de pago</label>
+                    <input id="paymentConditions" name="paymentConditions" class="form-control"
+                           maxlength="@DraftInvoice.MaxPaymentConditionsLength"
+                           value="@Model.Draft.PaymentConditions"
+                           placeholder="Ej. Pago en 2 parcialidades: 50% a la firma, 50% a 30 días" />
+                    <div class="form-text">
+                        Obligatorias cuando la forma de pago es «99» o el método es «PPD».
+                    </div>
+                </div>
+            </div>
+
+            @if (useMismatch)
+            {
+                <div class="alert alert-warning mt-3 mb-0" role="alert">
+                    El uso de CFDI del borrador (<strong>@Model.Draft.UsoCfdi</strong>) no coincide con el del Cliente
+                    (<strong>@Model.SelectedCliente!.UsoCfdi</strong>). El timbrado se rechazará mientras no coincidan:
+                    ajústalo aquí o corrige al Cliente.
+                </div>
+            }
+
+            <button type="submit" class="btn btn-outline-primary mt-3">Guardar datos fiscales</button>
+        </form>
     </div>
 </div>
 

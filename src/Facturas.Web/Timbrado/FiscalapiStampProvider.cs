@@ -252,8 +252,14 @@ public sealed class FiscalapiStampProvider : IStampProvider
         VersionCode = "4.0",
         Series = request.EmisorSerie,
         Date = request.IssuedAt,
-        PaymentFormCode = "01",
-        PaymentMethodCode = "PUE",
+        // Los datos fiscales de la operación vienen del Borrador de factura. Solo un intento
+        // guardado antes de que el dominio los modelara llega vacío y conserva el valor original
+        // para no cambiar el cuerpo de un reintento idempotente.
+        PaymentFormCode = UseOr(request.PaymentFormCode, "01"),
+        PaymentMethodCode = UseOr(request.PaymentMethodCode, "PUE"),
+        PaymentConditions = string.IsNullOrWhiteSpace(request.PaymentConditions)
+            ? null
+            : request.PaymentConditions.Trim(),
         CurrencyCode = "MXN",
         TypeCode = "I",
         ExportCode = "01",
@@ -270,6 +276,9 @@ public sealed class FiscalapiStampProvider : IStampProvider
         },
         Items = request.Concepts.Select(ToInvoiceItem).ToList(),
     };
+
+    private static string UseOr(string value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value;
 
     private static InvoiceItem ToInvoiceItem(StampRequestConcept concept)
     {

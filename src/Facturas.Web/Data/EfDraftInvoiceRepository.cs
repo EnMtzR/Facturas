@@ -12,6 +12,7 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         DraftOrigin origin,
         decimal? factorValue,
         string? originCfdiUuid = null,
+        string? useCfdi = null,
         CancellationToken cancellationToken = default)
     {
         var record = new DraftInvoiceRecord
@@ -20,6 +21,9 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
             Origin = origin,
             FactorValue = factorValue,
             OriginCfdiUuid = originCfdiUuid,
+            UsoCfdi = string.IsNullOrWhiteSpace(useCfdi) ? DraftInvoice.DefaultUsoCfdi : useCfdi.Trim().ToUpperInvariant(),
+            PaymentFormCode = PaymentFormCatalog.Cash,
+            PaymentMethodCode = PaymentMethodCatalog.PaidInFull,
         };
         context.DraftInvoices.Add(record);
         await context.SaveChangesAsync(cancellationToken);
@@ -66,6 +70,11 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.IsFactorApplied = draft.IsFactorApplied;
         record.IsStampUncertain = draft.IsStampUncertain;
         record.OriginCfdiUuid = draft.OriginCfdiUuid;
+        record.UsoCfdi = draft.UsoCfdi;
+        record.PaymentFormCode = draft.PaymentFormCode;
+        record.PaymentMethodCode = draft.PaymentMethodCode;
+        record.PaymentConditions = draft.PaymentConditions;
+        record.IsUsoCfdiChosen = draft.IsUsoCfdiChosen;
 
         foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
@@ -134,7 +143,12 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.TaxRate,
                 line.Unit,
                 line.OriginalUnitValue)),
-        record.OriginCfdiUuid);
+        record.OriginCfdiUuid,
+        record.UsoCfdi,
+        record.PaymentFormCode,
+        record.PaymentMethodCode,
+        record.PaymentConditions,
+        record.IsUsoCfdiChosen);
 
     private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {

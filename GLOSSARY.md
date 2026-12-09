@@ -16,6 +16,10 @@ _Avoid_: comprobante fiscal, documento, invoice
 Conjunto editable de **Conceptos** y datos fiscales antes del **Timbrado**. Puede originarse en un **CFDI de origen** o capturarse desde cero, y una vez abierto se edita igual en ambos casos.
 _Avoid_: vista previa, preview, resumen, carrito
 
+**Datos fiscales de la operación**:
+El uso de CFDI, la forma de pago, el método de pago y, cuando hacen falta, las condiciones de pago de un **Borrador de factura**. Viven en el borrador y no en el **Cliente**, porque una misma persona puede recibir facturas con distintos usos de CFDI o distintas formas de pago. El uso de CFDI se precarga con el del Cliente y debe coincidir con él al timbrar.
+_Avoid_: datos de pago, encabezado, parámetros de factura
+
 **Concepto**:
 Una partida de la **Factura**: clave de producto SAT, clave de unidad, unidad, cantidad, valor unitario, importe e impuestos.
 _Avoid_: línea, partida, producto

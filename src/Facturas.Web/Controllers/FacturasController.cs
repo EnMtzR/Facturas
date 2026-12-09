@@ -60,7 +60,11 @@ public class FacturasController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
-        var draft = await draftRepository.CreateAsync(cancellationToken);
+        var draft = await draftRepository.CreateAsync(
+            DraftOrigin.Manual,
+            factorValue: null,
+            useCfdi: DraftInvoice.DefaultUsoCfdi,
+            cancellationToken: cancellationToken);
         return RedirectToAction(nameof(Edit), new { id = draft.Id });
     }
 
@@ -211,19 +215,56 @@ public class FacturasController(
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        if (clienteId is null || await clienteRepository.GetAsync(clienteId.Value, cancellationToken) is null)
+        if (clienteId is null || await clienteRepository.GetAsync(clienteId.Value, cancellationToken) is not Cliente cliente)
         {
             TempData["Error"] = "Selecciona un Cliente válido.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        if (!draft.SetCliente(clienteId.Value))
+        if (!draft.SetCliente(cliente.Id, cliente.UsoCfdi))
         {
             TempData["Error"] = StampMessages.Locked;
             return RedirectToAction(nameof(Edit), new { id });
         }
 
         await draftRepository.SaveAsync(draft, cancellationToken);
+        return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    /// <summary>
+    /// Guarda los datos fiscales de la operación. El dominio rechaza las combinaciones que el
+    /// SAT no acepta y el mensaje se muestra junto al campo que las provoca.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetPaymentDetails(
+        int id,
+        string? useCfdi,
+        string? paymentFormCode,
+        string? paymentMethodCode,
+        string? paymentConditions,
+        CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        if (BlockIfUncertain(draft))
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var result = draft.UpdatePaymentDetails(useCfdi, paymentFormCode, paymentMethodCode, paymentConditions);
+        if (!result.IsSuccess)
+        {
+            TempData["Error"] = string.Join(" ", result.Errors.Select(error => error.Message));
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        TempData["Success"] = "Se guardaron los datos fiscales de la operación.";
         return RedirectToAction(nameof(Edit), new { id });
     }
 
@@ -381,13 +422,21 @@ public class FacturasController(
             ModelState.AddModelError(string.Empty, "El Cliente del borrador ya no existe.");
         }
 
+        // El sistema deja capturar un uso de CFDI distinto al del Cliente, pero el SAT exige que
+        // coincidan: se detiene aquí, antes de gastar un timbre en una factura condenada.
+        if (draft.ClienteId is not null &&
+            cliente is not null &&
+            !string.Equals(draft.UsoCfdi, cliente.UsoCfdi, StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError(string.Empty, "El uso de CFDI del borrador no coincide con el del Cliente.");
+        }
+
         if (!ModelState.IsValid)
         {
             return await EditViewAsync(id, search: null, cancellationToken);
         }
 
-        var request = BuildStampRequest(draft, emisor!, cliente!, DateTime.Now);
-        var outcome = await invoiceStamper.StampAsync(draft, cliente!, request, request.IssuedAt, cancellationToken);
+        var request = BuildStampRequest(draft, emisor!, cliente!, DateTime.Now);        var outcome = await invoiceStamper.StampAsync(draft, cliente!, request, request.IssuedAt, cancellationToken);
         return RedirectToStampOutcome(outcome, id, isVerification: false);
     }
 
@@ -603,7 +652,9 @@ public class FacturasController(
         cliente.LegalName,
         cliente.PostalCode,
         cliente.RegimenFiscal,
-        cliente.UsoCfdi,
+        // El uso de CFDI se captura por factura aunque se precargue del Cliente; la forma, el
+        // método y las condiciones de pago viven en el borrador.
+        draft.UsoCfdi,
         draft.Subtotal,
         draft.Taxes,
         draft.Total,
@@ -617,5 +668,8 @@ public class FacturasController(
                 concept.TaxRate,
                 concept.Unit))
             .ToList(),
-        issuedAt);
+        issuedAt,
+        draft.PaymentFormCode,
+        draft.PaymentMethodCode,
+        draft.PaymentConditions);
 }

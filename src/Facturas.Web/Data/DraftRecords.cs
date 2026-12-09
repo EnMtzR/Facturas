@@ -11,6 +11,19 @@ public sealed class DraftInvoiceRecord
 
     public int? ClienteId { get; set; }
 
+    public string UsoCfdi { get; set; } = DraftInvoice.DefaultUsoCfdi;
+
+    public string PaymentFormCode { get; set; } = string.Empty;
+
+    public string PaymentMethodCode { get; set; } = string.Empty;
+
+    public string PaymentConditions { get; set; } = string.Empty;
+
+    /// <summary>
+    /// El usuario eligió el Uso de CFDI a mano: cambiar de Cliente ya no lo reemplaza.
+    /// </summary>
+    public bool IsUsoCfdiChosen { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DraftOrigin Origin { get; set; }

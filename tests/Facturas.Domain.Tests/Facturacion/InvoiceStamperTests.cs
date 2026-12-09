@@ -269,6 +269,7 @@ public class InvoiceStamperTests
                 isFactorApplied: false,
                 isStampUncertain: false,
                 concepts: []);
+            Draft.SetCliente(7, "G03");
             Draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
             Cliente = Cliente.Create(new ClienteData(
                 Rfc: "XAXX010101000",
@@ -333,7 +334,9 @@ public class InvoiceStamperTests
             Taxes: 16m,
             Total: 116m,
             Concepts: [new StampRequestConcept("01010101", "H87", "Martillo", 1m, 100m, 0.16m, "Pieza")],
-            IssuedAt: Now);
+            IssuedAt: Now,
+            PaymentFormCode: "01",
+            PaymentMethodCode: "PUE");
     }
 
     private sealed class ScriptedStampProvider : IStampProvider
@@ -493,6 +496,7 @@ public class InvoiceStamperTests
             DraftOrigin origin,
             decimal? factorValue,
             string? originCfdiUuid = null,
+            string? useCfdi = null,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default) =>

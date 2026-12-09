@@ -36,6 +36,33 @@
                 <div class="small text-muted">@invoice.ClienteRfc</div>
             </dd>
 
+            <dt class="col-sm-4">Uso de CFDI</dt>
+            <dd class="col-sm-8">@invoice.UsoCfdi</dd>
+
+            <dt class="col-sm-4">Forma de pago</dt>
+            <dd class="col-sm-8">
+                @invoice.PaymentFormCode
+                @if (PaymentFormCatalog.All.FirstOrDefault(form => form.Code == invoice.PaymentFormCode) is { } form)
+                {
+                    <span class="text-muted">— @form.Description</span>
+                }
+            </dd>
+
+            <dt class="col-sm-4">Método de pago</dt>
+            <dd class="col-sm-8">
+                @invoice.PaymentMethodCode
+                @if (PaymentMethodCatalog.All.FirstOrDefault(method => method.Code == invoice.PaymentMethodCode) is { } method)
+                {
+                    <span class="text-muted">— @method.Description</span>
+                }
+            </dd>
+
+            @if (!string.IsNullOrWhiteSpace(invoice.PaymentConditions))
+            {
+                <dt class="col-sm-4">Condiciones de pago</dt>
+                <dd class="col-sm-8">@invoice.PaymentConditions</dd>
+            }
+
             @if (!string.IsNullOrWhiteSpace(invoice.OriginCfdiUuid))
             {
                 <dt class="col-sm-4">CFDI de origen</dt>

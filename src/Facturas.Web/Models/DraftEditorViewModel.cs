@@ -17,4 +17,19 @@ public sealed class DraftEditorViewModel
     public bool HasEmisor { get; init; }
 
     public DraftConceptFormModel NewConcept { get; init; } = new();
+
+    public IReadOnlyList<UsoCfdiSat> UsoCfdiOptions { get; init; } = UsoCfdiCatalog.All;
+
+    public IReadOnlyList<PaymentFormSat> PaymentFormOptions { get; init; } = PaymentFormCatalog.All;
+
+    public IReadOnlyList<PaymentMethodSat> PaymentMethodOptions { get; init; } = PaymentMethodCatalog.All;
+
+    /// <summary>
+    /// El Cliente elegido define el uso de CFDI de la factura, así que el editor debe avisar
+    /// cuando los dos no coinciden.
+    /// </summary>
+    public Cliente? SelectedCliente =>
+        Draft.ClienteId is int clienteId
+            ? Clientes.FirstOrDefault(cliente => cliente.Id == clienteId)
+            : null;
 }

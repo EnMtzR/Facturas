@@ -51,6 +51,39 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
+    public async Task Stamp_sends_the_payment_details_from_the_request_instead_of_fixed_values()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(
+            Request(paymentFormCode: "03", paymentMethodCode: "PPD", paymentConditions: "Pago en 2 parcialidades"),
+            Key());
+
+        var invoice = client.CreatedInvoice!;
+        Assert.Equal("03", invoice.PaymentFormCode);
+        Assert.Equal("PPD", invoice.PaymentMethodCode);
+        Assert.Equal("Pago en 2 parcialidades", invoice.PaymentConditions);
+    }
+
+    [Fact]
+    public async Task Stamp_omits_payment_conditions_when_the_request_has_none()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+
+        await provider.StampAsync(Request(paymentConditions: "  "), Key());
+
+        Assert.Null(client.CreatedInvoice!.PaymentConditions);
+    }
+
+    [Fact]
     public async Task Stamp_returns_uuid_folio_and_the_provider_invoice_id()
     {
         var provider = Provider(new FakeInvoiceClient
@@ -550,7 +583,11 @@ public class FiscalapiStampProviderTests
         From: new DateTime(2026, 12, 7, 10, 0, 0),
         To: new DateTime(2026, 12, 7, 12, 0, 0));
 
-    private static StampRequest Request(decimal taxRate = 0.16m) => new(
+    private static StampRequest Request(
+        decimal taxRate = 0.16m,
+        string paymentFormCode = "01",
+        string paymentMethodCode = "PUE",
+        string paymentConditions = "") => new(
         EmisorRfc: "ABC120101AB1",
         EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",
         EmisorRegimenFiscal: "601",
@@ -568,7 +605,10 @@ public class FiscalapiStampProviderTests
         [
             new StampRequestConcept("01010101", "H87", "Martillo", 2m, 100m, taxRate, "Pieza"),
         ],
-        IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0));
+        IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0),
+        PaymentFormCode: paymentFormCode,
+        PaymentMethodCode: paymentMethodCode,
+        PaymentConditions: paymentConditions);
 
     private static ApiResponse<Invoice> StampedResponse(string uuid, string folio, string id) => new()
     {

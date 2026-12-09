@@ -11,13 +11,15 @@ public interface IDraftInvoiceRepository
     Task<DraftInvoice> CreateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Crea y guarda un borrador vacío con su origen, el valor del Factor vigente y, cuando
-    /// nace de un CFDI de origen, su UUID.
+    /// Crea y guarda un borrador vacío con su origen, el valor del Factor vigente, su UUID y el
+    /// Uso de CFDI cuando nace de un CFDI de origen. La forma y el método de pago arrancan en
+    /// efectivo y pago en una sola exhibición.
     /// </summary>
     Task<DraftInvoice> CreateAsync(
         DraftOrigin origin,
         decimal? factorValue,
         string? originCfdiUuid = null,
+        string? useCfdi = null,
         CancellationToken cancellationToken = default);
 
     Task<DraftInvoice?> GetAsync(int id, CancellationToken cancellationToken = default);

@@ -6,11 +6,45 @@ namespace Facturas.Domain.Facturacion;
 /// </summary>
 public sealed class DraftInvoice
 {
+    public const int MaxPaymentConditionsLength = 1000;
+
+    /// <summary>Uso de CFDI con el que nace un borrador mientras no se elija el Cliente.</summary>
+    public const string DefaultUsoCfdi = "G03";
+
     private readonly List<DraftConcept> _concepts = [];
 
     public int Id { get; private set; }
 
     public int? ClienteId { get; private set; }
+
+    /// <summary>
+    /// Uso de CFDI de esta factura concreta. Nace con el del Cliente, pero se puede cambiar sin
+    /// tocar el catálogo; una vez elegido a mano, cambiar de Cliente ya no lo reemplaza.
+    /// </summary>
+    public string UsoCfdi { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Forma de pago (catálogo c_FormaPago del SAT). Arranca en efectivo para que el flujo
+    /// de factura de contado no genere datos fiscales nuevos.
+    /// </summary>
+    public string PaymentFormCode { get; private set; } = PaymentFormCatalog.Cash;
+
+    /// <summary>
+    /// Método de pago (catálogo c_MetodoPago del SAT). Arranca en pago en una sola exhibición.
+    /// </summary>
+    public string PaymentMethodCode { get; private set; } = PaymentMethodCatalog.PaidInFull;
+
+    /// <summary>
+    /// Condiciones de pago en texto libre. Obligatorias cuando la forma es «99» o el método es PPD.
+    /// </summary>
+    public string PaymentConditions { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// El usuario eligió el Uso de CFDI a mano: cambiar de Cliente ya no lo reemplaza.
+    /// </summary>
+    public bool IsUsoCfdiChosen => _usoCfdiChosen;
+
+    private bool _usoCfdiChosen;
 
     public DateTime CreatedAt { get; private set; }
 
@@ -57,12 +91,14 @@ public sealed class DraftInvoice
         DateTime createdAt,
         DraftOrigin origin = DraftOrigin.Manual,
         decimal? factorValue = null,
-        string? originCfdiUuid = null) => new()
+        string? originCfdiUuid = null,
+        string? useCfdi = null) => new()
         {
             CreatedAt = createdAt,
             Origin = origin,
             FactorValue = factorValue,
             OriginCfdiUuid = NormalizeUuid(origin, originCfdiUuid),
+            UsoCfdi = NormalizeCode(useCfdi) is { Length: > 0 } use ? use : DefaultUsoCfdi,
         };
 
     /// <summary>
@@ -77,7 +113,12 @@ public sealed class DraftInvoice
         bool isFactorApplied,
         bool isStampUncertain,
         IEnumerable<DraftConceptState> concepts,
-        string? originCfdiUuid = null)
+        string? originCfdiUuid = null,
+        string? useCfdi = null,
+        string? paymentFormCode = null,
+        string? paymentMethodCode = null,
+        string? paymentConditions = null,
+        bool isUsoCfdiChosen = false)
     {
         var draft = new DraftInvoice
         {
@@ -89,6 +130,15 @@ public sealed class DraftInvoice
             IsFactorApplied = isFactorApplied,
             IsStampUncertain = isStampUncertain,
             OriginCfdiUuid = NormalizeUuid(origin, originCfdiUuid),
+            UsoCfdi = NormalizeCode(useCfdi),
+            PaymentFormCode = NormalizeCode(paymentFormCode) is { Length: > 0 } form
+                ? form
+                : PaymentFormCatalog.Cash,
+            PaymentMethodCode = NormalizeCode(paymentMethodCode) is { Length: > 0 } method
+                ? method
+                : PaymentMethodCatalog.PaidInFull,
+            PaymentConditions = (paymentConditions ?? string.Empty).Trim(),
+            _usoCfdiChosen = isUsoCfdiChosen,
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
@@ -100,6 +150,8 @@ public sealed class DraftInvoice
     /// </summary>
     private static string? NormalizeUuid(DraftOrigin origin, string? uuid) =>
         origin == DraftOrigin.Cfdi && !string.IsNullOrWhiteSpace(uuid) ? uuid.Trim() : null;
+
+    private static string NormalizeCode(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant();
 
     public Result<DraftConcept> AddConcept(DraftConceptData data)
     {
@@ -188,7 +240,7 @@ public sealed class DraftInvoice
         return concept is not null && _concepts.Remove(concept);
     }
 
-    public bool SetCliente(int clienteId)
+    public bool SetCliente(int clienteId, string? usoCfdi = null)
     {
         if (IsStampUncertain)
         {
@@ -196,7 +248,50 @@ public sealed class DraftInvoice
         }
 
         ClienteId = clienteId;
+
+        // El uso de CFDI del Cliente solo precarga el borrador; una vez elegido a mano, se respeta.
+        var defaultUso = NormalizeCode(usoCfdi);
+        if (!_usoCfdiChosen && defaultUso.Length > 0)
+        {
+            UsoCfdi = defaultUso;
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Aplica los datos fiscales de la operación después de validar las combinaciones que el
+    /// SAT rechaza. Si algo es inválido, el borrador conserva sus valores anteriores.
+    /// </summary>
+    public Result UpdatePaymentDetails(
+        string? useCfdi,
+        string? paymentFormCode,
+        string? paymentMethodCode,
+        string? paymentConditions)
+    {
+        if (IsStampUncertain)
+        {
+            return Result.Failure([new(nameof(IsStampUncertain), StampMessages.Locked)]);
+        }
+
+        var use = NormalizeCode(useCfdi);
+        var form = NormalizeCode(paymentFormCode);
+        var method = NormalizeCode(paymentMethodCode);
+        var conditions = (paymentConditions ?? string.Empty).Trim();
+        var errors = ValidatePaymentDetails(use, form, method, conditions);
+        if (errors.Count > 0)
+        {
+            return Result.Failure(errors);
+        }
+
+        UsoCfdi = use;
+        PaymentFormCode = form;
+        PaymentMethodCode = method;
+        PaymentConditions = conditions;
+
+        // Se registra el uso de CFDI elegido desde el editor para no perderlo al cambiar de Cliente.
+        _usoCfdiChosen = use.Length > 0;
+        return Result.Success();
     }
 
     /// <summary>
@@ -231,6 +326,85 @@ public sealed class DraftInvoice
         if (_concepts.Count == 0)
         {
             errors.Add(new(nameof(Concepts), "Agrega al menos un Concepto antes de timbrar."));
+        }
+
+        errors.AddRange(ValidatePaymentDetails(UsoCfdi, PaymentFormCode, PaymentMethodCode, PaymentConditions));
+
+        return errors;
+    }
+
+    /// <summary>
+    /// Reglas del SAT para los datos fiscales de la operación. Devuelve un error por campo en
+    /// español; una combinación inválida no se puede guardar ni timbrar.
+    /// </summary>
+    private static IReadOnlyList<ValidationError> ValidatePaymentDetails(
+        string use,
+        string form,
+        string method,
+        string conditions)
+    {
+        var errors = new List<ValidationError>();
+
+        if (use.Length == 0)
+        {
+            errors.Add(new(nameof(UsoCfdi), "El uso de CFDI es obligatorio."));
+        }
+        else if (!Clientes.UsoCfdiCatalog.Codes.Contains(use))
+        {
+            errors.Add(new(nameof(UsoCfdi), "El uso de CFDI no es válido."));
+        }
+
+        if (form.Length == 0)
+        {
+            errors.Add(new(nameof(PaymentFormCode), "La forma de pago es obligatoria."));
+        }
+        else if (!PaymentFormCatalog.Codes.Contains(form))
+        {
+            errors.Add(new(nameof(PaymentFormCode), "La forma de pago no es válida."));
+        }
+
+        if (method.Length == 0)
+        {
+            errors.Add(new(nameof(PaymentMethodCode), "El método de pago es obligatorio."));
+        }
+        else if (!PaymentMethodCatalog.Codes.Contains(method))
+        {
+            errors.Add(new(nameof(PaymentMethodCode), "El método de pago no es válido."));
+        }
+
+        if (conditions.Length > MaxPaymentConditionsLength)
+        {
+            errors.Add(new(
+                nameof(PaymentConditions),
+                $"Las Condiciones de pago no deben exceder {MaxPaymentConditionsLength} caracteres."));
+        }
+
+        // Las reglas de combinación solo tienen sentido cuando forma y método son válidos.
+        if (PaymentFormCatalog.Codes.Contains(form) &&
+            PaymentMethodCatalog.Codes.Contains(method) &&
+            !PaymentFormCatalog.AppliesTo(form, method))
+        {
+            var formText = $"{form} — {PaymentFormCatalog.All.First(f => f.Code == form).Description}";
+            errors.Add(new(
+                nameof(PaymentFormCode),
+                $"La forma de pago «{formText}» no aplica cuando el método de pago es «{method}». " +
+                "Usa una forma de pago aplicable o cambia el método de pago."));
+        }
+
+        if (conditions.Length == 0)
+        {
+            if (form == PaymentFormCatalog.Undefined)
+            {
+                errors.Add(new(
+                    nameof(PaymentConditions),
+                    "La forma de pago «99 — Por definir» exige capturar las Condiciones de pago."));
+            }
+            else if (PaymentMethodCatalog.RequiresPaymentConditions(method))
+            {
+                errors.Add(new(
+                    nameof(PaymentConditions),
+                    "El método de pago «PPD — Pago en parcialidades o diferido» exige capturar las Condiciones de pago."));
+            }
         }
 
         return errors;

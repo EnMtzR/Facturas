@@ -91,10 +91,46 @@ public class IssuedInvoiceTests
         Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.Concepts));
     }
 
+    [Fact]
+    public void Create_snapshots_the_payment_details_that_were_stamped()
+    {
+        var draft = StampableDraft();
+        draft.UpdatePaymentDetails("G03", "03", "PPD", "Pago en dos parcialidades");
+
+        var result = IssuedInvoice.Create(
+            draft,
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt);
+
+        Assert.True(result.IsSuccess);
+        var invoice = result.Value!;
+        Assert.Equal("G03", invoice.UsoCfdi);
+        Assert.Equal("03", invoice.PaymentFormCode);
+        Assert.Equal("PPD", invoice.PaymentMethodCode);
+        Assert.Equal("Pago en dos parcialidades", invoice.PaymentConditions);
+    }
+
+    [Fact]
+    public void Create_rejects_a_draft_whose_cfdi_use_does_not_match_the_client()
+    {
+        var draft = StampableDraft();
+        draft.UpdatePaymentDetails("G01", "01", "PUE", string.Empty);
+
+        var result = IssuedInvoice.Create(
+            draft,
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Errors, e => e.Field == nameof(DraftInvoice.UsoCfdi));
+    }
+
     private static DraftInvoice StampableDraft()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
         return draft;
     }

@@ -101,6 +101,7 @@ public sealed class CfdiImportService(
             DraftOrigin.Cfdi,
             factor,
             source.Uuid,
+            useCfdi: null,
             cancellationToken);
         foreach (var concept in draftConcepts)
         {
