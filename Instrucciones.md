@@ -15,7 +15,7 @@ La PC donde se factura **no** necesita el SDK ni el runtime de .NET: el paquete 
 4. De ahí en adelante se abre con ese acceso directo, que levanta la aplicación y abre el navegador. No hay ventana de consola ni comandos.
 5. Para cerrarla, usa el botón **Cerrar aplicación** al pie de cualquier página. Cerrar la pestaña del navegador **no** la detiene: el acceso directo la vuelve a abrir.
 
-La aplicación escucha solo en `http://localhost:5049`: no es accesible desde otra PC de la red. Si el puerto está ocupado por otro programa, no arranca; hay que liberarlo.
+La aplicación escucha solo en `http://localhost:5049`: no es accesible desde otra PC de la red. Si el puerto está ocupado por otro programa, Facturas no arranca y muestra un aviso; hay que cerrar ese programa para abrirla.
 
 **Actualizar**: cierra Facturas, publica de nuevo y vuelve a ejecutar `instalar.cmd`. La base de datos y el historial no se tocan.
 

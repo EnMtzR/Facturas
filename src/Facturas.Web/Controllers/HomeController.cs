@@ -18,7 +18,7 @@ public class HomeController(IEmisorRepository repository, IHostApplicationLifeti
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Cerrar()
+    public IActionResult Close()
     {
         // Primero sale la respuesta de confirmación; después se detiene el servidor.
         HttpContext.Response.OnCompleted(() =>

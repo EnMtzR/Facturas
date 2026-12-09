@@ -4,7 +4,7 @@ La PC de la empresa no tiene el SDK ni el runtime de .NET, y quien factura no de
 
 Decisiones:
 
-1. **Publicación self-contained `win-x64` en un solo archivo** con `scripts/publicar.ps1`. El ejecutable incluye el runtime; la PC destino no instala nada. La extracción de las librerías nativas de SQLite se hace a la carpeta temporal del usuario.
+1. **Publicación self-contained `win-x64` con el ejecutable en un solo archivo** mediante `scripts/publicar.ps1`. La carpeta publicada también lleva `appsettings.json` e `instalar.*`. El ejecutable incluye el runtime; la PC destino no instala nada. La extracción de las librerías nativas de SQLite se hace a la carpeta temporal del usuario.
 2. **Acceso directo en el escritorio** creado por `scripts/instalar.ps1`. Apunta a `Facturas.Web.exe` con el argumento `--abrir-navegador` y directorio de trabajo en la carpeta de instalación. La aplicación abre el navegador en `http://localhost:5049` cuando ya está escuchando. Si se vuelve a pulsar el acceso directo, detecta que ya hay una instancia escuchando y solo abre el navegador.
 3. **Sin ventana de consola.** Se publica como `WinExe` y la aplicación se cierra con el botón **Cerrar aplicación** al pie de la página. Cerrar la pestaña del navegador no la detiene.
 4. **Solo loopback.** `FacturasHosting.ResolveUrl` acepta únicamente direcciones HTTP cuyo host sea local (`localhost`, cualquier `127.0.0.0/8`, `::1`); cualquier otra configuración cae al valor por omisión. La base de facturación no queda expuesta a la red local.
@@ -25,5 +25,5 @@ Decisiones:
 - No hace falta .NET en la PC destino; sí hace falta en la máquina donde se publica (la de desarrollo).
 - El respaldo y la restauración son copiar y reemplazar `%LOCALAPPDATA%\Facturas\facturas.db`.
 - La aplicación corre con la sesión del usuario: si alguien cierra sesión o apaga la PC, se detiene. Al abrir el acceso directo vuelve a arrancar con los mismos datos.
-- El puerto es fijo (`5049`) para que el acceso directo siempre abra la dirección correcta. Si otra aplicación lo ocupa, Facturas no arranca; se puede cambiar con `Facturas:Url` siempre que siga siendo loopback.
+- El puerto es fijo (`5049`) para que el acceso directo siempre abra la dirección correcta. Si otra aplicación lo ocupa, Facturas no arranca y muestra un aviso; se puede cambiar con `Facturas:Url` siempre que siga siendo loopback. Un segundo doble clic abre el navegador solo si la aplicación que responde en esa dirección es Facturas (se identifica con `/health`), nunca una página ajena.
 - El ejecutable pesa ~110 MB por incluir el runtime; a cambio, la instalación es copiar una carpeta.

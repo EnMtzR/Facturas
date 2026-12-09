@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Facturas.Web.Tests.Arranque;
 
@@ -21,10 +23,13 @@ public sealed class CloseApplicationTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var lifetime = factory.Services.GetRequiredService<IHostApplicationLifetime>();
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var registration = lifetime.ApplicationStopping.Register(() => stopped.TrySetResult());
         var token = await HtmlTest.TokenAsync(client, "/");
 
         var response = await client.PostAsync(
-            "/Home/Cerrar",
+            "/Home/Close",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = token,
@@ -33,5 +38,6 @@ public sealed class CloseApplicationTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await HtmlTest.ReadHtmlAsync(response);
         Assert.Contains("Facturas se cerró", html);
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 }

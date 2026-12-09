@@ -6,8 +6,6 @@
 #
 [CmdletBinding()]
 param(
-    [ValidateSet("Debug", "Release")]
-    [string] $Configuration = "Release",
     [string] $Runtime = "win-x64",
     [string] $OutputDirectory
 )
@@ -34,7 +32,7 @@ if (Test-Path $outputFullPath) {
 }
 
 dotnet publish $project `
-    --configuration $Configuration `
+    --configuration Release `
     --runtime $Runtime `
     --self-contained true `
     -p:PublishSingleFile=true `

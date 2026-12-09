@@ -24,8 +24,8 @@ public static class FacturasStorage
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(localAppData))
         {
-            // Entornos sin perfil de usuario: al menos no se escribe junto al ejecutable.
-            localAppData = AppContext.BaseDirectory;
+            // Entornos sin perfil de usuario: usa la carpeta temporal, nunca junto al ejecutable.
+            localAppData = Path.GetTempPath();
         }
 
         return Path.Combine(localAppData, ApplicationFolderName);

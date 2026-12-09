@@ -16,6 +16,35 @@ var builder = WebApplication.CreateBuilder(args);
 var applicationUrl = FacturasHosting.ResolveUrl(builder.Configuration);
 builder.WebHost.UseUrls(applicationUrl);
 
+// El acceso directo pasa --abrir-navegador. Si Facturas ya está corriendo, este
+// segundo doble clic solo abre el navegador, antes de tocar la base de datos.
+var openBrowser = BrowserLauncher.IsRequested(args);
+SingleInstanceLock? singleInstance = null;
+if (openBrowser)
+{
+    if (FacturasHosting.IsFacturasRunning(applicationUrl))
+    {
+        BrowserLauncher.Open(applicationUrl);
+        return;
+    }
+
+    // Cerrojo contra dos dobles clics rápidos: solo la primera instancia migra y arranca.
+    singleInstance = SingleInstanceLock.TryAcquire();
+    if (singleInstance is null)
+    {
+        if (FacturasHosting.WaitUntilRunning(applicationUrl, TimeSpan.FromSeconds(15)))
+        {
+            BrowserLauncher.Open(applicationUrl);
+        }
+        else
+        {
+            BrowserLauncher.ShowStartupError(applicationUrl);
+        }
+
+        return;
+    }
+}
+
 // Servicios de la aplicación.
 builder.Services.AddControllersWithViews(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
@@ -80,9 +109,14 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-// El acceso directo del escritorio pasa --abrir-navegador: cuando el servidor ya
-// está escuchando se abre la dirección local para que nadie tenga que teclearla.
-var openBrowser = BrowserLauncher.IsRequested(args);
+// Marca que responde esta aplicación. Un segundo arranque la usa para distinguir
+// "Facturas ya está corriendo" de "otro programa ocupó el puerto".
+app.MapGet(FacturasHosting.HealthPath, (HttpContext context) =>
+{
+    context.Response.Headers[FacturasHosting.HealthHeader] = FacturasHosting.HealthValue;
+    return Results.Text("ok");
+});
+
 if (openBrowser)
 {
     app.Lifetime.ApplicationStarted.Register(() =>
@@ -102,10 +136,14 @@ try
 {
     app.Run();
 }
-catch (IOException) when (openBrowser && FacturasHosting.IsListening(applicationUrl))
+catch (IOException) when (openBrowser)
 {
-    // Ya hay una instancia de Facturas escuchando: el segundo doble clic solo abre el navegador.
-    BrowserLauncher.Open(applicationUrl);
+    // El puerto lo tomó otro programa: avisa en vez de abrir una página ajena.
+    BrowserLauncher.ShowStartupError(applicationUrl);
+}
+finally
+{
+    singleInstance?.Dispose();
 }
 
 public partial class Program;
