@@ -92,7 +92,7 @@ public class InvoiceHistoryTests
     public void An_uncertain_entry_has_no_folio_and_cannot_be_downloaded()
     {
         var draft = DraftInvoice.Create(new DateTime(2026, 12, 6, 9, 0, 0), DraftOrigin.Cfdi);
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         var entry = InvoiceHistoryEntry.FromUncertain(draft, ValidCliente());
@@ -115,6 +115,32 @@ public class InvoiceHistoryTests
         Assert.Equal("F-000123", entry.Folio);
         Assert.True(entry.CanDownload);
         Assert.Equal("ORIGIN-UUID-1", entry.OriginCfdiUuid);
+        Assert.Equal("MXN", entry.CurrencyCode);
+    }
+
+    [Fact]
+    public void An_uncertain_entry_exposes_the_currency_of_the_draft()
+    {
+        var draft = DraftInvoice.Create(new DateTime(2026, 12, 6, 9, 0, 0), DraftOrigin.Cfdi);
+        draft.SetCliente(7, "G03");
+        draft.SetMoneda("USD");
+        draft.SetTipoCambio(17.5m);
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+
+        var entry = InvoiceHistoryEntry.FromUncertain(draft, ValidCliente());
+
+        Assert.Equal("USD", entry.CurrencyCode);
+    }
+
+    [Fact]
+    public void An_issued_entry_copies_the_currency_of_the_invoice()
+    {
+        var invoice = IssuedInvoiceWithOrigin();
+        var behavior = invoice;
+
+        var entry = InvoiceHistoryEntry.FromIssued(behavior);
+
+        Assert.Equal(behavior.Moneda, entry.CurrencyCode);
     }
 
     private static IssuedInvoice IssuedInvoiceWithOrigin()
@@ -124,7 +150,7 @@ public class InvoiceHistoryTests
             DraftOrigin.Cfdi,
             factorValue: null,
             originCfdiUuid: "ORIGIN-UUID-1");
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         return IssuedInvoice.Create(
@@ -153,6 +179,7 @@ public class InvoiceHistoryTests
             ClienteName: "Cliente",
             ClienteRfc: "XAXX010101000",
             Total: 100m,
+            CurrencyCode: "MXN",
             OriginCfdiUuid: null,
             CanDownload: true);
 }

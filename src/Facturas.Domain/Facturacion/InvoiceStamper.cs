@@ -85,6 +85,8 @@ public sealed class InvoiceStamper(
             return await RecoverResolvedStateAsync(draft, cliente, cancellationToken);
         }
 
+        await SeedCfdiUseFromAttemptAsync(draft, attempt, cliente, cancellationToken);
+
         if (!draft.IsStampUncertain)
         {
             await LockAsync(draft, cancellationToken);
@@ -128,6 +130,11 @@ public sealed class InvoiceStamper(
         CancellationToken cancellationToken)
     {
         var latest = await attemptRepository.GetLatestAsync(draft.Id, cancellationToken);
+        if (latest is not null)
+        {
+            await SeedCfdiUseFromAttemptAsync(draft, latest, cliente, cancellationToken);
+        }
+
         switch (latest?.Status)
         {
             case StampAttemptStatus.Rejected:
@@ -151,6 +158,32 @@ public sealed class InvoiceStamper(
 
             default:
                 return Blocked(StampMessages.NothingToVerify);
+        }
+    }
+
+    /// <summary>
+    /// Un borrador persistido antes de que el Uso de CFDI fuera propio de la factura no lo
+    /// tiene. Al verificar, se recupera del cuerpo del Intento original (o, si el cuerpo tampoco
+    /// lo trae, del Cliente actual) para que la Factura recuperada conserve el dato que se envió.
+    /// </summary>
+    private async Task SeedCfdiUseFromAttemptAsync(
+        DraftInvoice draft,
+        StampAttempt attempt,
+        Cliente cliente,
+        CancellationToken cancellationToken)
+    {
+        if (draft.UsoCfdi is not null)
+        {
+            return;
+        }
+
+        var request = Deserialize(attempt);
+        var use = string.IsNullOrWhiteSpace(request.CfdiUseCode)
+            ? cliente.UsoCfdi
+            : request.CfdiUseCode;
+        if (draft.SeedUsoCfdi(use))
+        {
+            await draftRepository.SaveAsync(draft, cancellationToken);
         }
     }
 

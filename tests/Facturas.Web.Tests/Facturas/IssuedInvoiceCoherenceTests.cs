@@ -25,7 +25,7 @@ public sealed class IssuedInvoiceCoherenceTests : IDisposable
         await repository.SaveAsync(otherCliente);
 
         var draft = DraftInvoice.Create(DateTime.Now);
-        draft.SetCliente(draftCliente.Id);
+        draft.SetCliente(draftCliente.Id, draftCliente.UsoCfdi);
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         var result = IssuedInvoice.Create(

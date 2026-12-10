@@ -66,6 +66,11 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
         record.IsFactorApplied = draft.IsFactorApplied;
         record.IsStampUncertain = draft.IsStampUncertain;
         record.OriginCfdiUuid = draft.OriginCfdiUuid;
+        record.UsoCfdi = draft.UsoCfdi;
+        record.FormaPago = draft.FormaPago;
+        record.MetodoPago = draft.MetodoPago;
+        record.Moneda = draft.Moneda;
+        record.TipoCambio = draft.TipoCambio;
 
         foreach (var removed in record.Concepts.Where(line => draft.Concepts.All(candidate => candidate.Id != line.Id)).ToList())
         {
@@ -134,7 +139,12 @@ public sealed class EfDraftInvoiceRepository(FacturasDbContext context) : IDraft
                 line.TaxRate,
                 line.Unit,
                 line.OriginalUnitValue)),
-        record.OriginCfdiUuid);
+        record.OriginCfdiUuid,
+        record.UsoCfdi,
+        record.FormaPago,
+        record.MetodoPago,
+        record.Moneda,
+        record.TipoCambio);
 
     private static DraftConceptRecord ToRecord(DraftConcept line) => new()
     {

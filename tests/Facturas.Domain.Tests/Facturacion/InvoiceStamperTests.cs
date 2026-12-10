@@ -254,6 +254,36 @@ public class InvoiceStamperTests
         Assert.Empty(scenario.Issued.Invoices);
     }
 
+    [Fact]
+    public async Task Verification_seeds_the_cfdi_use_of_an_old_draft_from_the_persisted_attempt()
+    {
+        var scenario = new Scenario();
+        var oldDraft = DraftInvoice.Restore(
+            Scenario.DraftId,
+            clienteId: 7,
+            CreatedAt,
+            DraftOrigin.Manual,
+            factorValue: null,
+            isFactorApplied: false,
+            isStampUncertain: false,
+            concepts: []);
+        oldDraft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        oldDraft.MarkStampUncertain();
+        scenario.UseDraft(oldDraft);
+        scenario.Attempts.All.Add(StampAttempt.Start(
+            Scenario.DraftId,
+            Guid.NewGuid(),
+            Scenario.OldRequestBody(),
+            Now));
+        scenario.Provider.ThenStamped("UUID-OLD", "F-OLD", "provider-old");
+
+        var outcome = await scenario.VerifyAsync();
+
+        Assert.Equal(StampOutcomeStatus.Stamped, outcome.Status);
+        Assert.Equal("G03", outcome.Invoice!.UsoCfdi);
+        Assert.True(scenario.Drafts.Deleted);
+    }
+
     private sealed class Scenario
     {
         public const int DraftId = 1;
@@ -268,7 +298,8 @@ public class InvoiceStamperTests
                 factorValue: null,
                 isFactorApplied: false,
                 isStampUncertain: false,
-                concepts: []);
+                concepts: [],
+                usoCfdi: "G03");
             Draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
             Cliente = Cliente.Create(new ClienteData(
                 Rfc: "XAXX010101000",
@@ -281,7 +312,7 @@ public class InvoiceStamperTests
             Stamper = new InvoiceStamper(Provider, Attempts, Issued, Drafts);
         }
 
-        public DraftInvoice Draft { get; }
+        public DraftInvoice Draft { get; private set; }
 
         public Cliente Cliente { get; }
 
@@ -294,6 +325,34 @@ public class InvoiceStamperTests
         public InMemoryDraftRepository Drafts { get; } = new();
 
         public InvoiceStamper Stamper { get; }
+
+        public void UseDraft(DraftInvoice draft)
+        {
+            Draft = draft;
+            Drafts.Draft = draft;
+        }
+
+        public static string OldRequestBody() => """
+            {
+              "emisorRfc": "ABC120101AB1",
+              "emisorLegalName": "Distribuidora del Norte, S.A. de C.V.",
+              "emisorRegimenFiscal": "601",
+              "emisorExpeditionPostalCode": "64000",
+              "emisorSerie": "F",
+              "receptorRfc": "XAXX010101000",
+              "receptorLegalName": "Comercializadora del Valle, S.A. de C.V.",
+              "receptorPostalCode": "64000",
+              "receptorRegimenFiscal": "601",
+              "usoCfdi": "G03",
+              "subtotal": 100,
+              "taxes": 16,
+              "total": 116,
+              "concepts": [
+                { "productSatKey": "01010101", "unitKey": "H87", "description": "Martillo", "quantity": 1, "unitValue": 100, "taxRate": 0.16, "unit": "Pieza" }
+              ],
+              "issuedAt": "2026-12-07T12:00:00"
+            }
+            """;
 
         public Task<StampOutcome> StampAsync() => Stamper.StampAsync(Draft, Cliente, Request(), Now);
 
@@ -328,7 +387,7 @@ public class InvoiceStamperTests
             ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
             ReceptorPostalCode: "64000",
             ReceptorRegimenFiscal: "601",
-            UsoCfdi: "G03",
+            CfdiUseCode: "G03",
             Subtotal: 100m,
             Taxes: 16m,
             Total: 116m,

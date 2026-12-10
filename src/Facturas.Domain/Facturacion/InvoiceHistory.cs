@@ -28,6 +28,7 @@ public sealed record InvoiceHistoryEntry(
     string ClienteName,
     string ClienteRfc,
     decimal Total,
+    string CurrencyCode,
     string? OriginCfdiUuid,
     bool CanDownload)
 {
@@ -49,6 +50,7 @@ public sealed record InvoiceHistoryEntry(
         ClienteName: invoice.ClienteLegalName,
         ClienteRfc: invoice.ClienteRfc,
         Total: invoice.Total,
+        CurrencyCode: invoice.Moneda,
         OriginCfdiUuid: invoice.OriginCfdiUuid,
         CanDownload: !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId));
 
@@ -69,6 +71,7 @@ public sealed record InvoiceHistoryEntry(
         ClienteName: cliente?.LegalName ?? "Sin Cliente",
         ClienteRfc: cliente?.Rfc ?? string.Empty,
         Total: draft.Total,
+        CurrencyCode: draft.Moneda,
         OriginCfdiUuid: draft.OriginCfdiUuid,
         CanDownload: false);
 }

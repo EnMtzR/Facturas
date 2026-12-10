@@ -35,8 +35,12 @@ La persona física o moral a la que se factura. Al emitir, juega el papel de **R
 _Avoid_: cuenta, comprador, customer
 
 **Receptor**:
-El papel que juega un **Cliente** dentro de una **Factura** concreta: RFC, razón social, domicilio fiscal, régimen fiscal y uso de CFDI.
+El papel que juega un **Cliente** dentro de una **Factura** concreta: RFC, razón social, domicilio fiscal y régimen fiscal. El uso de CFDI es un dato fiscal de la operación que se siembra desde el **Cliente**.
 _Avoid_: destinatario, receiver
+
+**Datos fiscales de la operación**:
+Los datos que describen cómo se paga y en qué moneda se emite una **Factura** concreta: **forma de pago** (catálogo `c_FormaPago`), **método de pago** (`PUE` o `PPD`), **uso de CFDI**, **moneda** (`MXN`, `USD` o `EUR`) y **tipo de cambio**. Son propios del **Borrador de factura**: solo el uso de CFDI se siembra desde el **Cliente** al asignarlo o cambiarlo y nunca se escribe de vuelta al Cliente. Con `PPD` la forma de pago queda fija en `99` (Por definir); con una moneda distinta de `MXN` el tipo de cambio es obligatorio y mayor que cero, y con `MXN` vale `1`. La Exportación se queda fija en `01` (No aplica).
+_Avoid_: datos del cliente, configuración de la factura
 
 **Proveedor de timbrado**:
 El servicio externo que sella y timbra una **Factura** ante el SAT y devuelve su UUID. Fiscalapi es la implementación actual; la aplicación depende de una interfaz propia, no de él.

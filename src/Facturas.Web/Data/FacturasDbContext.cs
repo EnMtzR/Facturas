@@ -71,6 +71,23 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         draft.Property(d => d.IsFactorApplied).IsRequired();
         draft.Property(d => d.IsStampUncertain).IsRequired();
         draft.Property(d => d.OriginCfdiUuid).HasMaxLength(36);
+        draft.Property(d => d.UsoCfdi).HasMaxLength(4);
+        draft.Property(d => d.FormaPago)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(FormaPagoCatalog.Efectivo);
+        draft.Property(d => d.MetodoPago)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(MetodoPagoCatalog.Pue);
+        draft.Property(d => d.Moneda)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(MonedaCatalog.Mxn);
+        draft.Property(d => d.TipoCambio)
+            .HasPrecision(18, 6)
+            .IsRequired()
+            .HasDefaultValue(1m);
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)
@@ -122,6 +139,26 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.Property(invoice => invoice.IssuedAt).IsRequired();
         issued.Property(invoice => invoice.ClienteRfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
         issued.Property(invoice => invoice.ClienteLegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();
+        issued.Property(invoice => invoice.UsoCfdi)
+            .HasMaxLength(4)
+            .IsRequired()
+            .HasDefaultValue(string.Empty);
+        issued.Property(invoice => invoice.FormaPago)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(FormaPagoCatalog.Efectivo);
+        issued.Property(invoice => invoice.MetodoPago)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(MetodoPagoCatalog.Pue);
+        issued.Property(invoice => invoice.Moneda)
+            .HasMaxLength(3)
+            .IsRequired()
+            .HasDefaultValue(MonedaCatalog.Mxn);
+        issued.Property(invoice => invoice.TipoCambio)
+            .HasPrecision(18, 6)
+            .IsRequired()
+            .HasDefaultValue(1m);
         issued.Property(invoice => invoice.Subtotal).HasPrecision(18, 2);
         issued.Property(invoice => invoice.Taxes).HasPrecision(18, 2);
         issued.Property(invoice => invoice.Total).HasPrecision(18, 2);

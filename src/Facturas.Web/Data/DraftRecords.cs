@@ -30,6 +30,20 @@ public sealed class DraftInvoiceRecord
     /// </summary>
     public bool IsStampUncertain { get; set; }
 
+    /// <summary>
+    /// Uso de CFDI de esta factura. Nulo cuando el borrador todavía no lo ha recibido del
+    /// Cliente; así se distingue "nunca sembrado" de un valor ya elegido.
+    /// </summary>
+    public string? UsoCfdi { get; set; }
+
+    public string FormaPago { get; set; } = FormaPagoCatalog.Efectivo;
+
+    public string MetodoPago { get; set; } = MetodoPagoCatalog.Pue;
+
+    public string Moneda { get; set; } = MonedaCatalog.Mxn;
+
+    public decimal TipoCambio { get; set; } = 1m;
+
     public List<DraftConceptRecord> Concepts { get; set; } = [];
 }
 

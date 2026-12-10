@@ -29,6 +29,21 @@ public sealed class IssuedInvoice
 
     public string ClienteLegalName { get; private set; } = string.Empty;
 
+    /// <summary>Uso de CFDI con el que se timbró la Factura.</summary>
+    public string UsoCfdi { get; private set; } = string.Empty;
+
+    /// <summary>Forma de pago con la que se timbró la Factura (catálogo c_FormaPago).</summary>
+    public string FormaPago { get; private set; } = string.Empty;
+
+    /// <summary>Método de pago con el que se timbró la Factura: PUE o PPD.</summary>
+    public string MetodoPago { get; private set; } = string.Empty;
+
+    /// <summary>Moneda con la que se timbró la Factura.</summary>
+    public string Moneda { get; private set; } = string.Empty;
+
+    /// <summary>Tipo de cambio con el que se timbró la Factura. Con MXN vale 1.</summary>
+    public decimal TipoCambio { get; private set; } = 1m;
+
     public decimal Subtotal { get; private set; }
 
     public decimal Taxes { get; private set; }
@@ -97,6 +112,11 @@ public sealed class IssuedInvoice
             ClienteId = draft.ClienteId!.Value,
             ClienteRfc = cliente.Rfc,
             ClienteLegalName = cliente.LegalName,
+            UsoCfdi = draft.UsoCfdi!,
+            FormaPago = draft.FormaPago,
+            MetodoPago = draft.MetodoPago,
+            Moneda = draft.Moneda,
+            TipoCambio = draft.TipoCambio,
             Subtotal = draft.Subtotal,
             Taxes = draft.Taxes,
             Total = draft.Total,

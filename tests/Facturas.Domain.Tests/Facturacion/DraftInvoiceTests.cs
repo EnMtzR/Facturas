@@ -117,7 +117,7 @@ public class DraftInvoiceTests
     public void A_draft_with_client_but_without_concepts_cannot_be_stamped()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
 
         var blockers = draft.GetStampBlockers();
 
@@ -130,7 +130,7 @@ public class DraftInvoiceTests
     public void A_draft_with_client_and_concepts_has_no_blockers()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         Assert.Empty(draft.GetStampBlockers());
@@ -140,11 +140,11 @@ public class DraftInvoiceTests
     public void An_uncertain_draft_rejects_edits_until_the_result_is_verified()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetCliente(7);
+        draft.SetCliente(7, "G03");
         var concept = draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m)).Value!;
         draft.MarkStampUncertain();
 
-        Assert.False(draft.SetCliente(8));
+        Assert.False(draft.SetCliente(8, "G03"));
         Assert.Contains(
             nameof(DraftInvoice.IsStampUncertain),
             draft.AddConcept(new DraftConceptData("01010101", "H87", "Clavo", 1m, 10m, 0.16m)).Errors.Select(error => error.Field));

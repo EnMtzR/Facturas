@@ -51,6 +51,34 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
+    public async Task Stamp_sends_the_five_fiscal_values_from_the_request()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-1", "F-000123", "invoice-1"),
+        };
+        var provider = Provider(client);
+        var request = Request() with
+        {
+            PaymentFormCode = "99",
+            PaymentMethodCode = "PPD",
+            CfdiUseCode = "I08",
+            CurrencyCode = "USD",
+            ExchangeRate = 17.5m,
+        };
+
+        await provider.StampAsync(request, Key());
+
+        var invoice = client.CreatedInvoice!;
+        Assert.Equal("99", invoice.PaymentFormCode);
+        Assert.Equal("PPD", invoice.PaymentMethodCode);
+        Assert.Equal("USD", invoice.CurrencyCode);
+        Assert.Equal(17.5m, invoice.ExchangeRate);
+        Assert.Equal("I08", invoice.Recipient!.CfdiUseCode);
+        Assert.Equal("01", invoice.ExportCode);
+    }
+
+    [Fact]
     public async Task Stamp_returns_uuid_folio_and_the_provider_invoice_id()
     {
         var provider = Provider(new FakeInvoiceClient
@@ -560,7 +588,7 @@ public class FiscalapiStampProviderTests
         ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
         ReceptorPostalCode: "64000",
         ReceptorRegimenFiscal: "601",
-        UsoCfdi: "G03",
+        CfdiUseCode: "G03",
         Subtotal: 200m,
         Taxes: 32m,
         Total: 232m,

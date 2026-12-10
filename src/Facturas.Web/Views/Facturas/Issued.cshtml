@@ -43,13 +43,38 @@
             }
 
             <dt class="col-sm-4">Subtotal</dt>
-            <dd class="col-sm-8">@invoice.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8">@invoice.Moneda @invoice.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
 
             <dt class="col-sm-4">Impuestos</dt>
-            <dd class="col-sm-8">@invoice.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8">@invoice.Moneda @invoice.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
 
             <dt class="col-sm-4 fw-bold">Total</dt>
-            <dd class="col-sm-8 fw-bold">@invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-sm-8 fw-bold">@invoice.Moneda @invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card col-lg-8 mb-4">
+    <div class="card-header">Datos fiscales</div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Método de pago</dt>
+            <dd class="col-sm-8">@MetodoPagoCatalog.Describe(invoice.MetodoPago)</dd>
+
+            <dt class="col-sm-4">Forma de pago</dt>
+            <dd class="col-sm-8">@FormaPagoCatalog.Describe(invoice.FormaPago)</dd>
+
+            <dt class="col-sm-4">Uso de CFDI</dt>
+            <dd class="col-sm-8">@UsoCfdiCatalog.Describe(invoice.UsoCfdi)</dd>
+
+            <dt class="col-sm-4">Moneda</dt>
+            <dd class="col-sm-8">@MonedaCatalog.Describe(invoice.Moneda)</dd>
+
+            @if (invoice.Moneda != MonedaCatalog.Mxn)
+            {
+                <dt class="col-sm-4">Tipo de cambio</dt>
+                <dd class="col-sm-8">@invoice.TipoCambio.ToString("0.######", CultureInfo.InvariantCulture)</dd>
+            }
         </dl>
     </div>
 </div>

@@ -103,6 +103,17 @@ public class FacturasController(
             return View("Uncertain", new UncertainDraftViewModel { Draft = draft });
         }
 
+        // Los borradores creados antes de que el Uso de CFDI fuera propio de la factura
+        // nacieron sin él. La primera vez que se abren se siembra desde su Cliente.
+        if (draft.ClienteId is int clienteId && draft.UsoCfdi is null)
+        {
+            var clienteDelBorrador = await clienteRepository.GetAsync(clienteId, cancellationToken);
+            if (clienteDelBorrador is not null && draft.SeedUsoCfdi(clienteDelBorrador.UsoCfdi))
+            {
+                await draftRepository.SaveAsync(draft, cancellationToken);
+            }
+        }
+
         var clientes = await clienteRepository.ListAsync(cancellationToken);
         var productos = await productoRepository.ListAsync(
             search,
@@ -211,13 +222,16 @@ public class FacturasController(
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        if (clienteId is null || await clienteRepository.GetAsync(clienteId.Value, cancellationToken) is null)
+        var cliente = clienteId is int idCliente
+            ? await clienteRepository.GetAsync(idCliente, cancellationToken)
+            : null;
+        if (cliente is null)
         {
             TempData["Error"] = "Selecciona un Cliente válido.";
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        if (!draft.SetCliente(clienteId.Value))
+        if (!draft.SetCliente(cliente.Id, cliente.UsoCfdi))
         {
             TempData["Error"] = StampMessages.Locked;
             return RedirectToAction(nameof(Edit), new { id });
@@ -225,6 +239,63 @@ public class FacturasController(
 
         await draftRepository.SaveAsync(draft, cancellationToken);
         return RedirectToAction(nameof(Edit), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateFiscalData(
+        int id,
+        string field,
+        string? value,
+        CancellationToken cancellationToken)
+    {
+        var draft = await draftRepository.GetAsync(id, cancellationToken);
+        if (draft is null)
+        {
+            return NotFound();
+        }
+
+        var result = field switch
+        {
+            "paymentMethod" => draft.SetMetodoPago(value ?? string.Empty),
+            "paymentForm" => draft.SetFormaPago(value ?? string.Empty),
+            "cfdiUse" => draft.SetUsoCfdi(value ?? string.Empty),
+            "currency" => draft.SetMoneda(value ?? string.Empty),
+            "exchangeRate" => SetExchangeRate(draft, value),
+            _ => Result<DraftInvoice>.Failure(
+                [new(field, "El dato fiscal de la factura no es válido.")]),
+        };
+
+        if (!result.IsSuccess)
+        {
+            return BadRequest(new
+            {
+                success = false,
+                errors = result.Errors.Select(error => new { field = error.Field, message = error.Message }),
+            });
+        }
+
+        await draftRepository.SaveAsync(draft, cancellationToken);
+        return Json(new
+        {
+            success = true,
+            formaPago = draft.FormaPago,
+            metodoPago = draft.MetodoPago,
+            usoCfdi = draft.UsoCfdi,
+            moneda = draft.Moneda,
+            tipoCambio = draft.TipoCambio,
+        });
+    }
+
+    private static Result<DraftInvoice> SetExchangeRate(DraftInvoice draft, string? value)
+    {
+        if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var rate))
+        {
+            return Result<DraftInvoice>.Failure(
+                [new(nameof(DraftInvoice.TipoCambio), "El tipo de cambio debe ser un número mayor que cero.")]);
+        }
+
+        return draft.SetTipoCambio(rate);
     }
 
     [HttpPost]
@@ -603,7 +674,7 @@ public class FacturasController(
         cliente.LegalName,
         cliente.PostalCode,
         cliente.RegimenFiscal,
-        cliente.UsoCfdi,
+        draft.UsoCfdi!,
         draft.Subtotal,
         draft.Taxes,
         draft.Total,
@@ -617,5 +688,9 @@ public class FacturasController(
                 concept.TaxRate,
                 concept.Unit))
             .ToList(),
-        issuedAt);
+        issuedAt,
+        draft.FormaPago,
+        draft.MetodoPago,
+        draft.Moneda,
+        draft.TipoCambio);
 }

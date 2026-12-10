@@ -102,7 +102,7 @@ public class InvoiceEmailSenderTests
                 Email: email)).Value!;
 
             var draft = DraftInvoice.Create(Now);
-            draft.SetCliente(7);
+            draft.SetCliente(7, "G03");
             draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
             Invoice = IssuedInvoice.Create(

@@ -59,6 +59,85 @@
     </div>
 </div>
 
+@{ var isPpd = Model.Draft.MetodoPago == MetodoPagoCatalog.Ppd; var isMxn = Model.Draft.Moneda == MonedaCatalog.Mxn; }
+<div class="card mb-4" id="fiscal-data-card"
+     data-update-url="@Url.Action("UpdateFiscalData", new { id = Model.Draft.Id })">
+    <div class="card-header">Datos fiscales de esta factura</div>
+    <div class="card-body">
+        @Html.AntiForgeryToken()
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label" for="metodoPago">Método de pago</label>
+                <select id="metodoPago" class="form-select" data-fiscal-field="paymentMethod">
+                    @foreach (var item in MetodoPagoCatalog.All)
+                    {
+                        <option value="@item.Code" selected="@(item.Code == Model.Draft.MetodoPago)">
+                            @item.Code — @item.Description
+                        </option>
+                    }
+                </select>
+                <div class="invalid-feedback" data-fiscal-error role="alert"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="formaPago">Forma de pago</label>
+                <select id="formaPago" class="form-select" data-fiscal-field="paymentForm" disabled="@isPpd">
+                    @foreach (var item in FormaPagoCatalog.All)
+                    {
+                        <option value="@item.Code" selected="@(item.Code == Model.Draft.FormaPago)">
+                            @item.Code — @item.Description
+                        </option>
+                    }
+                </select>
+                @if (isPpd)
+                {
+                    <div class="form-text">Con PPD la forma de pago queda fija en 99 (Por definir).</div>
+                }
+                <div class="invalid-feedback" data-fiscal-error role="alert"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="usoCfdi">Uso de CFDI</label>
+                <select id="usoCfdi" class="form-select" data-fiscal-field="cfdiUse"
+                        disabled="@(Model.Draft.ClienteId is null)">
+                    <option value="">— Selecciona un Uso de CFDI —</option>
+                    @foreach (var item in UsoCfdiCatalog.All)
+                    {
+                        <option value="@item.Code" selected="@(item.Code == Model.Draft.UsoCfdi)">
+                            @item.Code — @item.Description
+                        </option>
+                    }
+                </select>
+                @if (Model.Draft.ClienteId is null)
+                {
+                    <div class="form-text" id="usoCfdiHint">Asigna un Cliente primero</div>
+                }
+                <div class="invalid-feedback" data-fiscal-error role="alert"></div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="moneda">Moneda</label>
+                <select id="moneda" class="form-select" data-fiscal-field="currency">
+                    @foreach (var item in MonedaCatalog.All)
+                    {
+                        <option value="@item.Code" selected="@(item.Code == Model.Draft.Moneda)">
+                            @item.Code — @item.Description
+                        </option>
+                    }
+                </select>
+                <div class="invalid-feedback" data-fiscal-error role="alert"></div>
+            </div>
+            <div class="col-md-4 @(isMxn ? "d-none" : "")" id="tipoCambioGroup">
+                <label class="form-label" for="tipoCambio">Tipo de cambio</label>
+                <input id="tipoCambio" type="number" step="0.000001" min="0.000001" class="form-control"
+                       data-fiscal-field="exchangeRate"
+                       value="@Model.Draft.TipoCambio.ToString("0.######", CultureInfo.InvariantCulture)" />
+                <div class="invalid-feedback" data-fiscal-error role="alert"></div>
+            </div>
+        </div>
+        <div id="ppdNotice" class="alert alert-info mt-3 @(isPpd ? "" : "d-none")" role="alert">
+            Con PPD deberás emitir el complemento de pago cuando cobres. Esta aplicación todavía no lo hace.
+        </div>
+    </div>
+</div>
+
 @if (Model.Draft.IsFromCfdi)
 {
     <div class="card mb-4">
@@ -205,11 +284,11 @@ else
     <div class="col-md-4">
         <dl class="row mb-0">
             <dt class="col-6">Subtotal</dt>
-            <dd class="col-6 text-end">@Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6">Impuestos</dt>
-            <dd class="col-6 text-end">@Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6 fw-bold">Total</dt>
-            <dd class="col-6 text-end fw-bold">@Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end fw-bold">@Model.Draft.Moneda @Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
     </div>
 </div>
@@ -268,3 +347,151 @@ else
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
     <button type="submit" class="btn btn-success" disabled="@(Model.Draft.Concepts.Count == 0)">Timbrar factura</button>
 </form>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+
+            var card = document.getElementById("fiscal-data-card");
+            if (!card) {
+                return;
+            }
+
+            var url = card.getAttribute("data-update-url");
+            var tokenInput = card.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : "";
+
+            var metodoPago = document.getElementById("metodoPago");
+            var formaPago = document.getElementById("formaPago");
+            var usoCfdi = document.getElementById("usoCfdi");
+            var moneda = document.getElementById("moneda");
+            var tipoCambio = document.getElementById("tipoCambio");
+            var tipoCambioGroup = document.getElementById("tipoCambioGroup");
+            var ppdNotice = document.getElementById("ppdNotice");
+
+            function errorBox(input) {
+                return input && input.parentElement
+                    ? input.parentElement.querySelector("[data-fiscal-error]")
+                    : null;
+            }
+
+            function clearError(input) {
+                if (!input) {
+                    return;
+                }
+
+                input.classList.remove("is-invalid");
+                var box = errorBox(input);
+                if (box) {
+                    box.textContent = "";
+                }
+            }
+
+            function showError(input, message) {
+                if (!input) {
+                    return;
+                }
+
+                input.classList.add("is-invalid");
+                var box = errorBox(input);
+                if (box) {
+                    box.textContent = message;
+                }
+            }
+
+            function applyState(data) {
+                if (data.metodoPago) {
+                    metodoPago.value = data.metodoPago;
+                }
+                if (data.formaPago) {
+                    formaPago.value = data.formaPago;
+                }
+                usoCfdi.value = data.usoCfdi || "";
+                moneda.value = data.moneda;
+                tipoCambio.value = data.tipoCambio;
+
+                var isPpd = data.metodoPago === "PPD";
+                formaPago.disabled = isPpd;
+                ppdNotice.classList.toggle("d-none", !isPpd);
+
+                var isMxn = data.moneda === "MXN";
+                tipoCambioGroup.classList.toggle("d-none", isMxn);
+            }
+
+            function save(input, field) {
+                clearError(input);
+
+                var body = new URLSearchParams();
+                body.set("field", field);
+                body.set("value", input.value);
+                body.set("__RequestVerificationToken", token);
+
+                fetch(url, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                        "RequestVerificationToken": token
+                    },
+                    body: body.toString()
+                })
+                    .then(function (response) {
+                        return response.json().then(function (data) {
+                            return { ok: response.ok, data: data };
+                        });
+                    })
+                    .then(function (result) {
+                        if (!result.ok || !result.data.success) {
+                            var message = result.data && result.data.errors && result.data.errors.length > 0
+                                ? result.data.errors[0].message
+                                : "No se pudo guardar el dato fiscal.";
+                            showError(input, message);
+                            return;
+                        }
+
+                        applyState(result.data);
+                    })
+                    .catch(function () {
+                        showError(input, "No se pudo guardar el dato fiscal.");
+                    });
+            }
+
+            metodoPago.addEventListener("change", function () {
+                if (metodoPago.value === "PPD") {
+                    formaPago.value = "99";
+                    formaPago.disabled = true;
+                    ppdNotice.classList.remove("d-none");
+                }
+                save(metodoPago, "paymentMethod");
+            });
+
+            formaPago.addEventListener("change", function () {
+                save(formaPago, "paymentForm");
+            });
+
+            usoCfdi.addEventListener("change", function () {
+                save(usoCfdi, "cfdiUse");
+            });
+
+            moneda.addEventListener("change", function () {
+                var isMxn = moneda.value === "MXN";
+                tipoCambioGroup.classList.toggle("d-none", isMxn);
+                if (isMxn) {
+                    tipoCambio.value = "1";
+                }
+                save(moneda, "currency");
+            });
+
+            tipoCambio.addEventListener("blur", function () {
+                save(tipoCambio, "exchangeRate");
+            });
+
+            tipoCambio.addEventListener("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    save(tipoCambio, "exchangeRate");
+                }
+            });
+        })();
+    </script>
+}

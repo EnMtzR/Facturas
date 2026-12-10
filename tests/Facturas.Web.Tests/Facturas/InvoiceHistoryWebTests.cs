@@ -199,7 +199,7 @@ public class InvoiceHistoryWebTests
         DateTime issuedAt)
     {
         var draft = DraftInvoice.Create(issuedAt);
-        draft.SetCliente(cliente.Id);
+        draft.SetCliente(cliente.Id, cliente.UsoCfdi);
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo de acero", 1m, 100m, 0.16m));
         var invoice = IssuedInvoice.Create(
             draft,
@@ -220,7 +220,7 @@ public class InvoiceHistoryWebTests
         using var scope = factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IDraftInvoiceRepository>();
         var draft = await repository.CreateAsync();
-        draft.SetCliente(cliente.Id);
+        draft.SetCliente(cliente.Id, cliente.UsoCfdi);
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo de acero", 1m, 100m, 0.16m));
         draft.MarkStampUncertain();
         await repository.SaveAsync(draft);

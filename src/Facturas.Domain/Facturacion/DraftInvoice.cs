@@ -1,3 +1,5 @@
+using Facturas.Domain.Clientes;
+
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
@@ -32,6 +34,25 @@ public sealed class DraftInvoice
     /// los CFDI sin Timbre Fiscal Digital; sirve para rastrear de dónde salió la Factura.
     /// </summary>
     public string? OriginCfdiUuid { get; private set; }
+
+    /// <summary>
+    /// Uso de CFDI de esta factura. Es propiedad del borrador, no del Cliente: se siembra desde
+    /// el Cliente al asignarlo y después se edita libremente. Nulo cuando el borrador todavía no
+    /// lo ha recibido de ningún Cliente.
+    /// </summary>
+    public string? UsoCfdi { get; private set; }
+
+    /// <summary>Forma en que se paga esta factura (catálogo c_FormaPago).</summary>
+    public string FormaPago { get; private set; } = FormaPagoCatalog.Efectivo;
+
+    /// <summary>Método de pago de esta factura: PUE o PPD.</summary>
+    public string MetodoPago { get; private set; } = MetodoPagoCatalog.Pue;
+
+    /// <summary>Moneda en que se expresa esta factura.</summary>
+    public string Moneda { get; private set; } = MonedaCatalog.Mxn;
+
+    /// <summary>Tipo de cambio frente al peso. Con MXN siempre vale 1.</summary>
+    public decimal TipoCambio { get; private set; } = 1m;
 
     /// <summary>
     /// Un timbrado quedó en duda y nadie lo ha verificado. Mientras sea verdadero, el borrador
@@ -77,7 +98,12 @@ public sealed class DraftInvoice
         bool isFactorApplied,
         bool isStampUncertain,
         IEnumerable<DraftConceptState> concepts,
-        string? originCfdiUuid = null)
+        string? originCfdiUuid = null,
+        string? usoCfdi = null,
+        string? formaPago = null,
+        string? metodoPago = null,
+        string? moneda = null,
+        decimal? tipoCambio = null)
     {
         var draft = new DraftInvoice
         {
@@ -89,6 +115,11 @@ public sealed class DraftInvoice
             IsFactorApplied = isFactorApplied,
             IsStampUncertain = isStampUncertain,
             OriginCfdiUuid = NormalizeUuid(origin, originCfdiUuid),
+            UsoCfdi = NormalizeOptionalCode(usoCfdi),
+            FormaPago = NormalizeCode(formaPago, FormaPagoCatalog.Efectivo),
+            MetodoPago = NormalizeCode(metodoPago, MetodoPagoCatalog.Pue),
+            Moneda = NormalizeCode(moneda, MonedaCatalog.Mxn),
+            TipoCambio = tipoCambio ?? 1m,
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
@@ -100,6 +131,24 @@ public sealed class DraftInvoice
     /// </summary>
     private static string? NormalizeUuid(DraftOrigin origin, string? uuid) =>
         origin == DraftOrigin.Cfdi && !string.IsNullOrWhiteSpace(uuid) ? uuid.Trim() : null;
+
+    private static string NormalizeCode(string? code, string fallback)
+    {
+        var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
+        return normalized.Length > 0 ? normalized : fallback;
+    }
+
+    private static string? NormalizeOptionalCode(string? code)
+    {
+        var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
+        return normalized.Length > 0 ? normalized : null;
+    }
+
+    private static Result<DraftInvoice> Failure(string field, string message) =>
+        Result<DraftInvoice>.Failure([new(field, message)]);
+
+    private static Result<DraftInvoice> Locked() =>
+        Failure(nameof(IsStampUncertain), StampMessages.Locked);
 
     public Result<DraftConcept> AddConcept(DraftConceptData data)
     {
@@ -188,7 +237,7 @@ public sealed class DraftInvoice
         return concept is not null && _concepts.Remove(concept);
     }
 
-    public bool SetCliente(int clienteId)
+    public bool SetCliente(int clienteId, string usoCfdi)
     {
         if (IsStampUncertain)
         {
@@ -196,7 +245,145 @@ public sealed class DraftInvoice
         }
 
         ClienteId = clienteId;
+        // Solo se siembra el Uso de CFDI. Los demás datos fiscales son de la operación y se
+        // conservan aunque el Cliente cambie.
+        UsoCfdi = NormalizeOptionalCode(usoCfdi);
         return true;
+    }
+
+    /// <summary>
+    /// Siembra el Uso de CFDI en un borrador que se persistió sin él. No sobrescribe un valor
+    /// que el borrador ya tenga: el borrador es un documento fiscal en progreso. También se usa
+    /// al verificar un Intento anterior, cuando el borrador quedó bloqueado sin ese dato.
+    /// </summary>
+    public bool SeedUsoCfdi(string usoCfdi)
+    {
+        if (UsoCfdi is not null)
+        {
+            return false;
+        }
+
+        UsoCfdi = NormalizeOptionalCode(usoCfdi);
+        return UsoCfdi is not null;
+    }
+
+    public Result<DraftInvoice> SetFormaPago(string code)
+    {
+        if (IsStampUncertain)
+        {
+            return Locked();
+        }
+
+        var normalized = NormalizeCode(code, string.Empty);
+        if (!FormaPagoCatalog.Codes.Contains(normalized))
+        {
+            return Failure(nameof(FormaPago), "La forma de pago no es válida.");
+        }
+
+        if (MetodoPago == MetodoPagoCatalog.Ppd && normalized != FormaPagoCatalog.PorDefinir)
+        {
+            return Failure(
+                nameof(FormaPago),
+                "Con método de pago PPD la forma de pago debe ser 99 (Por definir).");
+        }
+
+        FormaPago = normalized;
+        return Result<DraftInvoice>.Success(this);
+    }
+
+    /// <summary>
+    /// PPD obliga a la forma de pago 99 (Por definir) por regla del SAT. Volver a PUE, cuando
+    /// la forma venía fijada en 99, la regresa a 01 (Efectivo).
+    /// </summary>
+    public Result<DraftInvoice> SetMetodoPago(string code)
+    {
+        if (IsStampUncertain)
+        {
+            return Locked();
+        }
+
+        var normalized = NormalizeCode(code, string.Empty);
+        if (!MetodoPagoCatalog.Codes.Contains(normalized))
+        {
+            return Failure(nameof(MetodoPago), "El método de pago no es válido.");
+        }
+
+        MetodoPago = normalized;
+        if (normalized == MetodoPagoCatalog.Ppd)
+        {
+            FormaPago = FormaPagoCatalog.PorDefinir;
+        }
+        else if (FormaPago == FormaPagoCatalog.PorDefinir)
+        {
+            FormaPago = FormaPagoCatalog.Efectivo;
+        }
+
+        return Result<DraftInvoice>.Success(this);
+    }
+
+    public Result<DraftInvoice> SetUsoCfdi(string code)
+    {
+        if (IsStampUncertain)
+        {
+            return Locked();
+        }
+
+        var normalized = NormalizeOptionalCode(code);
+        if (normalized is null || !UsoCfdiCatalog.Codes.Contains(normalized))
+        {
+            return Failure(nameof(UsoCfdi), "El uso de CFDI no es válido.");
+        }
+
+        UsoCfdi = normalized;
+        return Result<DraftInvoice>.Success(this);
+    }
+
+    public Result<DraftInvoice> SetMoneda(string code)
+    {
+        if (IsStampUncertain)
+        {
+            return Locked();
+        }
+
+        var normalized = NormalizeCode(code, string.Empty);
+        if (!MonedaCatalog.Codes.Contains(normalized))
+        {
+            return Failure(nameof(Moneda), "La moneda no es válida.");
+        }
+
+        Moneda = normalized;
+        if (Moneda == MonedaCatalog.Mxn)
+        {
+            TipoCambio = 1m;
+        }
+
+        return Result<DraftInvoice>.Success(this);
+    }
+
+    public Result<DraftInvoice> SetTipoCambio(decimal value)
+    {
+        if (IsStampUncertain)
+        {
+            return Locked();
+        }
+
+        if (Moneda == MonedaCatalog.Mxn && value != 1m)
+        {
+            return Failure(nameof(TipoCambio), "Con moneda MXN el tipo de cambio debe ser 1.");
+        }
+
+        if (value <= 0m)
+        {
+            return Failure(nameof(TipoCambio), "El tipo de cambio debe ser mayor que cero.");
+        }
+
+        if (decimal.Round(value, 6) != value)
+        {
+            return Failure(nameof(TipoCambio), "El tipo de cambio no debe tener más de 6 decimales.");
+        }
+
+        TipoCambio = value;
+        return Result<DraftInvoice>.Success(this);
     }
 
     /// <summary>
@@ -227,12 +414,60 @@ public sealed class DraftInvoice
         {
             errors.Add(new(nameof(ClienteId), "Selecciona un Cliente antes de timbrar."));
         }
+        else if (UsoCfdi is null || !UsoCfdiCatalog.Codes.Contains(UsoCfdi))
+        {
+            errors.Add(new(nameof(UsoCfdi), "Selecciona un Uso de CFDI antes de timbrar."));
+        }
 
         if (_concepts.Count == 0)
         {
             errors.Add(new(nameof(Concepts), "Agrega al menos un Concepto antes de timbrar."));
         }
 
+        errors.AddRange(ValidateOperationData());
+
         return errors;
+    }
+
+    /// <summary>
+    /// Valida los datos fiscales de la operación que no dependen del Cliente.
+    /// </summary>
+    private IEnumerable<ValidationError> ValidateOperationData()
+    {
+        if (!MetodoPagoCatalog.Codes.Contains(MetodoPago))
+        {
+            yield return new(nameof(MetodoPago), "El método de pago no es válido.");
+        }
+
+        if (!FormaPagoCatalog.Codes.Contains(FormaPago))
+        {
+            yield return new(nameof(FormaPago), "La forma de pago no es válida.");
+        }
+        else if (MetodoPago == MetodoPagoCatalog.Ppd && FormaPago != FormaPagoCatalog.PorDefinir)
+        {
+            yield return new(
+                nameof(FormaPago),
+                "Con método de pago PPD la forma de pago debe ser 99 (Por definir).");
+        }
+
+        if (!MonedaCatalog.Codes.Contains(Moneda))
+        {
+            yield return new(nameof(Moneda), "La moneda no es válida.");
+        }
+        else if (Moneda == MonedaCatalog.Mxn)
+        {
+            if (TipoCambio != 1m)
+            {
+                yield return new(nameof(TipoCambio), "Con moneda MXN el tipo de cambio debe ser 1.");
+            }
+        }
+        else if (TipoCambio <= 0m)
+        {
+            yield return new(nameof(TipoCambio), "Captura el tipo de cambio antes de timbrar.");
+        }
+        else if (decimal.Round(TipoCambio, 6) != TipoCambio)
+        {
+            yield return new(nameof(TipoCambio), "El tipo de cambio no debe tener más de 6 decimales.");
+        }
     }
 }

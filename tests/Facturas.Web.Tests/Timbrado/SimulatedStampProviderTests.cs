@@ -120,7 +120,7 @@ public class SimulatedStampProviderTests
         ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
         ReceptorPostalCode: "64000",
         ReceptorRegimenFiscal: "601",
-        UsoCfdi: "G03",
+        CfdiUseCode: "G03",
         Subtotal: 100m,
         Taxes: 16m,
         Total: 116m,

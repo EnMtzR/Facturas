@@ -36,4 +36,13 @@ public static class UsoCfdiCatalog
     ];
 
     public static IReadOnlySet<string> Codes { get; } = All.Select(u => u.Code).ToHashSet(StringComparer.Ordinal);
+
+    public static UsoCfdiSat? Find(string? code) =>
+        All.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.Ordinal));
+
+    public static string Describe(string? code)
+    {
+        var item = Find(code);
+        return item is null ? code ?? string.Empty : $"{item.Code} — {item.Description}";
+    }
 }
