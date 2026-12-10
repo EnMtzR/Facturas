@@ -11,20 +11,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Facturas.Web.Tests.Facturas;
 
-public class ConceptosEnLineaWebTests
+public class InlineConceptEditingWebTests
 {
     [Fact]
     public async Task The_concepts_table_renders_editable_fields_and_a_trash_icon_without_a_save_button()
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await TestSeed.ProductoAsync(factory);
-        var draftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, draftId, cliente.Id);
-        await AddConceptAsync(client, draftId, producto.Id, "2", "50");
+        var setup = await SeedDraftWithConceptAsync(factory, client, "2", "50");
 
-        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{setup.DraftId}"));
 
         Assert.Contains(">Cantidad</th>", html);
         Assert.Contains(">Valor</th>", html);
@@ -49,14 +45,9 @@ public class ConceptosEnLineaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await TestSeed.ProductoAsync(factory);
-        var draftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, draftId, cliente.Id);
-        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
-        var conceptId = ConceptIdFrom(await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}")));
+        var setup = await SeedDraftWithConceptAsync(factory, client);
 
-        var response = await UpdateConceptAjaxAsync(client, draftId, conceptId, "quantity", "3.000000");
+        var response = await UpdateConceptAjaxAsync(client, setup.DraftId, setup.ConceptId, "quantity", "3.000000");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
@@ -71,7 +62,7 @@ public class ConceptosEnLineaWebTests
         Assert.Equal("348.00", json.GetProperty("total").GetString());
         Assert.Equal("MXN", json.GetProperty("moneda").GetString());
 
-        var persisted = await GetDraftAsync(factory, draftId);
+        var persisted = await GetDraftAsync(factory, setup.DraftId);
         var concept = Assert.Single(persisted.Concepts);
         Assert.Equal(3m, concept.Quantity);
         Assert.Equal(348m, persisted.Total);
@@ -82,14 +73,9 @@ public class ConceptosEnLineaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await TestSeed.ProductoAsync(factory);
-        var draftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, draftId, cliente.Id);
-        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
-        var conceptId = ConceptIdFrom(await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}")));
+        var setup = await SeedDraftWithConceptAsync(factory, client);
 
-        var response = await UpdateConceptAjaxAsync(client, draftId, conceptId, "description", "  Martillo corregido  ");
+        var response = await UpdateConceptAjaxAsync(client, setup.DraftId, setup.ConceptId, "description", "  Martillo corregido  ");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
@@ -99,24 +85,24 @@ public class ConceptosEnLineaWebTests
         Assert.Equal("Martillo corregido", json.GetProperty("description").GetString());
         Assert.Equal("100.00", json.GetProperty("amount").GetString());
 
-        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{setup.DraftId}"));
         Assert.Contains("value=\"Martillo corregido\"", html);
 
         using var scope = factory.Services.CreateScope();
-        var storedProducto = await scope.ServiceProvider.GetRequiredService<IProductoRepository>().GetAsync(producto.Id);
+        var storedProducto = await scope.ServiceProvider.GetRequiredService<IProductoRepository>().GetAsync(setup.Producto.Id);
         Assert.Equal("Martillo de acero", storedProducto!.Description);
 
         var otherDraftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, otherDraftId, cliente.Id);
-        await AddConceptAsync(client, otherDraftId, producto.Id, "1", "100");
+        await SetClienteAsync(client, otherDraftId, setup.Cliente.Id);
+        await AddConceptAsync(client, otherDraftId, setup.Producto.Id, "1", "100");
         var otherHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{otherDraftId}"));
         Assert.Contains("value=\"Martillo de acero\"", otherHtml);
     }
 
     [Theory]
-    [InlineData("quantity", "0", nameof(DraftConcept.Quantity), "mayor que cero")]
-    [InlineData("description", "   ", nameof(DraftConcept.Description), "obligatoria")]
-    [InlineData("unitValue", "-1", nameof(DraftConcept.UnitValue), "negativo")]
+    [InlineData("quantity", "0", "quantity", "mayor que cero")]
+    [InlineData("description", "   ", "description", "obligatoria")]
+    [InlineData("unitValue", "-1", "unitValue", "negativo")]
     public async Task An_invalid_concept_value_is_rejected_and_does_not_change_the_draft(
         string field,
         string value,
@@ -125,14 +111,9 @@ public class ConceptosEnLineaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await TestSeed.ProductoAsync(factory);
-        var draftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, draftId, cliente.Id);
-        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
-        var conceptId = ConceptIdFrom(await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}")));
+        var setup = await SeedDraftWithConceptAsync(factory, client);
 
-        var response = await UpdateConceptAjaxAsync(client, draftId, conceptId, field, value);
+        var response = await UpdateConceptAjaxAsync(client, setup.DraftId, setup.ConceptId, field, value);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
@@ -140,7 +121,7 @@ public class ConceptosEnLineaWebTests
         Assert.Contains(expectedMessage, json.GetProperty("message").GetString());
         Assert.False(json.TryGetProperty("success", out _));
 
-        var persisted = await GetDraftAsync(factory, draftId);
+        var persisted = await GetDraftAsync(factory, setup.DraftId);
         var concept = Assert.Single(persisted.Concepts);
         Assert.Equal("Martillo de acero", concept.Description);
         Assert.Equal(1m, concept.Quantity);
@@ -153,29 +134,62 @@ public class ConceptosEnLineaWebTests
     {
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var cliente = await SeedEmisorAndClienteAsync(factory);
-        var producto = await TestSeed.ProductoAsync(factory);
-        var draftId = await CreateDraftAsync(client);
-        await SetClienteAsync(client, draftId, cliente.Id);
-        await AddConceptAsync(client, draftId, producto.Id, "1", "100");
-        var conceptId = ConceptIdFrom(await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}")));
+        var setup = await SeedDraftWithConceptAsync(factory, client);
 
-        var response = await PostFormAsync(client, $"/Facturas/UpdateConcept/{draftId}", $"/Facturas/Edit/{draftId}", new()
-        {
-            ["conceptId"] = conceptId.ToString(),
-            ["description"] = "Martillo clásico",
-            ["quantity"] = "4",
-            ["unitValue"] = "10.005",
-        });
+        var response = await PostFormAsync(
+            client,
+            $"/Facturas/UpdateConcept/{setup.DraftId}",
+            $"/Facturas/Edit/{setup.DraftId}",
+            new()
+            {
+                ["conceptId"] = setup.ConceptId.ToString(),
+                ["description"] = "Martillo clásico",
+                ["quantity"] = "4",
+                ["unitValue"] = "10.005",
+            });
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
 
-        var persisted = await GetDraftAsync(factory, draftId);
+        var persisted = await GetDraftAsync(factory, setup.DraftId);
         var concept = Assert.Single(persisted.Concepts);
         Assert.Equal("Martillo clásico", concept.Description);
         Assert.Equal(4m, concept.Quantity);
         Assert.Equal(10.005m, concept.UnitValue);
         Assert.Equal(46.42m, persisted.Total);
+    }
+
+    [Theory]
+    [InlineData("quantity", "", "La cantidad debe ser un número mayor que cero.")]
+    [InlineData("unitValue", "no-es-numero", "El valor unitario debe ser un número.")]
+    public async Task The_classic_concept_post_rejects_a_malformed_number(
+        string field,
+        string value,
+        string expectedMessage)
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var setup = await SeedDraftWithConceptAsync(factory, client);
+
+        var response = await PostFormAsync(
+            client,
+            $"/Facturas/UpdateConcept/{setup.DraftId}",
+            $"/Facturas/Edit/{setup.DraftId}",
+            new()
+            {
+                ["conceptId"] = setup.ConceptId.ToString(),
+                ["description"] = "Martillo de acero",
+                ["quantity"] = field == "quantity" ? value : "1",
+                ["unitValue"] = field == "unitValue" ? value : "100",
+            });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{setup.DraftId}"));
+        Assert.Contains(expectedMessage, html);
+
+        var persisted = await GetDraftAsync(factory, setup.DraftId);
+        var concept = Assert.Single(persisted.Concepts);
+        Assert.Equal(1m, concept.Quantity);
+        Assert.Equal(100m, concept.UnitValue);
     }
 
     [Fact]
@@ -214,6 +228,23 @@ public class ConceptosEnLineaWebTests
         var persisted = await GetDraftAsync(factory, draftId);
         var concept = Assert.Single(persisted.Concepts);
         Assert.Equal(15.5m, concept.UnitValue);
+    }
+
+    private sealed record DraftSetup(int DraftId, Guid ConceptId, Cliente Cliente, Producto Producto);
+
+    private static async Task<DraftSetup> SeedDraftWithConceptAsync(
+        WebApplicationFactory<Program> factory,
+        HttpClient client,
+        string quantity = "1",
+        string unitValue = "100")
+    {
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id, quantity, unitValue);
+        var conceptId = ConceptIdFrom(await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}")));
+        return new DraftSetup(draftId, conceptId, cliente, producto);
     }
 
     private static Guid ConceptIdFrom(string html)

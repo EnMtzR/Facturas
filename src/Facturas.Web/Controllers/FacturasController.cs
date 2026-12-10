@@ -358,8 +358,8 @@ public class FacturasController(
         Guid conceptId,
         string? field,
         string? value,
-        decimal? quantity,
-        decimal? unitValue,
+        string? quantity,
+        string? unitValue,
         string? description,
         CancellationToken cancellationToken)
     {
@@ -400,7 +400,7 @@ public class FacturasController(
                     if (!TryParseConceptValue(value, out var parsedQuantity))
                     {
                         return InvalidConceptValue(
-                            isAjax, id, nameof(DraftConcept.Quantity), "La cantidad debe ser un número mayor que cero.");
+                            isAjax, id, "quantity", "La cantidad debe ser un número mayor que cero.");
                     }
 
                     editedQuantity = parsedQuantity;
@@ -409,7 +409,7 @@ public class FacturasController(
                     if (!TryParseConceptValue(value, out var parsedUnitValue))
                     {
                         return InvalidConceptValue(
-                            isAjax, id, nameof(DraftConcept.UnitValue), "El valor unitario debe ser un número.");
+                            isAjax, id, "unitValue", "El valor unitario debe ser un número.");
                     }
 
                     editedUnitValue = parsedUnitValue;
@@ -421,9 +421,38 @@ public class FacturasController(
         }
         else
         {
-            editedDescription = description ?? line.Description;
-            editedQuantity = quantity ?? line.Quantity;
-            editedUnitValue = unitValue ?? line.UnitValue;
+            // El POST clásico solo reemplaza los campos que el formulario envió. Se mira la
+            // presencia en el formulario porque un campo vacío llega como nulo.
+            var form = Request.HasFormContentType
+                ? await Request.ReadFormAsync(cancellationToken)
+                : null;
+
+            if (form is not null && form.ContainsKey("description"))
+            {
+                editedDescription = description ?? string.Empty;
+            }
+
+            if (form is not null && form.ContainsKey("quantity"))
+            {
+                if (!TryParseConceptValue(quantity, out var parsedQuantity))
+                {
+                    return InvalidConceptValue(
+                        isAjax, id, "quantity", "La cantidad debe ser un número mayor que cero.");
+                }
+
+                editedQuantity = parsedQuantity;
+            }
+
+            if (form is not null && form.ContainsKey("unitValue"))
+            {
+                if (!TryParseConceptValue(unitValue, out var parsedUnitValue))
+                {
+                    return InvalidConceptValue(
+                        isAjax, id, "unitValue", "El valor unitario debe ser un número.");
+                }
+
+                editedUnitValue = parsedUnitValue;
+            }
         }
 
         var errors = draft.UpdateConcept(conceptId, new DraftConceptData(
@@ -444,7 +473,7 @@ public class FacturasController(
             }
 
             var error = errors[0];
-            return ConceptError(error.Field, error.Message);
+            return ConceptError(ClientField(error.Field), error.Message);
         }
 
         await draftRepository.SaveAsync(draft, cancellationToken);
@@ -457,8 +486,8 @@ public class FacturasController(
         return Json(new
         {
             success = true,
-            field = field ?? "concept",
-            value = NormalizeConceptValue(updated, field),
+            field = ClientField(field),
+            value = EditedConceptValue(updated, field),
             description = updated.Description,
             quantity = FormatConceptValue(updated.Quantity),
             unitValue = FormatConceptValue(updated.UnitValue),
@@ -495,7 +524,18 @@ public class FacturasController(
     private static bool TryParseConceptValue(string? value, out decimal parsed) =>
         decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out parsed);
 
-    private static string NormalizeConceptValue(DraftConcept concept, string? field) => field switch
+    /// <summary>
+    /// Traduce el nombre del campo del dominio al nombre que usa la tabla del editor.
+    /// </summary>
+    private static string ClientField(string? field) => field switch
+    {
+        nameof(DraftConcept.Description) => "description",
+        nameof(DraftConcept.Quantity) => "quantity",
+        nameof(DraftConcept.UnitValue) => "unitValue",
+        _ => string.IsNullOrEmpty(field) ? "concept" : field,
+    };
+
+    private static string EditedConceptValue(DraftConcept concept, string? field) => field switch
     {
         "quantity" => FormatConceptValue(concept.Quantity),
         "unitValue" => FormatConceptValue(concept.UnitValue),

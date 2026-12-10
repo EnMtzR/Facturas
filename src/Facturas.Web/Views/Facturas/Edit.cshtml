@@ -553,9 +553,10 @@ else
 
                 var blocked = hasInvalid();
                 var waiting = hasPending();
-                // Con el timbrado en espera el botón se ve deshabilitado pero sigue recibiendo
-                // el clic para encolar el timbrado y enviarlo cuando terminen los guardados.
-                stampButton.disabled = blocked;
+                // Con un guardado en vuelo el botón queda deshabilitado de verdad. Mientras solo
+                // hay tecleo sin enviar se ve deshabilitado pero conserva el clic para encolar el
+                // timbrado y enviarlo al terminar los guardados.
+                stampButton.disabled = blocked || sending;
                 stampButton.setAttribute("aria-disabled", blocked || waiting ? "true" : "false");
                 stampButton.textContent = waiting ? "Guardando…" : "Timbrar factura";
 
