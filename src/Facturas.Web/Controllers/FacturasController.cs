@@ -542,8 +542,8 @@ public class FacturasController(
         _ => concept.Description,
     };
 
-    // La tabla del editor muestra la cantidad con dos decimales y el valor unitario con
-    // cuatro, para revisar con precisión el resultado del Factor.
+    // Formato con el que la tabla del editor muestra estos campos y con el que se normaliza
+    // el valor que devuelve el guardado en línea, para que el input conserve los decimales.
     private static string FormatConceptQuantity(decimal value) =>
         value.ToString("0.00", CultureInfo.InvariantCulture);
 

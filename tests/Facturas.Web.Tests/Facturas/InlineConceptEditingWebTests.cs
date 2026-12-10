@@ -49,10 +49,10 @@ public class InlineConceptEditingWebTests
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{setup.DraftId}"));
 
-        Assert.Contains("data-concept-field=\"quantity\"", html);
-        Assert.Contains("value=\"2.50\"", html);
-        Assert.Contains("data-concept-field=\"unitValue\"", html);
-        Assert.Contains("value=\"50.1234\"", html);
+        Assert.Matches("name=\"quantity\"[^>]*step=\"0\\.01\"", html);
+        Assert.Matches("data-concept-field=\"quantity\"[^>]*value=\"2\\.50\"", html);
+        Assert.Matches("name=\"unitValue\"[^>]*step=\"0\\.0001\"", html);
+        Assert.Matches("data-concept-field=\"unitValue\"[^>]*value=\"50\\.1234\"", html);
     }
 
     [Fact]

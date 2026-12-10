@@ -243,13 +243,13 @@ else
                         }
                     </td>
                     <td class="text-end">
-                        <input name="quantity" form="@formId" type="number" step="0.000001"
+                        <input name="quantity" form="@formId" type="number" step="0.01"
                                class="form-control form-control-sm text-end" data-concept-field="quantity"
                                value="@line.Quantity.ToString("0.00", CultureInfo.InvariantCulture)" aria-label="Cantidad" />
                         <div class="invalid-feedback text-start" data-concept-error="quantity" role="alert"></div>
                     </td>
                     <td class="text-end">
-                        <input name="unitValue" form="@formId" type="number" step="0.000001"
+                        <input name="unitValue" form="@formId" type="number" step="0.0001"
                                class="form-control form-control-sm text-end" data-concept-field="unitValue"
                                value="@line.UnitValue.ToString("0.0000", CultureInfo.InvariantCulture)" aria-label="Valor unitario" />
                         <div class="invalid-feedback text-start" data-concept-error="unitValue" role="alert"></div>
