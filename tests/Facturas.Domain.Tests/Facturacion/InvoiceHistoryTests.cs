@@ -115,7 +115,7 @@ public class InvoiceHistoryTests
         Assert.Equal("F-000123", entry.Folio);
         Assert.True(entry.CanDownload);
         Assert.Equal("ORIGIN-UUID-1", entry.OriginCfdiUuid);
-        Assert.Equal("MXN", entry.CurrencyCode);
+        Assert.Equal("MXN", entry.Moneda);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class InvoiceHistoryTests
 
         var entry = InvoiceHistoryEntry.FromUncertain(draft, ValidCliente());
 
-        Assert.Equal("USD", entry.CurrencyCode);
+        Assert.Equal("USD", entry.Moneda);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class InvoiceHistoryTests
 
         var entry = InvoiceHistoryEntry.FromIssued(behavior);
 
-        Assert.Equal(behavior.Moneda, entry.CurrencyCode);
+        Assert.Equal(behavior.Moneda, entry.Moneda);
     }
 
     private static IssuedInvoice IssuedInvoiceWithOrigin()
@@ -179,7 +179,7 @@ public class InvoiceHistoryTests
             ClienteName: "Cliente",
             ClienteRfc: "XAXX010101000",
             Total: 100m,
-            CurrencyCode: "MXN",
+            Moneda: "MXN",
             OriginCfdiUuid: null,
             CanDownload: true);
 }

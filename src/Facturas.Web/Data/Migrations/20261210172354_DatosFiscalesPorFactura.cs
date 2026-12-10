@@ -81,7 +81,7 @@ namespace Facturas.Web.Data.Migrations
                 type: "TEXT",
                 precision: 18,
                 scale: 6,
-                nullable: false,
+                nullable: true,
                 defaultValue: 1m);
 
             migrationBuilder.AddColumn<string>(

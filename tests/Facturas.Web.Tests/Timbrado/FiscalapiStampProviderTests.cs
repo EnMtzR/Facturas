@@ -62,7 +62,7 @@ public class FiscalapiStampProviderTests
         {
             PaymentFormCode = "99",
             PaymentMethodCode = "PPD",
-            CfdiUseCode = "I08",
+            UsoCfdi = "I08",
             CurrencyCode = "USD",
             ExchangeRate = 17.5m,
         };
@@ -588,7 +588,7 @@ public class FiscalapiStampProviderTests
         ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
         ReceptorPostalCode: "64000",
         ReceptorRegimenFiscal: "601",
-        CfdiUseCode: "G03",
+        UsoCfdi: "G03",
         Subtotal: 200m,
         Taxes: 32m,
         Total: 232m,

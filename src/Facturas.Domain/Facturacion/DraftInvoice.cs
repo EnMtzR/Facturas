@@ -51,8 +51,11 @@ public sealed class DraftInvoice
     /// <summary>Moneda en que se expresa esta factura.</summary>
     public string Moneda { get; private set; } = MonedaCatalog.Mxn;
 
-    /// <summary>Tipo de cambio frente al peso. Con MXN siempre vale 1.</summary>
-    public decimal TipoCambio { get; private set; } = 1m;
+    /// <summary>
+    /// Tipo de cambio frente al peso. Con MXN siempre vale 1. Nulo cuando la moneda es
+    /// distinta de MXN y el usuario todavía no lo ha capturado.
+    /// </summary>
+    public decimal? TipoCambio { get; private set; } = 1m;
 
     /// <summary>
     /// Un timbrado quedó en duda y nadie lo ha verificado. Mientras sea verdadero, el borrador
@@ -105,6 +108,7 @@ public sealed class DraftInvoice
         string? moneda = null,
         decimal? tipoCambio = null)
     {
+        var normalizedMoneda = NormalizeCode(moneda, MonedaCatalog.Mxn);
         var draft = new DraftInvoice
         {
             Id = id,
@@ -118,8 +122,8 @@ public sealed class DraftInvoice
             UsoCfdi = NormalizeOptionalCode(usoCfdi),
             FormaPago = NormalizeCode(formaPago, FormaPagoCatalog.Efectivo),
             MetodoPago = NormalizeCode(metodoPago, MetodoPagoCatalog.Pue),
-            Moneda = NormalizeCode(moneda, MonedaCatalog.Mxn),
-            TipoCambio = tipoCambio ?? 1m,
+            Moneda = normalizedMoneda,
+            TipoCambio = tipoCambio ?? (normalizedMoneda == MonedaCatalog.Mxn ? 1m : null),
         };
 
         draft._concepts.AddRange(concepts.Select(DraftConcept.Restore));
@@ -275,16 +279,9 @@ public sealed class DraftInvoice
         }
 
         var normalized = NormalizeCode(code, string.Empty);
-        if (!FormaPagoCatalog.Codes.Contains(normalized))
+        if (ValidateFormaPago(MetodoPago, normalized) is ValidationError error)
         {
-            return Failure(nameof(FormaPago), "La forma de pago no es válida.");
-        }
-
-        if (MetodoPago == MetodoPagoCatalog.Ppd && normalized != FormaPagoCatalog.PorDefinir)
-        {
-            return Failure(
-                nameof(FormaPago),
-                "Con método de pago PPD la forma de pago debe ser 99 (Por definir).");
+            return Result<DraftInvoice>.Failure([error]);
         }
 
         FormaPago = normalized;
@@ -303,9 +300,9 @@ public sealed class DraftInvoice
         }
 
         var normalized = NormalizeCode(code, string.Empty);
-        if (!MetodoPagoCatalog.Codes.Contains(normalized))
+        if (ValidateMetodoPago(normalized) is ValidationError error)
         {
-            return Failure(nameof(MetodoPago), "El método de pago no es válido.");
+            return Result<DraftInvoice>.Failure([error]);
         }
 
         MetodoPago = normalized;
@@ -346,17 +343,22 @@ public sealed class DraftInvoice
         }
 
         var normalized = NormalizeCode(code, string.Empty);
-        if (!MonedaCatalog.Codes.Contains(normalized))
+        if (ValidateMoneda(normalized) is ValidationError error)
         {
-            return Failure(nameof(Moneda), "La moneda no es válida.");
+            return Result<DraftInvoice>.Failure([error]);
         }
 
-        Moneda = normalized;
-        if (Moneda == MonedaCatalog.Mxn)
+        if (normalized == MonedaCatalog.Mxn)
         {
             TipoCambio = 1m;
         }
+        else if (normalized != Moneda)
+        {
+            // Un tipo de cambio de otra moneda no sirve para la nueva: hay que capturarlo.
+            TipoCambio = null;
+        }
 
+        Moneda = normalized;
         return Result<DraftInvoice>.Success(this);
     }
 
@@ -367,19 +369,9 @@ public sealed class DraftInvoice
             return Locked();
         }
 
-        if (Moneda == MonedaCatalog.Mxn && value != 1m)
+        if (ValidateTipoCambio(Moneda, value) is ValidationError error)
         {
-            return Failure(nameof(TipoCambio), "Con moneda MXN el tipo de cambio debe ser 1.");
-        }
-
-        if (value <= 0m)
-        {
-            return Failure(nameof(TipoCambio), "El tipo de cambio debe ser mayor que cero.");
-        }
-
-        if (decimal.Round(value, 6) != value)
-        {
-            return Failure(nameof(TipoCambio), "El tipo de cambio no debe tener más de 6 decimales.");
+            return Result<DraftInvoice>.Failure([error]);
         }
 
         TipoCambio = value;
@@ -434,40 +426,77 @@ public sealed class DraftInvoice
     /// </summary>
     private IEnumerable<ValidationError> ValidateOperationData()
     {
-        if (!MetodoPagoCatalog.Codes.Contains(MetodoPago))
+        if (ValidateMetodoPago(MetodoPago) is ValidationError metodoError)
         {
-            yield return new(nameof(MetodoPago), "El método de pago no es válido.");
+            yield return metodoError;
         }
 
-        if (!FormaPagoCatalog.Codes.Contains(FormaPago))
+        if (ValidateFormaPago(MetodoPago, FormaPago) is ValidationError formaError)
         {
-            yield return new(nameof(FormaPago), "La forma de pago no es válida.");
+            yield return formaError;
         }
-        else if (MetodoPago == MetodoPagoCatalog.Ppd && FormaPago != FormaPagoCatalog.PorDefinir)
+
+        if (ValidateMoneda(Moneda) is ValidationError monedaError)
         {
-            yield return new(
+            yield return monedaError;
+        }
+        else if (ValidateTipoCambio(Moneda, TipoCambio) is ValidationError tipoCambioError)
+        {
+            yield return tipoCambioError;
+        }
+    }
+
+    private static ValidationError? ValidateMetodoPago(string metodoPago) =>
+        MetodoPagoCatalog.Codes.Contains(metodoPago)
+            ? null
+            : new(nameof(MetodoPago), "El método de pago no es válido.");
+
+    private static ValidationError? ValidateFormaPago(string metodoPago, string formaPago)
+    {
+        if (!FormaPagoCatalog.Codes.Contains(formaPago))
+        {
+            return new(nameof(FormaPago), "La forma de pago no es válida.");
+        }
+
+        if (metodoPago == MetodoPagoCatalog.Ppd && formaPago != FormaPagoCatalog.PorDefinir)
+        {
+            return new(
                 nameof(FormaPago),
                 "Con método de pago PPD la forma de pago debe ser 99 (Por definir).");
         }
 
-        if (!MonedaCatalog.Codes.Contains(Moneda))
+        return null;
+    }
+
+    private static ValidationError? ValidateMoneda(string moneda) =>
+        MonedaCatalog.Codes.Contains(moneda)
+            ? null
+            : new(nameof(Moneda), "La moneda no es válida.");
+
+    private static ValidationError? ValidateTipoCambio(string moneda, decimal? tipoCambio)
+    {
+        if (moneda == MonedaCatalog.Mxn)
         {
-            yield return new(nameof(Moneda), "La moneda no es válida.");
+            return tipoCambio == 1m
+                ? null
+                : new(nameof(TipoCambio), "Con moneda MXN el tipo de cambio debe ser 1.");
         }
-        else if (Moneda == MonedaCatalog.Mxn)
+
+        if (tipoCambio is not decimal rate)
         {
-            if (TipoCambio != 1m)
-            {
-                yield return new(nameof(TipoCambio), "Con moneda MXN el tipo de cambio debe ser 1.");
-            }
+            return new(nameof(TipoCambio), "Captura el tipo de cambio antes de timbrar.");
         }
-        else if (TipoCambio <= 0m)
+
+        if (rate <= 0m)
         {
-            yield return new(nameof(TipoCambio), "Captura el tipo de cambio antes de timbrar.");
+            return new(nameof(TipoCambio), "El tipo de cambio debe ser mayor que cero.");
         }
-        else if (decimal.Round(TipoCambio, 6) != TipoCambio)
+
+        if (decimal.Round(rate, 6) != rate)
         {
-            yield return new(nameof(TipoCambio), "El tipo de cambio no debe tener más de 6 decimales.");
+            return new(nameof(TipoCambio), "El tipo de cambio no debe tener más de 6 decimales.");
         }
+
+        return null;
     }
 }

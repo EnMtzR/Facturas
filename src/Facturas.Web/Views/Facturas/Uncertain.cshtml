@@ -81,11 +81,11 @@
     <div class="col-md-4">
         <dl class="row mb-0">
             <dt class="col-6">Subtotal</dt>
-            <dd class="col-6 text-end">@Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6">Impuestos</dt>
-            <dd class="col-6 text-end">@Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6 fw-bold">Total</dt>
-            <dd class="col-6 text-end fw-bold">@Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end fw-bold">@Model.Draft.Moneda @Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
     </div>
 </div>

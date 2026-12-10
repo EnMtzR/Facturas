@@ -110,7 +110,7 @@ else
                             <div class="small text-muted">@entry.ClienteRfc</div>
                         }
                     </td>
-                    <td class="text-end">@entry.CurrencyCode @entry.Total.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@entry.Moneda @entry.Total.ToString("0.00", CultureInfo.InvariantCulture)</td>
                     <td>
                         @if (entry.Status == InvoiceHistoryStatus.Issued)
                         {

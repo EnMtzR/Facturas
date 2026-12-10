@@ -332,27 +332,7 @@ public class InvoiceStamperTests
             Drafts.Draft = draft;
         }
 
-        public static string OldRequestBody() => """
-            {
-              "emisorRfc": "ABC120101AB1",
-              "emisorLegalName": "Distribuidora del Norte, S.A. de C.V.",
-              "emisorRegimenFiscal": "601",
-              "emisorExpeditionPostalCode": "64000",
-              "emisorSerie": "F",
-              "receptorRfc": "XAXX010101000",
-              "receptorLegalName": "Comercializadora del Valle, S.A. de C.V.",
-              "receptorPostalCode": "64000",
-              "receptorRegimenFiscal": "601",
-              "usoCfdi": "G03",
-              "subtotal": 100,
-              "taxes": 16,
-              "total": 116,
-              "concepts": [
-                { "productSatKey": "01010101", "unitKey": "H87", "description": "Martillo", "quantity": 1, "unitValue": 100, "taxRate": 0.16, "unit": "Pieza" }
-              ],
-              "issuedAt": "2026-12-07T12:00:00"
-            }
-            """;
+        public static string OldRequestBody() => LegacyStampRequestBodies.WithoutFiscalData;
 
         public Task<StampOutcome> StampAsync() => Stamper.StampAsync(Draft, Cliente, Request(), Now);
 
@@ -387,7 +367,7 @@ public class InvoiceStamperTests
             ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
             ReceptorPostalCode: "64000",
             ReceptorRegimenFiscal: "601",
-            CfdiUseCode: "G03",
+            UsoCfdi: "G03",
             Subtotal: 100m,
             Taxes: 16m,
             Total: 116m,

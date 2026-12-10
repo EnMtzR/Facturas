@@ -424,11 +424,9 @@ namespace Facturas.Web.Data.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
 
-                    b.Property<decimal>("TipoCambio")
-                        .ValueGeneratedOnAdd()
+                    b.Property<decimal?>("TipoCambio")
                         .HasPrecision(18, 6)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue(1m);
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("UsoCfdi")
                         .HasMaxLength(4)

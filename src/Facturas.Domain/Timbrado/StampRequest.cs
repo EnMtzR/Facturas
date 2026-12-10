@@ -16,7 +16,7 @@ public sealed record StampRequest(
     string ReceptorLegalName,
     string ReceptorPostalCode,
     string ReceptorRegimenFiscal,
-    string CfdiUseCode,
+    string UsoCfdi,
     decimal Subtotal,
     decimal Taxes,
     decimal Total,
@@ -28,22 +28,11 @@ public sealed record StampRequest(
     decimal ExchangeRate = 1m)
 {
     /// <summary>
-    /// Los Intentos de timbrado persistidos antes de que el Borrador modelara estos datos
-    /// guardaron el Uso de CFDI con la propiedad <c>usoCfdi</c>. Se acepta para que la
-    /// Verificación de un resultado incierto anterior siga enviando los mismos datos.
+    /// Nombre con el que el Proveedor de timbrado recibe el uso de CFDI. Se mantiene fuera de
+    /// la serialización para que el cuerpo persistido conserve el término del dominio.
     /// </summary>
-    [JsonPropertyName("usoCfdi")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? LegacyUsoCfdi
-    {
-        init
-        {
-            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(CfdiUseCode))
-            {
-                CfdiUseCode = value;
-            }
-        }
-    }
+    [JsonIgnore]
+    public string CfdiUseCode => UsoCfdi;
 }
 
 public sealed record StampRequestConcept(

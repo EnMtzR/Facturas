@@ -42,7 +42,7 @@ public sealed class DraftInvoiceRecord
 
     public string Moneda { get; set; } = MonedaCatalog.Mxn;
 
-    public decimal TipoCambio { get; set; } = 1m;
+    public decimal? TipoCambio { get; set; } = 1m;
 
     public List<DraftConceptRecord> Concepts { get; set; } = [];
 }

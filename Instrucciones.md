@@ -99,7 +99,7 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
 | Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
 | Reintentar un timbrado a ciegas | Solo se reintenta con la misma llave de idempotencia y el mismo cuerpo; nunca se abre una llave nueva para una factura que pudo haberse timbrado. |
-| Notas de crédito, complemento de pago, nómina, retenciones, IEPS, moneda extranjera | Fuera de alcance. |
+| Notas de crédito, complemento de pago, nómina, retenciones, IEPS, monedas distintas de MXN, USD y EUR | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |
 

@@ -84,10 +84,7 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
             .HasMaxLength(3)
             .IsRequired()
             .HasDefaultValue(MonedaCatalog.Mxn);
-        draft.Property(d => d.TipoCambio)
-            .HasPrecision(18, 6)
-            .IsRequired()
-            .HasDefaultValue(1m);
+        draft.Property(d => d.TipoCambio).HasPrecision(18, 6);
         draft.HasMany(d => d.Concepts)
             .WithOne()
             .HasForeignKey(concept => concept.DraftInvoiceRecordId)

@@ -107,7 +107,27 @@ public class DatosFiscalesWebTests
         Assert.Contains("mayor que cero", error.GetProperty("message").GetString());
 
         var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{draftId}"));
-        Assert.Contains("value=\"1\"", html);
+        Assert.Matches("id=\"tipoCambio\"[^>]*value=\"\"", html);
+    }
+
+    [Fact]
+    public async Task Stamping_with_a_foreign_currency_without_exchange_rate_is_blocked()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var producto = await TestSeed.ProductoAsync(factory);
+        var draftId = await CreateDraftAsync(client);
+        await SetClienteAsync(client, draftId, cliente.Id);
+        await AddConceptAsync(client, draftId, producto.Id);
+        await UpdateFiscalAsync(client, draftId, "currency", "USD");
+
+        var response = await PostFormAsync(client, $"/Facturas/Stamp/{draftId}", $"/Facturas/Edit/{draftId}", []);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await HtmlTest.ReadHtmlAsync(response);
+        Assert.Contains("Captura el tipo de cambio antes de timbrar.", html);
+        Assert.Contains("Martillo", html);
     }
 
     [Fact]

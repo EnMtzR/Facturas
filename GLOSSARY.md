@@ -39,7 +39,7 @@ El papel que juega un **Cliente** dentro de una **Factura** concreta: RFC, razó
 _Avoid_: destinatario, receiver
 
 **Datos fiscales de la operación**:
-Los datos que describen cómo se paga y en qué moneda se emite una **Factura** concreta: **forma de pago** (catálogo `c_FormaPago`), **método de pago** (`PUE` o `PPD`), **uso de CFDI**, **moneda** (`MXN`, `USD` o `EUR`) y **tipo de cambio**. Son propios del **Borrador de factura**: solo el uso de CFDI se siembra desde el **Cliente** al asignarlo o cambiarlo y nunca se escribe de vuelta al Cliente. Con `PPD` la forma de pago queda fija en `99` (Por definir); con una moneda distinta de `MXN` el tipo de cambio es obligatorio y mayor que cero, y con `MXN` vale `1`. La Exportación se queda fija en `01` (No aplica).
+Los datos que describen cómo se paga y en qué moneda se emite una **Factura** concreta: **forma de pago** (catálogo `c_FormaPago`), **método de pago** (`PUE` o `PPD`), **uso de CFDI**, **moneda** (`MXN`, `USD` o `EUR`) y **tipo de cambio**. Son propios del **Borrador de factura**: solo el uso de CFDI se siembra desde el **Cliente** al asignarlo o cambiarlo y nunca se escribe de vuelta al Cliente. Con `PPD` la forma de pago queda fija en `99` (Por definir); con una moneda distinta de `MXN` el tipo de cambio es obligatorio y mayor que cero, y con `MXN` vale `1`. La Exportación se queda fija en `01` (No aplica). La tarjeta del editor se rotula **Datos fiscales de esta factura** y el detalle de la Factura **Datos fiscales**.
 _Avoid_: datos del cliente, configuración de la factura
 
 **Proveedor de timbrado**:

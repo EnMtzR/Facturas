@@ -88,10 +88,9 @@
                         </option>
                     }
                 </select>
-                @if (isPpd)
-                {
-                    <div class="form-text">Con PPD la forma de pago queda fija en 99 (Por definir).</div>
-                }
+                <div class="form-text @(isPpd ? "" : "d-none")" id="formaPagoPpdNote">
+                    Con PPD la forma de pago queda fija en 99 (Por definir).
+                </div>
                 <div class="invalid-feedback" data-fiscal-error role="alert"></div>
             </div>
             <div class="col-md-4">
@@ -128,7 +127,7 @@
                 <label class="form-label" for="tipoCambio">Tipo de cambio</label>
                 <input id="tipoCambio" type="number" step="0.000001" min="0.000001" class="form-control"
                        data-fiscal-field="exchangeRate"
-                       value="@Model.Draft.TipoCambio.ToString("0.######", CultureInfo.InvariantCulture)" />
+                       value="@(Model.Draft.TipoCambio?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty)" />
                 <div class="invalid-feedback" data-fiscal-error role="alert"></div>
             </div>
         </div>
@@ -364,6 +363,7 @@ else
 
             var metodoPago = document.getElementById("metodoPago");
             var formaPago = document.getElementById("formaPago");
+            var formaPagoPpdNote = document.getElementById("formaPagoPpdNote");
             var usoCfdi = document.getElementById("usoCfdi");
             var moneda = document.getElementById("moneda");
             var tipoCambio = document.getElementById("tipoCambio");
@@ -409,21 +409,22 @@ else
                 }
                 usoCfdi.value = data.usoCfdi || "";
                 moneda.value = data.moneda;
-                tipoCambio.value = data.tipoCambio;
+                tipoCambio.value = data.tipoCambio || "";
 
                 var isPpd = data.metodoPago === "PPD";
                 formaPago.disabled = isPpd;
+                formaPagoPpdNote.classList.toggle("d-none", !isPpd);
                 ppdNotice.classList.toggle("d-none", !isPpd);
 
                 var isMxn = data.moneda === "MXN";
                 tipoCambioGroup.classList.toggle("d-none", isMxn);
             }
 
-            function save(input, field) {
+            function save(input) {
                 clearError(input);
 
                 var body = new URLSearchParams();
-                body.set("field", field);
+                body.set("field", input.getAttribute("data-fiscal-field"));
                 body.set("value", input.value);
                 body.set("__RequestVerificationToken", token);
 
@@ -457,39 +458,39 @@ else
             }
 
             metodoPago.addEventListener("change", function () {
-                if (metodoPago.value === "PPD") {
+                var isPpd = metodoPago.value === "PPD";
+                if (isPpd) {
                     formaPago.value = "99";
                     formaPago.disabled = true;
-                    ppdNotice.classList.remove("d-none");
                 }
-                save(metodoPago, "paymentMethod");
+                formaPagoPpdNote.classList.toggle("d-none", !isPpd);
+                ppdNotice.classList.toggle("d-none", !isPpd);
+                save(metodoPago);
             });
 
             formaPago.addEventListener("change", function () {
-                save(formaPago, "paymentForm");
+                save(formaPago);
             });
 
             usoCfdi.addEventListener("change", function () {
-                save(usoCfdi, "cfdiUse");
+                save(usoCfdi);
             });
 
             moneda.addEventListener("change", function () {
                 var isMxn = moneda.value === "MXN";
                 tipoCambioGroup.classList.toggle("d-none", isMxn);
-                if (isMxn) {
-                    tipoCambio.value = "1";
-                }
-                save(moneda, "currency");
+                tipoCambio.value = isMxn ? "1" : "";
+                save(moneda);
             });
 
             tipoCambio.addEventListener("blur", function () {
-                save(tipoCambio, "exchangeRate");
+                save(tipoCambio);
             });
 
             tipoCambio.addEventListener("keydown", function (event) {
                 if (event.key === "Enter") {
                     event.preventDefault();
-                    save(tipoCambio, "exchangeRate");
+                    save(tipoCambio);
                 }
             });
         })();

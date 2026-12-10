@@ -111,35 +111,25 @@ public class DraftFiscalDataTests
         Assert.Equal("99", draft.FormaPago);
     }
 
-    [Theory]
-    [InlineData("PUE")]
-    [InlineData("PPD")]
-    [InlineData("01")]
-    [InlineData("02")]
-    [InlineData("03")]
-    [InlineData("04")]
-    [InlineData("05")]
-    [InlineData("06")]
-    [InlineData("08")]
-    [InlineData("28")]
-    [InlineData("29")]
-    [InlineData("99")]
-    [InlineData("MXN")]
-    [InlineData("USD")]
-    [InlineData("EUR")]
-    public void The_new_catalogs_contain_their_documented_codes(string code)
-    {
-        Assert.True(
-            MetodoPagoCatalog.Codes.Contains(code) ||
-            FormaPagoCatalog.Codes.Contains(code) ||
-            MonedaCatalog.Codes.Contains(code));
-    }
-
     [Fact]
     public void Forma_pago_has_the_ten_documented_keys()
     {
-        Assert.Equal(10, FormaPagoCatalog.All.Count);
-        Assert.Equal("Por definir", FormaPagoCatalog.Describe("99").Split(" — ")[1]);
+        Assert.Equal(
+            ["01", "02", "03", "04", "05", "06", "08", "28", "29", "99"],
+            FormaPagoCatalog.All.Select(item => item.Code));
+        Assert.Equal("99 — Por definir", FormaPagoCatalog.Describe("99"));
+    }
+
+    [Fact]
+    public void Metodo_pago_has_the_two_documented_keys()
+    {
+        Assert.Equal(["PUE", "PPD"], MetodoPagoCatalog.All.Select(item => item.Code));
+    }
+
+    [Fact]
+    public void Moneda_has_the_three_documented_keys()
+    {
+        Assert.Equal(["MXN", "USD", "EUR"], MonedaCatalog.All.Select(item => item.Code));
     }
 
     [Fact]
@@ -157,9 +147,11 @@ public class DraftFiscalDataTests
     public void A_currency_other_than_mxn_requires_a_positive_exchange_rate()
     {
         var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetMoneda("USD");
+        var changed = draft.SetMoneda("USD");
 
+        Assert.True(changed.IsSuccess);
         Assert.Equal("USD", draft.Moneda);
+        Assert.Null(draft.TipoCambio);
 
         var zero = draft.SetTipoCambio(0m);
         var negative = draft.SetTipoCambio(-1m);
@@ -211,12 +203,8 @@ public class DraftFiscalDataTests
     [Fact]
     public void A_draft_without_uso_de_cfdi_cannot_be_stamped()
     {
-        var draft = DraftInvoice.Create(CreatedAt);
-        draft.SetCliente(7, "G03");
-        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
-
-        var restored = DraftInvoice.Restore(
-            draft.Id,
+        var draft = DraftInvoice.Restore(
+            1,
             clienteId: 7,
             CreatedAt,
             DraftOrigin.Manual,
@@ -224,9 +212,9 @@ public class DraftFiscalDataTests
             isFactorApplied: false,
             isStampUncertain: false,
             concepts: []);
-        restored.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
-        var blocker = Assert.Single(restored.GetStampBlockers());
+        var blocker = Assert.Single(draft.GetStampBlockers());
         Assert.Equal(nameof(DraftInvoice.UsoCfdi), blocker.Field);
         Assert.Contains("Uso de CFDI", blocker.Message);
     }
@@ -246,8 +234,7 @@ public class DraftFiscalDataTests
             usoCfdi: "G03",
             formaPago: "01",
             metodoPago: "PUE",
-            moneda: "USD",
-            tipoCambio: 0m);
+            moneda: "USD");
         draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
 
         var blocker = Assert.Single(draft.GetStampBlockers());
@@ -296,27 +283,7 @@ public class DraftFiscalDataTests
 
     public static TheoryData<string> OldStampRequestBody => new()
     {
-        """
-        {
-          "emisorRfc": "ABC120101AB1",
-          "emisorLegalName": "Distribuidora del Norte, S.A. de C.V.",
-          "emisorRegimenFiscal": "601",
-          "emisorExpeditionPostalCode": "64000",
-          "emisorSerie": "F",
-          "receptorRfc": "XAXX010101000",
-          "receptorLegalName": "Comercializadora del Valle, S.A. de C.V.",
-          "receptorPostalCode": "64000",
-          "receptorRegimenFiscal": "601",
-          "usoCfdi": "G03",
-          "subtotal": 100,
-          "taxes": 16,
-          "total": 116,
-          "concepts": [
-            { "productSatKey": "01010101", "unitKey": "H87", "description": "Martillo", "quantity": 1, "unitValue": 100, "taxRate": 0.16, "unit": "Pieza" }
-          ],
-          "issuedAt": "2026-12-07T12:00:00"
-        }
-        """,
+        LegacyStampRequestBodies.WithoutFiscalData,
     };
 
     [Theory]
@@ -343,8 +310,8 @@ public class DraftFiscalDataTests
 
         var json = JsonSerializer.Serialize(request, options);
 
-        Assert.Contains("\"cfdiUseCode\":\"G03\"", json);
-        Assert.DoesNotContain("\"usoCfdi\"", json);
+        Assert.Contains("\"usoCfdi\":\"G03\"", json);
+        Assert.DoesNotContain("\"cfdiUseCode\"", json);
         Assert.Contains("\"paymentFormCode\":\"01\"", json);
         Assert.Contains("\"paymentMethodCode\":\"PUE\"", json);
         Assert.Contains("\"currencyCode\":\"MXN\"", json);

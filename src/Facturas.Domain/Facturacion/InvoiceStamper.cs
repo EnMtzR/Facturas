@@ -85,7 +85,7 @@ public sealed class InvoiceStamper(
             return await RecoverResolvedStateAsync(draft, cliente, cancellationToken);
         }
 
-        await SeedCfdiUseFromAttemptAsync(draft, attempt, cliente, cancellationToken);
+        await SeedUsoCfdiFromAttemptAsync(draft, attempt, cliente, cancellationToken);
 
         if (!draft.IsStampUncertain)
         {
@@ -132,7 +132,7 @@ public sealed class InvoiceStamper(
         var latest = await attemptRepository.GetLatestAsync(draft.Id, cancellationToken);
         if (latest is not null)
         {
-            await SeedCfdiUseFromAttemptAsync(draft, latest, cliente, cancellationToken);
+            await SeedUsoCfdiFromAttemptAsync(draft, latest, cliente, cancellationToken);
         }
 
         switch (latest?.Status)
@@ -166,7 +166,7 @@ public sealed class InvoiceStamper(
     /// tiene. Al verificar, se recupera del cuerpo del Intento original (o, si el cuerpo tampoco
     /// lo trae, del Cliente actual) para que la Factura recuperada conserve el dato que se envió.
     /// </summary>
-    private async Task SeedCfdiUseFromAttemptAsync(
+    private async Task SeedUsoCfdiFromAttemptAsync(
         DraftInvoice draft,
         StampAttempt attempt,
         Cliente cliente,

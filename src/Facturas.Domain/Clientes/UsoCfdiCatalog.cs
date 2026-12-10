@@ -42,7 +42,12 @@ public static class UsoCfdiCatalog
 
     public static string Describe(string? code)
     {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return "—";
+        }
+
         var item = Find(code);
-        return item is null ? code ?? string.Empty : $"{item.Code} — {item.Description}";
+        return item is null ? code : $"{item.Code} — {item.Description}";
     }
 }

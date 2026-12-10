@@ -355,6 +355,7 @@ public class FacturaWebTests
         Assert.Contains("El resultado del timbrado está en duda", html);
         Assert.Contains("pudo haberse timbrado", html);
         Assert.Contains("Verificar resultado", html);
+        Assert.Contains("MXN 116.00", html);
         Assert.DoesNotContain("Timbrar factura", html);
         Assert.DoesNotContain("name=\"NewConcept.ProductoId\"", html);
 
@@ -373,7 +374,7 @@ public class FacturaWebTests
         var history = await HtmlTest.ReadHtmlAsync(await client.GetAsync("/Facturas"));
         Assert.Contains("En duda", history);
         Assert.Contains("Comercializadora del Valle, S.A. de C.V.", history);
-        Assert.Contains("116.00", history);
+        Assert.Contains("MXN 116.00", history);
         Assert.DoesNotContain("/Facturas/DownloadXml/", history);
         Assert.DoesNotContain("/Facturas/DownloadPdf/", history);
     }

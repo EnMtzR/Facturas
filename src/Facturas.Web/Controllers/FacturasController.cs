@@ -692,5 +692,5 @@ public class FacturasController(
         draft.FormaPago,
         draft.MetodoPago,
         draft.Moneda,
-        draft.TipoCambio);
+        draft.TipoCambio!.Value);
 }

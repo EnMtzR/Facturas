@@ -116,7 +116,7 @@ public sealed class IssuedInvoice
             FormaPago = draft.FormaPago,
             MetodoPago = draft.MetodoPago,
             Moneda = draft.Moneda,
-            TipoCambio = draft.TipoCambio,
+            TipoCambio = draft.TipoCambio!.Value,
             Subtotal = draft.Subtotal,
             Taxes = draft.Taxes,
             Total = draft.Total,
