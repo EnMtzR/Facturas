@@ -137,74 +137,55 @@
     </div>
 </div>
 
-@if (Model.Draft.IsFromCfdi)
-{
-    <div class="card mb-4">
-        <div class="card-header">Factor</div>
-        <div class="card-body">
-            @if (Model.Draft.FactorValue is null)
-            {
-                <p class="mb-0">
-                    Falta configurar el <strong>Factor</strong>.
-                    <a asp-controller="Configuracion" asp-action="Index">Configúralo</a> antes de
-                    aplicarlo a este borrador.
-                </p>
-            }
-            else if (Model.Draft.IsFactorApplied)
-            {
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="factorApplied" checked disabled />
-                    <label class="form-check-label" for="factorApplied">
-                        Factor <strong>@factorText</strong> aplicado a todos los Conceptos.
-                    </label>
-                </div>
-                <p class="text-muted mb-0 mt-2">
-                    Una vez aplicado no se puede deshacer. Para corregirlo, recarga el CFDI de origen
-                    y vuelve a empezar.
-                </p>
-            }
-            else
-            {
-                <form asp-action="ApplyFactor" asp-route-id="@Model.Draft.Id" method="post">
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="applyFactor" name="applyFactor"
-                               value="true" required />
-                        <label class="form-check-label" for="applyFactor">
-                            Aplicar el <strong>Factor @factorText</strong> al valor unitario de todos los Conceptos.
-                        </label>
-                    </div>
-                    <p class="text-muted small">
-                        El valor unitario se multiplica por el Factor y se redondea hacia arriba a una
-                        décima de peso. Aplica también a las líneas que agregues a mano. Una vez aplicado
-                        no se puede deshacer: la única salida es recargar el CFDI de origen.
-                    </p>
-                    <button type="submit" class="btn btn-outline-warning">Aplicar Factor</button>
-                </form>
-            }
-        </div>
-    </div>
+<div class="card mb-4">
+    <div class="card-header">Agregar Concepto</div>
+    <div class="card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Draft.Id" method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-md-8">
+                <label class="form-label" for="search">Buscar Producto</label>
+                <input id="search" name="search" value="@Model.ProductSearch" class="form-control"
+                       placeholder="SKU o descripción" autocomplete="off" />
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-outline-secondary">Buscar</button>
+                @if (!string.IsNullOrEmpty(Model.ProductSearch))
+                {
+                    <a class="btn btn-link" asp-action="Edit" asp-route-id="@Model.Draft.Id">Limpiar</a>
+                }
+            </div>
+        </form>
 
-    <div class="card mb-4">
-        <div class="card-header">Recargar CFDI de origen</div>
-        <div class="card-body">
-            <p class="text-muted">
-                Descarta este borrador y vuelve a empezar desde el XML. Es la única forma de corregir
-                un Factor ya aplicado; se pierden las ediciones hechas en el borrador.
-            </p>
-            <form asp-action="ReloadCfdi" asp-route-id="@Model.Draft.Id" method="post" enctype="multipart/form-data"
-                  class="row g-2 align-items-end">
-                <div class="col-md-8">
-                    <label class="form-label" for="reloadFile">Archivo XML</label>
-                    <input id="reloadFile" name="file" type="file" class="form-control"
-                           accept=".xml,text/xml,application/xml" required />
-                </div>
-                <div class="col-md-4">
-                    <button type="submit" class="btn btn-outline-danger">Recargar XML y descartar borrador</button>
-                </div>
+        @if (Model.Productos.Count == 0)
+        {
+            <div class="alert alert-warning mb-0" role="alert">
+                @if (string.IsNullOrEmpty(Model.ProductSearch))
+                {
+                    <span>
+                        Todavía no hay Productos.
+                        <a asp-controller="Productos" asp-action="Create">Da de alta uno</a> para poder agregar Conceptos.
+                    </span>
+                }
+                else
+                {
+                    <span>No hay Productos que coincidan con la búsqueda.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
+                <partial name="_DraftConceptFields" model="Model" />
+                @if (Model.Draft.IsFactorApplied)
+                {
+                    <div class="form-text mt-2">
+                        El Factor también se aplicará al valor unitario de este Concepto.
+                    </div>
+                }
+                <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
             </form>
-        </div>
+        }
     </div>
-}
+</div>
 
 @if (Model.Draft.Concepts.Count == 0)
 {
@@ -292,55 +273,69 @@ else
     </div>
 </div>
 
-<div class="card mb-4">
-    <div class="card-header">Agregar Concepto</div>
-    <div class="card-body">
-        <form asp-action="Edit" asp-route-id="@Model.Draft.Id" method="get" class="row g-2 align-items-end mb-3">
-            <div class="col-md-8">
-                <label class="form-label" for="search">Buscar Producto</label>
-                <input id="search" name="search" value="@Model.ProductSearch" class="form-control"
-                       placeholder="SKU o descripción" autocomplete="off" />
-            </div>
-            <div class="col-md-4">
-                <button type="submit" class="btn btn-outline-secondary">Buscar</button>
-                @if (!string.IsNullOrEmpty(Model.ProductSearch))
-                {
-                    <a class="btn btn-link" asp-action="Edit" asp-route-id="@Model.Draft.Id">Limpiar</a>
-                }
-            </div>
-        </form>
-
-        @if (Model.Productos.Count == 0)
-        {
-            <div class="alert alert-warning mb-0" role="alert">
-                @if (string.IsNullOrEmpty(Model.ProductSearch))
-                {
-                    <span>
-                        Todavía no hay Productos.
-                        <a asp-controller="Productos" asp-action="Create">Da de alta uno</a> para poder agregar Conceptos.
-                    </span>
-                }
-                else
-                {
-                    <span>No hay Productos que coincidan con la búsqueda.</span>
-                }
-            </div>
-        }
-        else
-        {
-            <form asp-action="AddConcept" asp-route-id="@Model.Draft.Id" method="post">
-                <partial name="_DraftConceptFields" model="Model" />
-                @if (Model.Draft.IsFactorApplied)
-                {
-                    <div class="form-text mt-2">
-                        El Factor también se aplicará al valor unitario de este Concepto.
+@if (Model.Draft.IsFromCfdi)
+{
+    <div class="card mb-4">
+        <div class="card-header">Factor</div>
+        <div class="card-body">
+            @if (Model.Draft.FactorValue is null)
+            {
+                <p class="mb-0">
+                    Falta configurar el <strong>Factor</strong>.
+                    <a asp-controller="Configuracion" asp-action="Index">Configúralo</a> antes de
+                    aplicarlo a este borrador.
+                </p>
+            }
+            else if (Model.Draft.IsFactorApplied)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="factorApplied" checked disabled />
+                    <label class="form-check-label" for="factorApplied">
+                        Factor <strong>@factorText</strong> aplicado a todos los Conceptos.
+                    </label>
+                </div>
+                <p class="text-muted mb-0 mt-2">
+                    Una vez aplicado no se puede deshacer. Para corregirlo, recarga el CFDI de origen
+                    y vuelve a empezar.
+                </p>
+            }
+            else
+            {
+                <form asp-action="ApplyFactor" asp-route-id="@Model.Draft.Id" method="post">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="applyFactor" name="applyFactor"
+                               value="true" required />
+                        <label class="form-check-label" for="applyFactor">
+                            Aplicar el <strong>Factor @factorText</strong> al valor unitario de todos los Conceptos.
+                        </label>
                     </div>
-                }
-                <button type="submit" class="btn btn-outline-primary mt-3">Agregar Concepto</button>
-            </form>
-        }
+                    <button type="submit" class="btn btn-outline-warning">Aplicar Factor</button>
+                </form>
+            }
+        </div>
     </div>
-</div>
+
+    <div class="card mb-4">
+        <div class="card-header">Recargar CFDI de origen</div>
+        <div class="card-body">
+            <p class="text-muted">
+                Descarta este borrador y vuelve a empezar desde el XML. Es la única forma de corregir
+                un Factor ya aplicado; se pierden las ediciones hechas en el borrador.
+            </p>
+            <form asp-action="ReloadCfdi" asp-route-id="@Model.Draft.Id" method="post" enctype="multipart/form-data"
+                  class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label class="form-label" for="reloadFile">Archivo XML</label>
+                    <input id="reloadFile" name="file" type="file" class="form-control"
+                           accept=".xml,text/xml,application/xml" required />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-outline-danger">Recargar XML y descartar borrador</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
 
 <form asp-action="Stamp" asp-route-id="@Model.Draft.Id" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
