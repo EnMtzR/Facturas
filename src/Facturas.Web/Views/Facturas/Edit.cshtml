@@ -204,26 +204,33 @@ else
         </div>
     }
 
-    <table class="table align-middle">
+    <table class="table align-middle" id="concepts-table">
         <thead>
             <tr>
                 <th>Concepto</th>
+                <th class="text-end">Cantidad</th>
+                <th class="text-end">Valor</th>
                 <th class="text-end">Importe</th>
                 <th class="text-end">Impuestos</th>
                 <th class="text-end">Total</th>
-                <th>Editar cantidad y valor</th>
-                <th></th>
+                <th><span class="visually-hidden">Acciones</span></th>
             </tr>
         </thead>
         <tbody>
             @foreach (var line in Model.Draft.Concepts)
             {
-                <tr>
+                var formId = $"concept-form-{line.Id}";
+                <tr data-concept-row data-concept-id="@line.Id">
                     <td>
-                        @line.Description
+                        <form asp-action="UpdateConcept" asp-route-id="@Model.Draft.Id" method="post" id="@formId">
+                            <input type="hidden" name="conceptId" value="@line.Id" />
+                            <input type="submit" class="d-none" tabindex="-1" aria-hidden="true" value="" />
+                        </form>
+                        <input name="description" form="@formId" type="text" class="form-control form-control-sm"
+                               data-concept-field="description" value="@line.Description" aria-label="Descripción" />
+                        <div class="invalid-feedback" data-concept-error="description" role="alert"></div>
                         <div class="small text-muted">
-                            @line.ProductSatKey · @line.UnitKey@(string.IsNullOrEmpty(line.Unit) ? "" : $" · {line.Unit}") · cantidad
-                            @line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)
+                            @line.ProductSatKey · @line.UnitKey@(string.IsNullOrEmpty(line.Unit) ? "" : $" · {line.Unit}")
                         </div>
                         @if (line.TaxRate != DraftConcept.DefaultTaxRate)
                         {
@@ -235,23 +242,33 @@ else
                             </div>
                         }
                     </td>
-                    <td class="text-end">@line.Amount.ToString("0.00", CultureInfo.InvariantCulture)</td>
-                    <td class="text-end">@line.Tax.ToString("0.00", CultureInfo.InvariantCulture)</td>
-                    <td class="text-end">@((line.Amount + line.Tax).ToString("0.00", CultureInfo.InvariantCulture))</td>
-                    <td>
-                        <form asp-action="UpdateConcept" asp-route-id="@Model.Draft.Id" method="post" class="d-flex gap-1">
-                            <input type="hidden" name="conceptId" value="@line.Id" />
-                            <input name="quantity" type="number" step="0.000001" class="form-control form-control-sm"
-                                   value="@line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)" aria-label="Cantidad" />
-                            <input name="unitValue" type="number" step="0.000001" class="form-control form-control-sm"
-                                   value="@line.UnitValue.ToString("0.######", CultureInfo.InvariantCulture)" aria-label="Valor unitario" />
-                            <button type="submit" class="btn btn-sm btn-outline-primary">Guardar</button>
-                        </form>
+                    <td class="text-end">
+                        <input name="quantity" form="@formId" type="number" step="0.000001"
+                               class="form-control form-control-sm text-end" data-concept-field="quantity"
+                               value="@line.Quantity.ToString("0.######", CultureInfo.InvariantCulture)" aria-label="Cantidad" />
+                        <div class="invalid-feedback text-start" data-concept-error="quantity" role="alert"></div>
                     </td>
                     <td class="text-end">
-                        <form asp-action="RemoveConcept" asp-route-id="@Model.Draft.Id" method="post">
+                        <input name="unitValue" form="@formId" type="number" step="0.000001"
+                               class="form-control form-control-sm text-end" data-concept-field="unitValue"
+                               value="@line.UnitValue.ToString("0.######", CultureInfo.InvariantCulture)" aria-label="Valor unitario" />
+                        <div class="invalid-feedback text-start" data-concept-error="unitValue" role="alert"></div>
+                    </td>
+                    <td class="text-end" data-concept-cell="amount">@line.Amount.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end" data-concept-cell="tax">@line.Tax.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end" data-concept-cell="lineTotal">@((line.Amount + line.Tax).ToString("0.00", CultureInfo.InvariantCulture))</td>
+                    <td class="text-end">
+                        <form asp-action="RemoveConcept" asp-route-id="@Model.Draft.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('¿Eliminar este concepto?');">
                             <input type="hidden" name="conceptId" value="@line.Id" />
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar concepto"
+                                    aria-label="Eliminar concepto">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor"
+                                     viewBox="0 0 16 16" aria-hidden="true">
+                                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" />
+                                </svg>
+                            </button>
                         </form>
                     </td>
                 </tr>
@@ -264,11 +281,11 @@ else
     <div class="col-md-4">
         <dl class="row mb-0">
             <dt class="col-6">Subtotal</dt>
-            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end" id="draft-subtotal">@Model.Draft.Moneda @Model.Draft.Subtotal.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6">Impuestos</dt>
-            <dd class="col-6 text-end">@Model.Draft.Moneda @Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end" id="draft-taxes">@Model.Draft.Moneda @Model.Draft.Taxes.ToString("0.00", CultureInfo.InvariantCulture)</dd>
             <dt class="col-6 fw-bold">Total</dt>
-            <dd class="col-6 text-end fw-bold">@Model.Draft.Moneda @Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            <dd class="col-6 text-end fw-bold" id="draft-total">@Model.Draft.Moneda @Model.Draft.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
     </div>
 </div>
@@ -337,9 +354,11 @@ else
     </div>
 }
 
-<form asp-action="Stamp" asp-route-id="@Model.Draft.Id" method="post">
+<form asp-action="Stamp" asp-route-id="@Model.Draft.Id" method="post" id="stamp-form">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
-    <button type="submit" class="btn btn-success" disabled="@(Model.Draft.Concepts.Count == 0)">Timbrar factura</button>
+    <div id="stamp-blocked-notice" class="text-danger mb-2 d-none" role="alert"></div>
+    <button type="submit" id="stamp-button" class="btn btn-success"
+            disabled="@(Model.Draft.Concepts.Count == 0)">Timbrar factura</button>
 </form>
 
 @section Scripts {
@@ -418,24 +437,10 @@ else
             function save(input) {
                 clearError(input);
 
-                var body = new URLSearchParams();
-                body.set("field", input.getAttribute("data-fiscal-field"));
-                body.set("value", input.value);
-                body.set("__RequestVerificationToken", token);
-
-                fetch(url, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-                        "RequestVerificationToken": token
-                    },
-                    body: body.toString()
-                })
-                    .then(function (response) {
-                        return response.json().then(function (data) {
-                            return { ok: response.ok, data: data };
-                        });
-                    })
+                Facturas.postForm(url, {
+                    field: input.getAttribute("data-fiscal-field"),
+                    value: input.value
+                }, token)
                     .then(function (result) {
                         if (!result.ok || !result.data.success) {
                             var message = result.data && result.data.errors && result.data.errors.length > 0
@@ -488,6 +493,297 @@ else
                     save(tipoCambio);
                 }
             });
+        })();
+
+        (function () {
+            "use strict";
+
+            var table = document.getElementById("concepts-table");
+            if (!table) {
+                return;
+            }
+
+            var debounceMs = 600;
+            var stampForm = document.getElementById("stamp-form");
+            var stampButton = document.getElementById("stamp-button");
+            var stampNotice = document.getElementById("stamp-blocked-notice");
+            var subtotal = document.getElementById("draft-subtotal");
+            var taxes = document.getElementById("draft-taxes");
+            var total = document.getElementById("draft-total");
+
+            var timers = new Map();
+            var dirty = new Set();
+            var invalid = new Set();
+            var queue = [];
+            var sending = false;
+            var requestedStamp = false;
+            var requestSequence = 0;
+            var appliedSequence = 0;
+
+            function fields() {
+                return table.querySelectorAll("[data-concept-field]");
+            }
+
+            function rowFor(input) {
+                return input.closest("[data-concept-row]");
+            }
+
+            function formFor(input) {
+                return document.getElementById(input.getAttribute("form"));
+            }
+
+            function errorBox(input) {
+                var row = rowFor(input);
+                var field = input.getAttribute("data-concept-field");
+                return row ? row.querySelector('[data-concept-error="' + field + '"]') : null;
+            }
+
+            function hasPending() {
+                return timers.size > 0 || queue.length > 0 || sending;
+            }
+
+            function hasInvalid() {
+                return invalid.size > 0;
+            }
+
+            function refreshStampButton() {
+                if (!stampButton) {
+                    return;
+                }
+
+                var blocked = hasInvalid();
+                var waiting = hasPending();
+                // Con el timbrado en espera el botón se ve deshabilitado pero sigue recibiendo
+                // el clic para encolar el timbrado y enviarlo cuando terminen los guardados.
+                stampButton.disabled = blocked;
+                stampButton.setAttribute("aria-disabled", blocked || waiting ? "true" : "false");
+                stampButton.textContent = waiting ? "Guardando…" : "Timbrar factura";
+
+                if (stampNotice) {
+                    stampNotice.textContent = blocked ? "Corrige los campos marcados en rojo" : "";
+                    stampNotice.classList.toggle("d-none", !blocked);
+                }
+            }
+
+            function clearError(input) {
+                input.classList.remove("is-invalid");
+                var box = errorBox(input);
+                if (box) {
+                    box.textContent = "";
+                }
+                invalid.delete(input);
+            }
+
+            function showError(input, message) {
+                input.classList.add("is-invalid");
+                var box = errorBox(input);
+                if (box) {
+                    box.textContent = message;
+                }
+                invalid.add(input);
+            }
+
+            function applyRow(row, data) {
+                var amount = row.querySelector('[data-concept-cell="amount"]');
+                var tax = row.querySelector('[data-concept-cell="tax"]');
+                var lineTotal = row.querySelector('[data-concept-cell="lineTotal"]');
+                if (amount) {
+                    amount.textContent = data.amount;
+                }
+                if (tax) {
+                    tax.textContent = data.tax;
+                }
+                if (lineTotal) {
+                    lineTotal.textContent = data.lineTotal;
+                }
+            }
+
+            function applyTotals(data) {
+                if (subtotal) {
+                    subtotal.textContent = data.moneda + " " + data.subtotal;
+                }
+                if (taxes) {
+                    taxes.textContent = data.moneda + " " + data.taxes;
+                }
+                if (total) {
+                    total.textContent = data.moneda + " " + data.total;
+                }
+            }
+
+            // Los guardados se envían de uno en uno: dos campos de la misma fila no pueden
+            // leer el borrador viejo y pisarse entre sí.
+            function enqueue(input) {
+                if (!dirty.has(input)) {
+                    return;
+                }
+
+                if (queue.indexOf(input) === -1) {
+                    queue.push(input);
+                }
+                drain();
+            }
+
+            function drain() {
+                if (sending) {
+                    refreshStampButton();
+                    return;
+                }
+
+                while (queue.length > 0) {
+                    var next = queue.shift();
+                    if (dirty.has(next)) {
+                        send(next);
+                        return;
+                    }
+                }
+
+                refreshStampButton();
+            }
+
+            function send(input) {
+                if (!dirty.has(input)) {
+                    drain();
+                    return;
+                }
+
+                dirty.delete(input);
+                var row = rowFor(input);
+                var form = formFor(input);
+                if (!row || !form || !form.getAttribute("action")) {
+                    drain();
+                    return;
+                }
+
+                var tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
+                var conceptInput = form.querySelector('input[name="conceptId"]');
+                var sentValue = input.value;
+                var sequence = ++requestSequence;
+
+                sending = true;
+                refreshStampButton();
+
+                Facturas.postForm(form.getAttribute("action"), {
+                    conceptId: conceptInput ? conceptInput.value : "",
+                    field: input.getAttribute("data-concept-field"),
+                    value: sentValue
+                }, tokenInput ? tokenInput.value : "")
+                    .then(function (result) {
+                        if (!result.ok) {
+                            var message = result.data && result.data.message
+                                ? result.data.message
+                                : "No se pudo guardar el Concepto.";
+                            showError(input, message);
+                            return;
+                        }
+
+                        clearError(input);
+                        if (input.value === sentValue) {
+                            input.value = result.data.value;
+                        }
+
+                        if (sequence > appliedSequence) {
+                            appliedSequence = sequence;
+                            applyRow(row, result.data);
+                            applyTotals(result.data);
+                        }
+                    })
+                    .catch(function () {
+                        showError(input, "No se pudo guardar el Concepto.");
+                    })
+                    .finally(function () {
+                        sending = false;
+                        refreshStampButton();
+                        drain();
+                        stampIfRequested();
+                    });
+            }
+
+            function schedule(input) {
+                dirty.add(input);
+                if (timers.has(input)) {
+                    clearTimeout(timers.get(input));
+                }
+
+                timers.set(input, setTimeout(function () {
+                    timers.delete(input);
+                    enqueue(input);
+                }, debounceMs));
+                refreshStampButton();
+            }
+
+            function saveNow(input) {
+                if (timers.has(input)) {
+                    clearTimeout(timers.get(input));
+                    timers.delete(input);
+                }
+                enqueue(input);
+            }
+
+            function flushAll() {
+                fields().forEach(function (input) {
+                    if (timers.has(input)) {
+                        clearTimeout(timers.get(input));
+                        timers.delete(input);
+                    }
+                });
+                fields().forEach(function (input) {
+                    enqueue(input);
+                });
+            }
+
+            function stampIfRequested() {
+                if (!requestedStamp || hasPending()) {
+                    return;
+                }
+
+                requestedStamp = false;
+                refreshStampButton();
+                if (hasInvalid()) {
+                    return;
+                }
+
+                if (typeof stampForm.requestSubmit === "function") {
+                    stampForm.requestSubmit(stampButton);
+                } else {
+                    stampForm.submit();
+                }
+            }
+
+            fields().forEach(function (input) {
+                input.addEventListener("input", function () {
+                    schedule(input);
+                });
+
+                input.addEventListener("blur", function () {
+                    saveNow(input);
+                });
+
+                input.addEventListener("keydown", function (event) {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        saveNow(input);
+                    }
+                });
+            });
+
+            if (stampForm) {
+                stampForm.addEventListener("submit", function (event) {
+                    if (hasInvalid()) {
+                        event.preventDefault();
+                        refreshStampButton();
+                        return;
+                    }
+
+                    if (hasPending()) {
+                        event.preventDefault();
+                        requestedStamp = true;
+                        flushAll();
+                        stampIfRequested();
+                    }
+                });
+            }
+
+            refreshStampButton();
         })();
     </script>
 }

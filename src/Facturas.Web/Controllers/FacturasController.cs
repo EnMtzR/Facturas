@@ -347,15 +347,23 @@ public class FacturasController(
         return RedirectToAction(nameof(Edit), new { id });
     }
 
+    /// <summary>
+    /// Guarda un Concepto editado en línea. Con JavaScript responde JSON con el valor normalizado
+    /// y los totales; sin JavaScript hace el POST clásico con recarga.
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateConcept(
         int id,
         Guid conceptId,
-        decimal quantity,
-        decimal unitValue,
+        string? field,
+        string? value,
+        decimal? quantity,
+        decimal? unitValue,
+        string? description,
         CancellationToken cancellationToken)
     {
+        var isAjax = IsAjaxRequest();
         var draft = await draftRepository.GetAsync(id, cancellationToken);
         if (draft is null)
         {
@@ -364,34 +372,141 @@ public class FacturasController(
 
         if (BlockIfUncertain(draft))
         {
-            return RedirectToAction(nameof(Edit), new { id });
+            return isAjax
+                ? ConceptError(nameof(DraftInvoice.IsStampUncertain), StampMessages.Locked)
+                : RedirectToAction(nameof(Edit), new { id });
         }
 
         var line = draft.Concepts.FirstOrDefault(candidate => candidate.Id == conceptId);
         if (line is null)
         {
-            TempData["Error"] = "El Concepto ya no existe en el borrador.";
-            return RedirectToAction(nameof(Edit), new { id });
+            return isAjax
+                ? ConceptError("conceptId", "El Concepto ya no existe en el borrador.")
+                : RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var editedDescription = line.Description;
+        var editedQuantity = line.Quantity;
+        var editedUnitValue = line.UnitValue;
+
+        if (!string.IsNullOrEmpty(field))
+        {
+            switch (field)
+            {
+                case "description":
+                    editedDescription = value ?? string.Empty;
+                    break;
+                case "quantity":
+                    if (!TryParseConceptValue(value, out var parsedQuantity))
+                    {
+                        return InvalidConceptValue(
+                            isAjax, id, nameof(DraftConcept.Quantity), "La cantidad debe ser un número mayor que cero.");
+                    }
+
+                    editedQuantity = parsedQuantity;
+                    break;
+                case "unitValue":
+                    if (!TryParseConceptValue(value, out var parsedUnitValue))
+                    {
+                        return InvalidConceptValue(
+                            isAjax, id, nameof(DraftConcept.UnitValue), "El valor unitario debe ser un número.");
+                    }
+
+                    editedUnitValue = parsedUnitValue;
+                    break;
+                default:
+                    return InvalidConceptValue(
+                        isAjax, id, "field", "El campo del Concepto no es válido.");
+            }
+        }
+        else
+        {
+            editedDescription = description ?? line.Description;
+            editedQuantity = quantity ?? line.Quantity;
+            editedUnitValue = unitValue ?? line.UnitValue;
         }
 
         var errors = draft.UpdateConcept(conceptId, new DraftConceptData(
             line.ProductSatKey,
             line.UnitKey,
-            line.Description,
-            quantity,
-            unitValue,
+            editedDescription,
+            editedQuantity,
+            editedUnitValue,
             line.TaxRate,
             line.Unit));
 
         if (errors.Count > 0)
         {
-            TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
-            return RedirectToAction(nameof(Edit), new { id });
+            if (!isAjax)
+            {
+                TempData["Error"] = string.Join(" ", errors.Select(error => error.Message));
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            var error = errors[0];
+            return ConceptError(error.Field, error.Message);
         }
 
         await draftRepository.SaveAsync(draft, cancellationToken);
+        if (!isAjax)
+        {
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        var updated = draft.Concepts.First(candidate => candidate.Id == conceptId);
+        return Json(new
+        {
+            success = true,
+            field = field ?? "concept",
+            value = NormalizeConceptValue(updated, field),
+            description = updated.Description,
+            quantity = FormatConceptValue(updated.Quantity),
+            unitValue = FormatConceptValue(updated.UnitValue),
+            amount = FormatMoney(updated.Amount),
+            tax = FormatMoney(updated.Tax),
+            lineTotal = FormatMoney(updated.Amount + updated.Tax),
+            subtotal = FormatMoney(draft.Subtotal),
+            taxes = FormatMoney(draft.Taxes),
+            total = FormatMoney(draft.Total),
+            moneda = draft.Moneda,
+        });
+    }
+
+    private bool IsAjaxRequest() =>
+        string.Equals(
+            Request.Headers["X-Requested-With"],
+            "XMLHttpRequest",
+            StringComparison.OrdinalIgnoreCase);
+
+    private IActionResult ConceptError(string field, string message) =>
+        BadRequest(new { field, message });
+
+    private IActionResult InvalidConceptValue(bool isAjax, int id, string field, string message)
+    {
+        if (isAjax)
+        {
+            return ConceptError(field, message);
+        }
+
+        TempData["Error"] = message;
         return RedirectToAction(nameof(Edit), new { id });
     }
+
+    private static bool TryParseConceptValue(string? value, out decimal parsed) =>
+        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out parsed);
+
+    private static string NormalizeConceptValue(DraftConcept concept, string? field) => field switch
+    {
+        "quantity" => FormatConceptValue(concept.Quantity),
+        "unitValue" => FormatConceptValue(concept.UnitValue),
+        _ => concept.Description,
+    };
+
+    private static string FormatConceptValue(decimal value) =>
+        value.ToString("0.######", CultureInfo.InvariantCulture);
+
+    private static string FormatMoney(decimal value) =>
+        value.ToString("0.00", CultureInfo.InvariantCulture);
 
     [HttpPost]
     [ValidateAntiForgeryToken]

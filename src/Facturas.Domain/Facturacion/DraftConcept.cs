@@ -14,6 +14,10 @@ public sealed class DraftConcept
 
     public const decimal DefaultTaxRate = 0.16m;
 
+    public const string QuantityError = "La cantidad debe ser mayor que cero.";
+
+    public const string UnitValueError = "El valor unitario no puede ser negativo.";
+
     public Guid Id { get; private set; }
 
     public string ProductSatKey { get; private set; } = string.Empty;
@@ -145,12 +149,12 @@ public sealed class DraftConcept
 
         if (data.Quantity <= 0)
         {
-            errors.Add(new(nameof(DraftConcept.Quantity), "La cantidad debe ser mayor que cero."));
+            errors.Add(new(nameof(DraftConcept.Quantity), QuantityError));
         }
 
         if (data.UnitValue < 0)
         {
-            errors.Add(new(nameof(DraftConcept.UnitValue), "El valor unitario no puede ser negativo."));
+            errors.Add(new(nameof(DraftConcept.UnitValue), UnitValueError));
         }
 
         if (data.TaxRate is < 0 or > 1)
