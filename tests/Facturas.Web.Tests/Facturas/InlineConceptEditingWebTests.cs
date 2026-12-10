@@ -41,6 +41,21 @@ public class InlineConceptEditingWebTests
     }
 
     [Fact]
+    public async Task The_concepts_table_shows_quantity_with_two_decimals_and_unit_value_with_four()
+    {
+        await using var factory = new FacturasWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var setup = await SeedDraftWithConceptAsync(factory, client, "2.5", "50.1234");
+
+        var html = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Edit/{setup.DraftId}"));
+
+        Assert.Contains("data-concept-field=\"quantity\"", html);
+        Assert.Contains("value=\"2.50\"", html);
+        Assert.Contains("data-concept-field=\"unitValue\"", html);
+        Assert.Contains("value=\"50.1234\"", html);
+    }
+
+    [Fact]
     public async Task Editing_quantity_by_ajax_returns_normalized_totals_and_persists_without_reloading()
     {
         await using var factory = new FacturasWebFactory();
@@ -53,7 +68,7 @@ public class InlineConceptEditingWebTests
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.True(json.GetProperty("success").GetBoolean());
         Assert.Equal("quantity", json.GetProperty("field").GetString());
-        Assert.Equal("3", json.GetProperty("value").GetString());
+        Assert.Equal("3.00", json.GetProperty("value").GetString());
         Assert.Equal("300.00", json.GetProperty("amount").GetString());
         Assert.Equal("48.00", json.GetProperty("tax").GetString());
         Assert.Equal("348.00", json.GetProperty("lineTotal").GetString());
@@ -222,7 +237,7 @@ public class InlineConceptEditingWebTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
-        Assert.Equal("15.5", json.GetProperty("value").GetString());
+        Assert.Equal("15.5000", json.GetProperty("value").GetString());
         Assert.Equal("15.50", json.GetProperty("amount").GetString());
 
         var persisted = await GetDraftAsync(factory, draftId);

@@ -489,8 +489,8 @@ public class FacturasController(
             field = ClientField(field),
             value = EditedConceptValue(updated, field),
             description = updated.Description,
-            quantity = FormatConceptValue(updated.Quantity),
-            unitValue = FormatConceptValue(updated.UnitValue),
+            quantity = FormatConceptQuantity(updated.Quantity),
+            unitValue = FormatConceptUnitValue(updated.UnitValue),
             amount = FormatMoney(updated.Amount),
             tax = FormatMoney(updated.Tax),
             lineTotal = FormatMoney(updated.Amount + updated.Tax),
@@ -537,13 +537,18 @@ public class FacturasController(
 
     private static string EditedConceptValue(DraftConcept concept, string? field) => field switch
     {
-        "quantity" => FormatConceptValue(concept.Quantity),
-        "unitValue" => FormatConceptValue(concept.UnitValue),
+        "quantity" => FormatConceptQuantity(concept.Quantity),
+        "unitValue" => FormatConceptUnitValue(concept.UnitValue),
         _ => concept.Description,
     };
 
-    private static string FormatConceptValue(decimal value) =>
-        value.ToString("0.######", CultureInfo.InvariantCulture);
+    // La tabla del editor muestra la cantidad con dos decimales y el valor unitario con
+    // cuatro, para revisar con precisión el resultado del Factor.
+    private static string FormatConceptQuantity(decimal value) =>
+        value.ToString("0.00", CultureInfo.InvariantCulture);
+
+    private static string FormatConceptUnitValue(decimal value) =>
+        value.ToString("0.0000", CultureInfo.InvariantCulture);
 
     private static string FormatMoney(decimal value) =>
         value.ToString("0.00", CultureInfo.InvariantCulture);
