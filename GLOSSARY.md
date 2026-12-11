@@ -20,8 +20,20 @@ _Avoid_: vista previa, preview, resumen, carrito
 Una partida de la **Factura**: clave de producto SAT, clave de unidad, unidad, cantidad, valor unitario, importe e impuestos.
 _Avoid_: línea, partida, producto
 
+**Complemento de pago**:
+El CFDI tipo `P` que documenta el pago de una **Factura** emitida con método `PPD`. Nace de un **Pago** y no es una **Factura**: no tiene **Conceptos** propios ni pasa por un **Borrador de factura**.
+_Avoid_: complemento, REP, recibo de pago, pago 2.0
+
+**Estado de la Factura**:
+La situación fiscal de una **Factura** frente al SAT: **Vigente**, **Cancelación en trámite**, **Cancelada** o **Cancelación rechazada**. La cancelabilidad que reporta el **Proveedor de timbrado** no es parte del estado: es un dato vivo que solo se muestra al consultar.
+_Avoid_: estatus, situación, status
+
+**Cancelación**:
+La solicitud al SAT, por medio del **Proveedor de timbrado**, de dejar sin efectos una **Factura** o un **Complemento de pago**, con un motivo del catálogo `c_MotivoCancelacion` y, con el motivo `01`, el UUID del CFDI que la sustituye. Solo aplica a documentos del **Historial**.
+_Avoid_: anulación, baja, borrado
+
 **Historial**:
-La lista de las **Facturas** emitidas y de los **Borradores de factura** con **Resultado incierto**. Muestra fecha, folio, **Cliente**, total y estado; se filtra por rango de fechas y por **Cliente**. Cada **Factura** lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo; su XML y su PDF se descargan desde el **Historial** o desde el detalle.
+La lista de las **Facturas** emitidas, de los **Complementos de pago** y de los **Borradores de factura** con **Resultado incierto**. Muestra el tipo de documento, la fecha, el folio, el **Cliente**, el total y el estado; se filtra por rango de fechas, por **Cliente** y por tipo. Cada entrada lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo; su XML y su PDF se descargan desde el **Historial** o desde el detalle.
 _Avoid_: listado, registro, bandeja
 
 ## Actores
@@ -65,6 +77,24 @@ _Avoid_: error de red, fallo, timeout
 **Verificación**:
 La acción humana que reintenta el **Intento de timbrado** con su misma llave y, si la llave expiró, busca la **Factura** ya timbrada por RFC del **Emisor** y del **Receptor**, total, conceptos y rango de fechas. Solo resuelve si hay una única coincidencia. Si la encuentra, la registra en el historial; si no, el **Borrador de factura** sigue bloqueado.
 _Avoid_: reintento ciego, reemisión, consulta de estado
+
+## Cobranza
+
+**Pago**:
+El hecho de que un **Cliente** pagó, total o parcialmente, una o varias **Facturas** `PPD` suyas con una sola transferencia, con su fecha, forma de pago, moneda, monto y número de operación. Existe antes que su **Complemento de pago** —uno por **Pago**— y sobrevive si ese complemento se cancela.
+_Avoid_: abono, transacción, recibo
+
+**Estado del Pago**:
+La situación de un **Pago** frente a su **Complemento de pago**: **Sin complemento**, **Con complemento** o **Complemento cancelado**. Un **Pago** sin complemento vigente puede editarse o eliminarse; con complemento vigente, no.
+_Avoid_: estatus del abono, situación
+
+**Parcialidad**:
+El número consecutivo de los **Pagos** que ha recibido una **Factura** `PPD`, contando solo los que tienen un **Complemento de pago** vigente. El primer complemento vigente es la parcialidad 1.
+_Avoid_: número de pago, plazo
+
+**Saldo insoluto**:
+El importe de una **Factura** `PPD` que todavía no cubre ningún **Pago** con **Complemento de pago** vigente. Al cancelar un complemento, ese importe vuelve al saldo insoluto.
+_Avoid_: saldo pendiente, deuda, remanente
 
 ## Catálogo
 

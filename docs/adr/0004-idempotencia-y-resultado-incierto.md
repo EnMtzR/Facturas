@@ -23,3 +23,4 @@ Un timeout o un 5xx al timbrar **no** significa que la factura no se emitió: Fi
 - La búsqueda de respaldo exige que coincidan RFC del emisor y del receptor, total, conceptos y fecha, y solo resuelve cuando hay una única coincidencia; si la factura no aparece o hay ambigüedad, el borrador sigue bloqueado y se contacta a soporte.
 - La resolución es idempotente: si el registro de la factura ya existe por su UUID, no se duplica; si la aplicación se reinició a medias, el último intento guardado permite reconstruir el desenlace.
 - El cuerpo persistido incluye la fecha de emisión para que el reintento envíe exactamente la misma factura.
+- El **Complemento de pago** hereda este mismo mecanismo: el intento persistido distingue si pertenece a un Borrador de factura o a un Pago, y la llave, el reintento y la verificación se comportan igual para ambos.
