@@ -86,7 +86,7 @@ La suite automatizada **nunca** llama a la API real. El humo se ejecuta a mano c
 5. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"` y el `TimbreFiscalDigital` con el UUID devuelto.
 6. Desde el mismo detalle, envía la factura al correo del **Cliente** y confirma que el resultado queda registrado. Si el proveedor no declara la capacidad de correo, la pantalla lo avisa y deja el XML y el PDF para entregarla a mano.
 7. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
-8. Cancela la Factura con el motivo `02`. Confirma que queda **Cancelación en trámite** y que el acuse queda guardado. Pulsa **Consultar estado**; en el sandbox la cancelación se confirma en la primera consulta. Si el SAT simulado la rechaza, confirma que el mensaje queda guardado y que el botón de cancelar sigue disponible para reintentar.
+8. Cancela la Factura con el motivo `02`. Confirma que queda **Cancelación en trámite** y que el acuse queda guardado. Pulsa **Consultar estado**; en el sandbox la cancelación se confirma en la primera consulta. Si el SAT rechaza la solicitud, confirma que el mensaje queda guardado y que el botón de cancelar sigue disponible para reintentar.
 
 Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la integración.
 
