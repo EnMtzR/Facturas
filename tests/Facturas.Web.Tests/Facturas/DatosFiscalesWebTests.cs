@@ -31,7 +31,8 @@ public class DatosFiscalesWebTests
         Assert.Contains("Asigna un Cliente primero", html);
         Assert.Matches("<select id=\"usoCfdi\"[^>]*disabled", html);
         Assert.Matches("<div class=\"col-md-4 d-none\" id=\"tipoCambioGroup\"", html);
-        Assert.Contains("Con PPD deberás emitir el complemento de pago cuando cobres.", html);
+        Assert.Contains("Con PPD el complemento de pago se emite desde", html);
+        Assert.DoesNotContain("todavía no lo hace", html);
     }
 
     [Fact]
@@ -350,6 +351,17 @@ public class DatosFiscalesWebTests
             StampLookupCriteria criteria,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<StampResult?>.Success(null));
+
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,

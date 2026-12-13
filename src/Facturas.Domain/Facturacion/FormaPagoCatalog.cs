@@ -7,6 +7,8 @@ public static class FormaPagoCatalog
 {
     public const string Efectivo = "01";
 
+    public const string Transferencia = "03";
+
     public const string PorDefinir = "99";
 
     public static IReadOnlyList<SatCatalogItem> All { get; } =
@@ -25,6 +27,16 @@ public static class FormaPagoCatalog
 
     public static IReadOnlySet<string> Codes { get; } =
         All.Select(item => item.Code).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Formas de pago que puede llevar un Pago. La clave 99 (Por definir) solo aplica a la
+    /// Factura PPD; el Pago siempre conoce cómo se cobró.
+    /// </summary>
+    public static IReadOnlyList<SatCatalogItem> PaymentForms { get; } =
+        All.Where(item => item.Code != PorDefinir).ToList();
+
+    public static IReadOnlySet<string> PaymentCodes { get; } =
+        PaymentForms.Select(item => item.Code).ToHashSet(StringComparer.Ordinal);
 
     public static SatCatalogItem? Find(string? code) =>
         All.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.Ordinal));

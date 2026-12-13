@@ -675,6 +675,17 @@ public class FacturaWebTests
             return Task.FromResult(Result<StampResult?>.Success(_lookupResult));
         }
 
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,
             CancellationToken cancellationToken = default) =>
@@ -718,6 +729,17 @@ public class FacturaWebTests
             StampLookupCriteria criteria,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<StampResult?>.Success(null));
+
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,

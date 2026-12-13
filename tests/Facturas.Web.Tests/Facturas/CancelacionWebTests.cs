@@ -494,6 +494,15 @@ public class CancelacionWebTests
             StampLookupCriteria criteria,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();

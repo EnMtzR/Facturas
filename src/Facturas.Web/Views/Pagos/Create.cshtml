@@ -1,0 +1,10 @@
+@model PaymentFormViewModel
+@{
+    ViewData["Title"] = "Registrar pago";
+}
+
+<partial name="_PaymentForm" model="Model" />
+
+@section Scripts {
+    <script src="~/js/payments.js" asp-append-version="true"></script>
+}

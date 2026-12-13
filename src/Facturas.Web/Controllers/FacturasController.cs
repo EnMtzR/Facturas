@@ -1,6 +1,7 @@
 using System.Globalization;
 using Facturas.Domain;
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
@@ -14,6 +15,7 @@ namespace Facturas.Web.Controllers;
 public class FacturasController(
     IDraftInvoiceRepository draftRepository,
     IIssuedInvoiceRepository issuedInvoiceRepository,
+    IPaymentRepository paymentRepository,
     IStampAttemptRepository stampAttemptRepository,
     IClienteRepository clienteRepository,
     IProductoRepository productoRepository,
@@ -29,10 +31,12 @@ public class FacturasController(
         DateTime? from,
         DateTime? to,
         int? clienteId,
+        InvoiceHistoryDocumentFilter tipo,
         CancellationToken cancellationToken)
     {
         var issued = await issuedInvoiceRepository.ListAsync(cancellationToken);
         var uncertain = await draftRepository.ListUncertainAsync(cancellationToken);
+        var payments = await paymentRepository.ListAsync(cancellationToken);
         var clientes = await clienteRepository.ListAsync(cancellationToken);
         var clientesById = clientes.ToDictionary(cliente => cliente.Id);
 
@@ -48,7 +52,12 @@ public class FacturasController(
                 attempt?.CreatedAt));
         }
 
-        var filter = new InvoiceHistoryFilter(from, to, clienteId);
+        foreach (var payment in payments)
+        {
+            entries.AddRange(InvoiceHistoryEntry.FromPayment(payment));
+        }
+
+        var filter = new InvoiceHistoryFilter(from, to, clienteId, tipo);
         return View(new InvoiceHistoryViewModel
         {
             Entries = filter.Apply(entries),
@@ -674,6 +683,9 @@ public class FacturasController(
 
         var cliente = await clienteRepository.GetAsync(invoice.ClienteId, cancellationToken);
         var issued = await issuedInvoiceRepository.ListAsync(cancellationToken);
+        var payments = await paymentRepository.ListAsync(cancellationToken);
+        var ledger = new PaymentLedger(payments);
+        var saldo = ledger.RemainingBalance(invoice);
         return View(new IssuedInvoiceViewModel
         {
             Invoice = invoice,
@@ -681,6 +693,11 @@ public class FacturasController(
             ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
             ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
             CancellationCandidates = CancellationCandidates(issued, invoice.Id),
+            CanRegisterPayment =
+                invoice.MetodoPago == MetodoPagoCatalog.Ppd &&
+                invoice.Status is InvoiceStatus.Vigente or InvoiceStatus.CancellationRejected &&
+                saldo > 0m,
+            SaldoInsoluto = saldo,
         });
     }
 

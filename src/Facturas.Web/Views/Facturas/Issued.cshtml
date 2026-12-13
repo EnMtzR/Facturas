@@ -60,6 +60,12 @@
 
             <dt class="col-sm-4 fw-bold">Total</dt>
             <dd class="col-sm-8 fw-bold">@invoice.Moneda @invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+
+            @if (invoice.MetodoPago == MetodoPagoCatalog.Ppd)
+            {
+                <dt class="col-sm-4">Saldo insoluto</dt>
+                <dd class="col-sm-8">@invoice.Moneda @Model.SaldoInsoluto.ToString("0.00", CultureInfo.InvariantCulture)</dd>
+            }
         </dl>
     </div>
 </div>
@@ -106,6 +112,13 @@
         }
 
         <div class="d-flex flex-wrap gap-2">
+            @if (Model.CanRegisterPayment)
+            {
+                <a class="btn btn-primary"
+                   asp-controller="Pagos"
+                   asp-action="Create"
+                   asp-route-invoiceId="@invoice.Id">Registrar pago</a>
+            }
             @if (Model.CanCancel)
             {
                 <button type="button" class="btn btn-outline-danger"

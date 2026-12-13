@@ -242,6 +242,17 @@ public class InvoiceEmailWebTests
             CancellationToken cancellationToken = default) =>
             _inner.FindStampedAsync(criteria, cancellationToken);
 
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) =>
+            _inner.StampPaymentAsync(request, idempotencyKey, cancellationToken);
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) =>
+            _inner.FindStampedPaymentAsync(criteria, cancellationToken);
+
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,
             CancellationToken cancellationToken = default) =>

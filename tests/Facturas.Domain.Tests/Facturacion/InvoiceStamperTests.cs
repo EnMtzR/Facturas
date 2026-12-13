@@ -455,6 +455,15 @@ public class InvoiceStamperTests
             return Task.FromResult(_lookupResult);
         }
 
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<Result<StampFile>> DownloadXmlAsync(
             string providerInvoiceId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -495,6 +504,17 @@ public class InvoiceStamperTests
             int draftInvoiceId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(All.LastOrDefault(attempt => attempt.DraftInvoiceId == draftInvoiceId));
+
+        public Task<StampAttempt?> GetUnresolvedForPaymentAsync(
+            int paymentId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(All.LastOrDefault(attempt =>
+                attempt.PaymentId == paymentId && !attempt.IsResolved));
+
+        public Task<StampAttempt?> GetLatestForPaymentAsync(
+            int paymentId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(All.LastOrDefault(attempt => attempt.PaymentId == paymentId));
 
         public Task AddAsync(StampAttempt attempt, CancellationToken cancellationToken = default)
         {

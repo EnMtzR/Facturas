@@ -1,0 +1,19 @@
+@model PaymentFormViewModel
+@{
+    ViewData["Title"] = "Editar Pago";
+}
+
+<partial name="_PaymentForm" model="Model" />
+
+@if (Model.Form.Id is int paymentId)
+{
+    <form asp-action="Delete" asp-route-id="@paymentId" method="post" class="mb-4"
+          onsubmit="return confirm('¿Eliminar este Pago? Se borrarán sus documentos y sus complementos cancelados.');">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-outline-danger">Eliminar Pago</button>
+    </form>
+}
+
+@section Scripts {
+    <script src="~/js/payments.js" asp-append-version="true"></script>
+}

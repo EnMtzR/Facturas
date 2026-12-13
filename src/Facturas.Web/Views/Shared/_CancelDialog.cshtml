@@ -12,13 +12,13 @@
                 <input type="hidden" name="returnTo" value="@Model.ReturnTo" />
 
                 <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="cancelInvoiceDialogTitle">Cancelar factura</h2>
+                    <h2 class="modal-title fs-5" id="cancelInvoiceDialogTitle">Cancelar @Model.DocumentName</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
                 <div class="modal-body">
                     <p class="text-muted">
-                        Vas a cancelar la factura <strong id="cancelInvoiceFolio"></strong> ante el SAT.
+                        Vas a cancelar @Model.DocumentName <strong id="cancelInvoiceFolio"></strong> ante el SAT.
                         La cancelación puede requerir la aceptación del Receptor y el estado final se
                         confirma consultándolo.
                     </p>
@@ -39,7 +39,7 @@
 
                     <div class="mb-3" id="cancelReplacementGroup">
                         <label class="form-label" for="cancelReplacementUuid">
-                            UUID de la Factura que sustituye a esta
+                            @Model.ReplacementLabel
                         </label>
                         <input class="form-control" id="cancelReplacementUuid" name="replacementUuid"
                                list="cancelReplacementOptions" autocomplete="off"
@@ -53,24 +53,24 @@
                             }
                         </datalist>
                         <div class="form-text">
-                            Si la sustituta no está en el Historial, escribe su UUID a mano: solo se avisa,
-                            no se bloquea la cancelación.
+                            Si el CFDI que la sustituye no está en el Historial, escribe su UUID a mano: solo
+                            se avisa, no se bloquea la cancelación.
                         </div>
                         <div class="alert alert-warning d-none mt-2 mb-0" id="cancelReplacementWarning" role="alert">
                             El UUID no está en el Historial. La cancelación se enviará igualmente;
-                            verifica que la Factura sustituta exista en el SAT.
+                            verifica que el CFDI sustituto exista en el SAT.
                         </div>
                     </div>
 
                     <div class="alert alert-warning mb-0" role="alert">
-                        Una Factura cancelada ya no se puede enviar por correo, pero su XML, su PDF y
+                        Un documento cancelado ya no se puede enviar por correo, pero su XML, su PDF y
                         su acuse siguen disponibles en el Historial.
                     </div>
                 </div>
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Volver</button>
-                    <button type="submit" class="btn btn-danger">Cancelar factura</button>
+                    <button type="submit" class="btn btn-danger">Cancelar @Model.DocumentName</button>
                 </div>
             </form>
         </div>

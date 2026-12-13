@@ -11,6 +11,9 @@ public sealed class StampAttemptRecord
 
     public int? DraftInvoiceRecordId { get; set; }
 
+    /// <summary>Pago al que pertenece el intento, cuando el Timbrado es de un Complemento de pago.</summary>
+    public int? PaymentRecordId { get; set; }
+
     public Guid IdempotencyKey { get; set; }
 
     public string RequestBody { get; set; } = string.Empty;

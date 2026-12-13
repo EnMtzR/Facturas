@@ -43,6 +43,12 @@ public sealed class StampAttempt
     /// </summary>
     public int? DraftInvoiceId { get; private set; }
 
+    /// <summary>
+    /// Pago al que pertenece el intento. Es la otra forma del Intento de timbrado: apunta a un
+    /// Borrador de factura o a un Pago, nunca a los dos.
+    /// </summary>
+    public int? PaymentId { get; private set; }
+
     /// <summary>Llave UUID v4 del intento. Nunca cambia mientras el intento siga sin resolverse.</summary>
     public Guid IdempotencyKey { get; private set; }
 
@@ -86,6 +92,23 @@ public sealed class StampAttempt
             Status = StampAttemptStatus.Pending,
         };
 
+    /// <summary>
+    /// Abre el Intento de timbrado de un Pago. La llave la genera el llamador, igual que para
+    /// un Borrador de factura, para que solo se abra cuando no hay otro sin resolver.
+    /// </summary>
+    public static StampAttempt StartForPayment(
+        int paymentId,
+        Guid idempotencyKey,
+        string requestBody,
+        DateTime createdAt) => new()
+        {
+            PaymentId = paymentId,
+            IdempotencyKey = idempotencyKey,
+            RequestBody = requestBody,
+            CreatedAt = createdAt,
+            Status = StampAttemptStatus.Pending,
+        };
+
     public static StampAttempt Restore(
         int id,
         int? draftInvoiceId,
@@ -97,10 +120,12 @@ public sealed class StampAttempt
         string? uuid,
         string? folio,
         string? providerInvoiceId,
-        string? message) => new()
+        string? message,
+        int? paymentId = null) => new()
         {
             Id = id,
             DraftInvoiceId = draftInvoiceId,
+            PaymentId = paymentId,
             IdempotencyKey = idempotencyKey,
             RequestBody = requestBody,
             CreatedAt = createdAt,

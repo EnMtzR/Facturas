@@ -24,6 +24,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>50a13f57-4168-4707-bf67-f0f8a011be45</UserSecretsId>
+    <!-- El generador de Razor del SDK 11 no descubre los tag helpers de este proyecto net10;
+         el compilador de vistas clásico sigue precompilándolas y funciona con .NET 10 y 11. -->
+    <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 using Facturas.Domain.Configuracion;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
@@ -63,7 +64,9 @@ builder.Services.AddScoped<IProductoRepository, EfProductoRepository>();
 builder.Services.AddScoped<IDraftInvoiceRepository, EfDraftInvoiceRepository>();
 builder.Services.AddScoped<IStampAttemptRepository, EfStampAttemptRepository>();
 builder.Services.AddScoped<IIssuedInvoiceRepository, EfIssuedInvoiceRepository>();
+builder.Services.AddScoped<IPaymentRepository, EfPaymentRepository>();
 builder.Services.AddScoped<InvoiceStamper>();
+builder.Services.AddScoped<PaymentStamper>();
 builder.Services.AddScoped<InvoiceEmailSender>();
 builder.Services.AddScoped<InvoiceCanceller>();
 builder.Services.AddScoped<CfdiImportService>();

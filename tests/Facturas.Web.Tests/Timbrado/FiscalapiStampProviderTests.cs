@@ -1,4 +1,5 @@
 using System.Text;
+using Facturas.Domain.Facturacion;
 using Facturas.Domain.Timbrado;
 using Facturas.Web.Timbrado;
 using Fiscalapi.Common;
@@ -416,6 +417,155 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
+    public async Task StampPayment_sends_a_type_P_invoice_with_XXX_CP01_and_the_paid_invoices()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CreateResponse = StampedResponse("UUID-CP", "CP-1", "payment-1"),
+        };
+        var provider = Provider(client);
+
+        var result = await provider.StampPaymentAsync(PaymentRequest(), Key());
+
+        Assert.Equal(StampStatus.Stamped, result.Status);
+        Assert.Equal("UUID-CP", result.Uuid);
+        Assert.Equal("CP-1", result.Folio);
+        Assert.Equal("payment-1", result.ProviderInvoiceId);
+
+        var invoice = client.CreatedInvoice!;
+        Assert.Equal("P", invoice.TypeCode);
+        Assert.Equal("XXX", invoice.CurrencyCode);
+        Assert.Equal(1m, invoice.ExchangeRate);
+        Assert.Equal("issuer-person-1", invoice.Issuer!.Id);
+        Assert.Equal("F", invoice.Series);
+        Assert.Equal("64000", invoice.ExpeditionZipCode);
+        Assert.Null(invoice.Items);
+        Assert.Equal("CP01", invoice.Recipient!.CfdiUseCode);
+        Assert.Equal(new DateTime(2026, 12, 7, 12, 0, 0), invoice.Date);
+
+        var payment = invoice.Complement!.Payment!;
+        Assert.Equal(new DateTime(2026, 12, 7, 11, 0, 0), payment.PaymentDate);
+        Assert.Equal("03", payment.PaymentFormCode);
+        Assert.Equal("MXN", payment.CurrencyCode);
+        Assert.Equal(1m, payment.ExchangeRate);
+        Assert.Equal(116m, payment.Amount);
+        Assert.Equal("SPEI-123", payment.OperationNumber);
+
+        var paid = Assert.Single(payment.PaidInvoices!);
+        Assert.Equal("UUID-FACTURA", paid.Uuid);
+        Assert.Equal("F", paid.Series);
+        Assert.Equal("F-1", paid.Number);
+        Assert.Equal("MXN", paid.CurrencyCode);
+        Assert.Equal(1, paid.PartialityNumber);
+        Assert.Equal(116m, paid.PreviousBalance);
+        Assert.Equal(116m, paid.PaymentAmount);
+        Assert.Equal(0m, paid.RemainingBalance);
+        Assert.Equal("02", paid.TaxObjectCode);
+        Assert.Equal(1m, paid.Equivalence);
+        Assert.Equal(100m, paid.SubTotal);
+
+        var tax = Assert.Single(paid.PaidInvoiceTaxes!);
+        Assert.Equal(100m, tax.Base);
+        Assert.Equal("002", tax.TaxCode);
+        Assert.Equal("Tasa", tax.TaxTypeCode);
+        Assert.Equal(0.16m, tax.TaxRate);
+        Assert.Equal("T", tax.TaxFlagCode);
+    }
+
+    [Fact]
+    public async Task FindStampedPayment_matches_the_amount_and_the_paid_invoice_uuids()
+    {
+        var client = new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice>
+                {
+                    Items =
+                    [
+                        new Invoice
+                        {
+                            Id = "other",
+                            Uuid = "UUID-OTHER",
+                            Number = "CP-OTHER",
+                            Total = 0m,
+                            TypeCode = "P",
+                            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                            Complement = new Complement
+                            {
+                                Payment = new InvoicePayment
+                                {
+                                    Amount = 58m,
+                                    PaidInvoices = [new PaidInvoice { Uuid = "UUID-FACTURA" }],
+                                },
+                            },
+                        },
+                        new Invoice
+                        {
+                            Id = "payment-1",
+                            Uuid = "UUID-CP",
+                            Number = "CP-1",
+                            Total = 0m,
+                            TypeCode = "P",
+                            Issuer = new InvoiceIssuer { Tin = "ABC120101AB1" },
+                            Recipient = new InvoiceRecipient { Tin = "XAXX010101000" },
+                            Complement = new Complement
+                            {
+                                Payment = new InvoicePayment
+                                {
+                                    Amount = 116m,
+                                    PaidInvoices = [new PaidInvoice { Uuid = "UUID-FACTURA" }],
+                                },
+                            },
+                        },
+                    ],
+                },
+            },
+        };
+        var provider = Provider(client);
+
+        var result = await provider.FindStampedPaymentAsync(new PaymentLookupCriteria(
+            EmisorRfc: "ABC120101AB1",
+            ReceptorRfc: "XAXX010101000",
+            Total: 116m,
+            PaidInvoiceUuids: ["UUID-FACTURA"],
+            From: new DateTime(2026, 12, 7, 10, 0, 0),
+            To: new DateTime(2026, 12, 7, 12, 0, 0)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("UUID-CP", result.Value!.Uuid);
+        Assert.Equal("CP-1", result.Value.Folio);
+        Assert.Equal("payment-1", result.Value.ProviderInvoiceId);
+    }
+
+    [Fact]
+    public async Task FindStampedPayment_returns_null_when_only_other_payments_match_the_recipient()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            ListResponse = new ApiResponse<PagedList<Invoice>>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new PagedList<Invoice> { Items = [] },
+            },
+        });
+
+        var result = await provider.FindStampedPaymentAsync(new PaymentLookupCriteria(
+            EmisorRfc: "ABC120101AB1",
+            ReceptorRfc: "XAXX010101000",
+            Total: 116m,
+            PaidInvoiceUuids: ["UUID-FACTURA"],
+            From: new DateTime(2026, 12, 7, 10, 0, 0),
+            To: new DateTime(2026, 12, 7, 12, 0, 0)));
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
     public async Task DownloadXml_returns_the_decoded_file()
     {
         var content = Encoding.UTF8.GetBytes("<cfdi:Comprobante />");
@@ -823,6 +973,38 @@ public class FiscalapiStampProviderTests
             new StampRequestConcept("01010101", "H87", "Martillo", 2m, 100m, taxRate, "Pieza"),
         ],
         IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0));
+
+    private static PaymentStampRequest PaymentRequest() => new(
+        EmisorRfc: "ABC120101AB1",
+        EmisorLegalName: "Distribuidora del Norte, S.A. de C.V.",
+        EmisorRegimenFiscal: "601",
+        EmisorExpeditionPostalCode: "64000",
+        EmisorSerie: "F",
+        ReceptorRfc: "XAXX010101000",
+        ReceptorLegalName: "Comercializadora del Valle, S.A. de C.V.",
+        ReceptorPostalCode: "64000",
+        ReceptorRegimenFiscal: "601",
+        CurrencyCode: "MXN",
+        Total: 116m,
+        PaymentDate: new DateTime(2026, 12, 7, 11, 0, 0),
+        FormaPago: FormaPagoCatalog.Transferencia,
+        OperationNumber: "SPEI-123",
+        IssuedAt: new DateTime(2026, 12, 7, 12, 0, 0),
+        Documents:
+        [
+            new PaymentStampRequestDocument(
+                InvoiceUuid: "UUID-FACTURA",
+                InvoiceSeries: "F",
+                InvoiceFolio: "F-1",
+                CurrencyCode: "MXN",
+                Partiality: 1,
+                PreviousBalance: 116m,
+                PaidAmount: 116m,
+                RemainingBalance: 0m,
+                TaxObjectCode: "02",
+                TaxBase: 100m,
+                TaxRate: 0.16m),
+        ]);
 
     private static ApiResponse<Invoice> StampedResponse(string uuid, string folio, string id) => new()
     {

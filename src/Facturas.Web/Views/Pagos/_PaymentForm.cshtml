@@ -1,0 +1,236 @@
+@model PaymentFormViewModel
+@using System.Globalization
+@{
+    var form = Model.Form;
+    var action = Model.IsEdit ? "Edit" : "Create";
+    var title = Model.IsEdit ? "Editar Pago" : "Registrar pago";
+}
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (TempData["Warning"] is string warning)
+{
+    <div class="alert alert-warning" role="alert">@warning</div>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>@title</h1>
+    <a class="btn btn-outline-secondary" asp-action="Index">Volver a Pagos</a>
+</div>
+
+@if (!Model.IsEdit)
+{
+    <div class="card mb-4">
+        <div class="card-header">Cliente y moneda</div>
+        <div class="card-body">
+            <p class="text-muted">
+                Elige el Cliente y la moneda del cobro. Solo aparecen sus Facturas PPD vigentes,
+                con saldo insoluto y en la misma moneda.
+            </p>
+            <form asp-action="Create" method="get" class="row g-2 align-items-end" id="payment-filter-form">
+                <div class="col-md-6">
+                    <label class="form-label" for="filter-cliente">Cliente</label>
+                    <select id="filter-cliente" name="clienteId" class="form-select">
+                        <option value="">— Selecciona un Cliente —</option>
+                        @foreach (var cliente in Model.Clientes)
+                        {
+                            <option value="@cliente.Id" selected="@(cliente.Id == form.ClienteId)">
+                                @cliente.Rfc — @cliente.LegalName
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="filter-moneda">Moneda</label>
+                    <select id="filter-moneda" name="moneda" class="form-select">
+                        @foreach (var moneda in Model.Monedas)
+                        {
+                            <option value="@moneda.Code" selected="@(moneda.Code == form.Moneda)">
+                                @moneda.Code — @moneda.Description
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-outline-primary">Cargar Facturas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<form asp-action="@action" asp-route-id="@(Model.IsEdit ? form.Id : null)" method="post" id="payment-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="Id" value="@form.Id" />
+    <input type="hidden" name="ClienteId" value="@form.ClienteId" />
+
+    <div class="card mb-4">
+        <div class="card-header">Datos del pago</div>
+        <div class="card-body">
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Cliente</label>
+                    <input class="form-control" value="@Model.ClienteLabel" readonly />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="payment-date">Fecha de pago</label>
+                    <input id="payment-date" name="PaymentDate" type="date" class="form-control"
+                           value="@(form.PaymentDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="forma-pago">Forma de pago</label>
+                    <select id="forma-pago" name="FormaPago" class="form-select" required>
+                        @foreach (var forma in Model.FormasPago)
+                        {
+                            <option value="@forma.Code" selected="@(forma.Code == form.FormaPago)">
+                                @forma.Code — @forma.Description
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="moneda">Moneda</label>
+                    @if (Model.IsEdit)
+                    {
+                        <select id="moneda" name="Moneda" class="form-select" required>
+                            @foreach (var moneda in Model.Monedas)
+                            {
+                                <option value="@moneda.Code" selected="@(moneda.Code == form.Moneda)">
+                                    @moneda.Code — @moneda.Description
+                                </option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="Moneda" value="@form.Moneda" />
+                        <input class="form-control" value="@MonedaCatalog.Describe(form.Moneda)" readonly />
+                    }
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="total">Total de la transferencia</label>
+                    <input id="total" name="Total" type="number" step="0.000001" min="0.000001"
+                           class="form-control" value="@form.Total?.ToString("0.######", CultureInfo.InvariantCulture)" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="operacion">Número de operación</label>
+                    <input id="operacion" name="OperationNumber" class="form-control" maxlength="100"
+                           value="@form.OperationNumber" required />
+                    <div class="form-text">Referencia, clave de rastreo o número de cheque de la transferencia.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Facturas pagadas</div>
+        <div class="card-body">
+            @if (!Model.HasCandidates)
+            {
+                <div class="alert alert-info mb-0" role="alert">
+                    No hay Facturas PPD vigentes con saldo insoluto para ese Cliente y esa moneda.
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">
+                    Marca las Facturas que cubre esta transferencia y captura el importe de cada una.
+                    Los saldos y la base de IVA se pueden ajustar; la suma de los importes debe igualar el total.
+                </p>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Incluir</th>
+                                <th>Factura</th>
+                                <th class="text-end">Saldo insoluto</th>
+                                <th class="text-end">Parcialidad</th>
+                                <th class="text-end">Saldo anterior</th>
+                                <th class="text-end">Importe pagado</th>
+                                <th class="text-end">Saldo insoluto final</th>
+                                <th class="text-end">Base de IVA</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < form.Documents.Count; i++)
+                            {
+                                var row = form.Documents[i];
+                                <tr data-payment-row>
+                                    <td>
+                                        <input type="hidden" name="Documents[@i].Included" value="false" />
+                                        <input type="checkbox" class="form-check-input" name="Documents[@i].Included"
+                                               value="true" checked="@row.Included" data-payment-include />
+                                        <input type="hidden" name="Documents[@i].InvoiceId" value="@row.InvoiceId" />
+                                    </td>
+                                    <td>
+                                        @row.InvoiceFolio
+                                        <div class="small text-muted">@row.InvoiceMoneda · @row.InvoiceUuid</div>
+                                    </td>
+                                    <td class="text-end">@row.InvoiceRemaining.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        <input type="number" min="1" max="999" step="1" class="form-control form-control-sm text-end"
+                                               name="Documents[@i].Partiality" value="@row.Partiality" data-payment-partiality />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0.000001" step="0.000001"
+                                               class="form-control form-control-sm text-end"
+                                               name="Documents[@i].PreviousBalance"
+                                               value="@row.PreviousBalance?.ToString("0.######", CultureInfo.InvariantCulture)"
+                                               data-payment-previous />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0.000001" step="0.000001"
+                                               class="form-control form-control-sm text-end"
+                                               name="Documents[@i].PaidAmount"
+                                               value="@row.PaidAmount?.ToString("0.######", CultureInfo.InvariantCulture)"
+                                               data-payment-paid />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" step="0.000001"
+                                               class="form-control form-control-sm text-end"
+                                               name="Documents[@i].RemainingBalance"
+                                               value="@row.RemainingBalance?.ToString("0.######", CultureInfo.InvariantCulture)"
+                                               data-payment-remaining />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" step="0.000001"
+                                               class="form-control form-control-sm text-end"
+                                               name="Documents[@i].TaxBase"
+                                               value="@row.TaxBase?.ToString("0.######", CultureInfo.InvariantCulture)"
+                                               data-payment-tax-base />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mb-0">
+                    Suma de importes pagados:
+                    <strong id="payment-paid-sum">@Model.PaidSum.ToString("0.00", CultureInfo.InvariantCulture)</strong>
+                    <span class="text-muted">de @form.Total?.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                </p>
+                <p class="text-muted mb-0 d-none" id="payment-sum-warning" role="alert">
+                    La suma de los importes pagados debe igualar el total de la transferencia para poder emitir.
+                </p>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <button type="submit" name="emit" value="false" class="btn btn-outline-primary">Guardar Pago</button>
+        @if (Model.CanEmit)
+        {
+            <button type="submit" name="emit" value="true" class="btn btn-primary">Guardar y emitir complemento</button>
+        }
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancelar</a>
+    </div>
+</form>

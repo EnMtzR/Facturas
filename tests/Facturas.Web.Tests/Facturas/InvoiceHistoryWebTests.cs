@@ -78,7 +78,7 @@ public class InvoiceHistoryWebTests
         var html = await HtmlTest.ReadHtmlAsync(
             await client.GetAsync("/Facturas?from=2026-12-01&to=2026-12-31"));
 
-        Assert.Contains("No hay facturas que coincidan con los filtros.", html);
+        Assert.Contains("No hay documentos que coincidan con los filtros.", html);
         Assert.DoesNotContain("F-FUERA", html);
     }
 
@@ -152,11 +152,11 @@ public class InvoiceHistoryWebTests
 
         var onDraftCreationDate = await HtmlTest.ReadHtmlAsync(await client.GetAsync(
             $"/Facturas?from={DateTime.Today:yyyy-MM-dd}&to={DateTime.Today:yyyy-MM-dd}&clienteId={cliente.Id}"));
-        Assert.Contains("No hay facturas que coincidan con los filtros.", onDraftCreationDate);
+        Assert.Contains("No hay documentos que coincidan con los filtros.", onDraftCreationDate);
 
         var otherCliente = await HtmlTest.ReadHtmlAsync(
             await client.GetAsync($"/Facturas?clienteId={otro.Id}"));
-        Assert.Contains("No hay facturas que coincidan con los filtros.", otherCliente);
+        Assert.Contains("No hay documentos que coincidan con los filtros.", otherCliente);
     }
 
     private static async Task<(Cliente Cliente, Cliente Otro)> SeedEmisorAndClienteAsync(

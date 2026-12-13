@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 
 namespace Facturas.Domain.Facturacion;
 
@@ -15,9 +16,25 @@ public enum InvoiceHistoryStatus
     Uncertain = 1,
 }
 
+/// <summary>Tipo de documento que muestra una fila del Historial.</summary>
+public enum InvoiceHistoryDocumentType
+{
+    Invoice = 0,
+    UncertainDraft = 1,
+    PaymentComplement = 2,
+}
+
+/// <summary>Filtro por tipo del Historial.</summary>
+public enum InvoiceHistoryDocumentFilter
+{
+    All = 0,
+    Invoices = 1,
+    Complements = 2,
+}
+
 /// <summary>
-/// Una fila del historial: o una Factura emitida, o un Borrador de factura con Timbrado incierto.
-/// El estado decide si la entrada lleva al detalle de la Factura o al panel de verificación.
+/// Una fila del historial: una Factura emitida, un Borrador de factura con Timbrado incierto o
+/// un Complemento de pago. El tipo decide a dónde lleva su detalle y qué acciones ofrece.
 /// </summary>
 public sealed record InvoiceHistoryEntry(
     int Id,
@@ -31,16 +48,29 @@ public sealed record InvoiceHistoryEntry(
     string Moneda,
     string? OriginCfdiUuid,
     bool CanDownload,
-    InvoiceStatus IssuedStatus = InvoiceStatus.Vigente)
+    InvoiceStatus IssuedStatus = InvoiceStatus.Vigente,
+    InvoiceHistoryDocumentType DocumentType = InvoiceHistoryDocumentType.Invoice,
+    int? PaymentId = null,
+    int? ComplementId = null)
 {
     public bool IsIssued => Status == InvoiceHistoryStatus.Issued;
+
+    public bool IsPaymentComplement => DocumentType == InvoiceHistoryDocumentType.PaymentComplement;
+
+    public string TypeLabel => DocumentType switch
+    {
+        InvoiceHistoryDocumentType.PaymentComplement => "Complemento de pago",
+        InvoiceHistoryDocumentType.UncertainDraft => "Borrador en duda",
+        _ => "Factura",
+    };
 
     public string StatusLabel => IsIssued
         ? InvoiceStatusCatalog.DescribeShort(IssuedStatus)
         : "En duda";
 
     /// <summary>
-    /// La Factura se puede cancelar solo si su XML está disponible y su estado lo permite.
+    /// La entrada se puede cancelar solo si su XML está disponible y su estado lo permite. Un
+    /// borrador en duda no es un CFDI y no se cancela.
     /// </summary>
     public bool CanCancel =>
         IsIssued && CanDownload && InvoiceStatusCatalog.CanBeCancelled(IssuedStatus);
@@ -60,7 +90,8 @@ public sealed record InvoiceHistoryEntry(
         Moneda: invoice.Moneda,
         OriginCfdiUuid: invoice.OriginCfdiUuid,
         CanDownload: !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId),
-        IssuedStatus: invoice.Status);
+        IssuedStatus: invoice.Status,
+        DocumentType: InvoiceHistoryDocumentType.Invoice);
 
     /// <summary>
     /// Fila de un Borrador de factura con Timbrado incierto. <c>Id</c> es el del borrador y lleva
@@ -81,18 +112,51 @@ public sealed record InvoiceHistoryEntry(
         Total: draft.Total,
         Moneda: draft.Moneda,
         OriginCfdiUuid: draft.OriginCfdiUuid,
-        CanDownload: false);
+        CanDownload: false,
+        DocumentType: InvoiceHistoryDocumentType.UncertainDraft);
+
+    /// <summary>
+    /// Filas de los Complementos de pago de un Pago. Cada complemento es una entrada propia,
+    /// incluidos los cancelados; <c>Id</c> es el del Pago y lleva a su detalle.
+    /// </summary>
+    public static IReadOnlyList<InvoiceHistoryEntry> FromPayment(Payment payment) =>
+        payment.Complements
+            .Select(complement => new InvoiceHistoryEntry(
+                Id: payment.Id,
+                Status: InvoiceHistoryStatus.Issued,
+                Date: complement.StampedAt,
+                Folio: complement.Folio,
+                ClienteId: payment.ClienteId,
+                ClienteName: payment.ClienteLegalName,
+                ClienteRfc: payment.ClienteRfc,
+                Total: payment.Total,
+                Moneda: payment.Moneda,
+                OriginCfdiUuid: null,
+                CanDownload: !string.IsNullOrWhiteSpace(complement.ProviderInvoiceId),
+                IssuedStatus: complement.Status,
+                DocumentType: InvoiceHistoryDocumentType.PaymentComplement,
+                PaymentId: payment.Id,
+                ComplementId: complement.Id))
+            .ToList();
 }
 
 /// <summary>
-/// Filtros del historial. El rango de fechas incluye ambos días completos y el Cliente se
-/// compara por su identificador, no por nombre.
+/// Filtros del historial. El rango de fechas incluye ambos días completos, el Cliente se
+/// compara por su identificador y el tipo separa Facturas de Complementos de pago.
 /// </summary>
-public sealed record InvoiceHistoryFilter(DateTime? From, DateTime? To, int? ClienteId)
+public sealed record InvoiceHistoryFilter(
+    DateTime? From,
+    DateTime? To,
+    int? ClienteId,
+    InvoiceHistoryDocumentFilter Type = InvoiceHistoryDocumentFilter.All)
 {
     public static readonly InvoiceHistoryFilter None = new(null, null, null);
 
-    public bool HasFilters => From is not null || To is not null || ClienteId is not null;
+    public bool HasFilters =>
+        From is not null ||
+        To is not null ||
+        ClienteId is not null ||
+        Type != InvoiceHistoryDocumentFilter.All;
 
     public IReadOnlyList<InvoiceHistoryEntry> Apply(IEnumerable<InvoiceHistoryEntry> entries) =>
         entries
@@ -104,5 +168,15 @@ public sealed record InvoiceHistoryFilter(DateTime? From, DateTime? To, int? Cli
     private bool Matches(InvoiceHistoryEntry entry) =>
         (From is null || entry.Date.Date >= From.Value.Date) &&
         (To is null || entry.Date.Date <= To.Value.Date) &&
-        (ClienteId is null || entry.ClienteId == ClienteId);
+        (ClienteId is null || entry.ClienteId == ClienteId) &&
+        MatchesType(entry);
+
+    private bool MatchesType(InvoiceHistoryEntry entry) => Type switch
+    {
+        InvoiceHistoryDocumentFilter.Invoices =>
+            entry.DocumentType is InvoiceHistoryDocumentType.Invoice or InvoiceHistoryDocumentType.UncertainDraft,
+        InvoiceHistoryDocumentFilter.Complements =>
+            entry.DocumentType == InvoiceHistoryDocumentType.PaymentComplement,
+        _ => true,
+    };
 }

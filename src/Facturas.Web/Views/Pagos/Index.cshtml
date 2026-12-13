@@ -1,0 +1,129 @@
+@model PaymentIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Pagos";
+}
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (TempData["Warning"] is string warning)
+{
+    <div class="alert alert-warning" role="alert">@warning</div>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Pagos</h1>
+    <a class="btn btn-primary" asp-action="Create">Registrar pago</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Filtros</div>
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label" for="from">Desde</label>
+                <input id="from" name="from" type="date" class="form-control" value="@Model.FromText" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="to">Hasta</label>
+                <input id="to" name="to" type="date" class="form-control" value="@Model.ToText" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="clienteId">Cliente</label>
+                <select id="clienteId" name="clienteId" class="form-select">
+                    <option value="">— Todos los Clientes —</option>
+                    @foreach (var cliente in Model.Clientes)
+                    {
+                        <option value="@cliente.Id" selected="@(cliente.Id == Model.ClienteId)">
+                            @cliente.Rfc — @cliente.LegalName
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-secondary">Filtrar</button>
+                @if (Model.HasFilters)
+                {
+                    <a class="btn btn-link" asp-action="Index">Limpiar</a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (Model.Payments.Count == 0)
+{
+    <div class="alert alert-info" role="alert">
+        @(Model.HasFilters
+            ? "No hay Pagos que coincidan con los filtros."
+            : "Todavía no hay Pagos registrados.")
+    </div>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Fecha de pago</th>
+                <th>Cliente</th>
+                <th class="text-end">Total</th>
+                <th>Estado</th>
+                <th>Complemento</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var payment in Model.Payments)
+            {
+                var complement = payment.LatestComplement;
+                <tr>
+                    <td>@payment.PaymentDate.ToString("yyyy-MM-dd")</td>
+                    <td>
+                        @payment.ClienteLegalName
+                        <div class="small text-muted">@payment.ClienteRfc</div>
+                    </td>
+                    <td class="text-end">@payment.Moneda @payment.Total.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                    <td>
+                        <span class="badge @(payment.Status == PaymentStatus.WithComplement ? "text-bg-success" : payment.Status == PaymentStatus.ComplementCancelled ? "text-bg-secondary" : "text-bg-warning")">
+                            @PaymentStatusCatalog.Describe(payment.Status)
+                        </span>
+                        @if (payment.IsStampUncertain)
+                        {
+                            <span class="badge text-bg-danger">En duda</span>
+                        }
+                    </td>
+                    <td>
+                        @if (complement is null)
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                        else
+                        {
+                            @complement.Folio
+                            <div class="small text-muted">@InvoiceStatusCatalog.Describe(complement.Status)</div>
+                        }
+                    </td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="Detail" asp-route-id="@payment.Id">Ver</a>
+                        @if (payment.CanEdit)
+                        {
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@payment.Id">Editar</a>
+                        }
+                        @if (payment.IsStampUncertain)
+                        {
+                            <a class="btn btn-sm btn-warning" asp-action="Detail" asp-route-id="@payment.Id">Verificar</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

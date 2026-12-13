@@ -22,6 +22,12 @@ public sealed class IssuedInvoiceViewModel
     /// <summary>Facturas que se pueden elegir como sustituta con el motivo 01.</summary>
     public required IReadOnlyList<IssuedInvoice> CancellationCandidates { get; init; }
 
+    /// <summary>La Factura es PPD, está vigente y conserva saldo insoluto.</summary>
+    public required bool CanRegisterPayment { get; init; }
+
+    /// <summary>Importe que todavía no cubre ningún Complemento de pago vigente.</summary>
+    public required decimal SaldoInsoluto { get; init; }
+
     public string ClienteEmail => Cliente?.Email ?? string.Empty;
 
     public EmailSendBlocker Blocker =>

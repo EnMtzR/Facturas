@@ -467,6 +467,208 @@ namespace Facturas.Web.Data.Migrations
                     b.ToTable("BorradoresFactura", (string)null);
                 });
 
+            modelBuilder.Entity("Facturas.Web.Data.PaymentComplementRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CancelableStatus")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancellationAcknowledgement")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancellationMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CancellationRequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailFailureReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EmailRecipient")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EmailSentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmailStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PaymentRecordId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProviderInvoiceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReplacementUuid")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StampedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("StatusCheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Uuid")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentRecordId");
+
+                    b.HasIndex("Uuid")
+                        .IsUnique();
+
+                    b.ToTable("ComplementosPago", (string)null);
+                });
+
+            modelBuilder.Entity("Facturas.Web.Data.PaymentDocumentRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InvoiceCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InvoiceFolio")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InvoiceSeries")
+                        .IsRequired()
+                        .HasMaxLength(25)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InvoiceUuid")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IssuedInvoiceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Partiality")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PaymentRecordId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("PreviousBalance")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("RemainingBalance")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TaxBase")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TaxRate")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IssuedInvoiceId");
+
+                    b.HasIndex("PaymentRecordId");
+
+                    b.ToTable("DocumentosPago", (string)null);
+                });
+
+            modelBuilder.Entity("Facturas.Web.Data.PaymentRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ClienteLegalName")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClienteRfc")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FormaPago")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsStampUncertain")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OperationNumber")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.HasIndex("PaymentDate");
+
+                    b.ToTable("Pagos", (string)null);
+                });
+
             modelBuilder.Entity("Facturas.Web.Data.StampAttemptRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -489,6 +691,9 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<string>("Message")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("PaymentRecordId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ProviderInvoiceId")
                         .HasMaxLength(64)
@@ -517,6 +722,10 @@ namespace Facturas.Web.Data.Migrations
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
 
+                    b.HasIndex("PaymentRecordId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 3)");
+
                     b.ToTable("IntentosDeTimbrado", (string)null);
                 });
 
@@ -538,11 +747,34 @@ namespace Facturas.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Facturas.Web.Data.PaymentComplementRecord", b =>
+                {
+                    b.HasOne("Facturas.Web.Data.PaymentRecord", null)
+                        .WithMany("Complements")
+                        .HasForeignKey("PaymentRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Facturas.Web.Data.PaymentDocumentRecord", b =>
+                {
+                    b.HasOne("Facturas.Web.Data.PaymentRecord", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("PaymentRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Facturas.Web.Data.StampAttemptRecord", b =>
                 {
                     b.HasOne("Facturas.Web.Data.DraftInvoiceRecord", null)
                         .WithMany()
                         .HasForeignKey("DraftInvoiceRecordId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Facturas.Web.Data.PaymentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentRecordId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
@@ -554,6 +786,13 @@ namespace Facturas.Web.Data.Migrations
             modelBuilder.Entity("Facturas.Web.Data.DraftInvoiceRecord", b =>
                 {
                     b.Navigation("Concepts");
+                });
+
+            modelBuilder.Entity("Facturas.Web.Data.PaymentRecord", b =>
+                {
+                    b.Navigation("Complements");
+
+                    b.Navigation("Documents");
                 });
 #pragma warning restore 612, 618
         }

@@ -33,6 +33,23 @@ public interface IStampProvider
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Emite el Complemento de pago (CFDI tipo P) de un Pago. La llave de idempotencia se
+    /// comporta igual que en una Factura: reenviar la misma llave devuelve el resultado original.
+    /// </summary>
+    Task<StampResult> StampPaymentAsync(
+        PaymentStampRequest request,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Busca un Complemento de pago ya timbrado por RFC del Receptor, importe del Pago, Facturas
+    /// relacionadas y rango de fechas. Devuelve <c>null</c> cuando no encontró ninguno.
+    /// </summary>
+    Task<Result<StampResult?>> FindStampedPaymentAsync(
+        PaymentLookupCriteria criteria,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Descarga el XML timbrado de una Factura ya emitida.
     /// </summary>
     Task<Result<StampFile>> DownloadXmlAsync(

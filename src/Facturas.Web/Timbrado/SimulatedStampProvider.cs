@@ -17,6 +17,7 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
     private readonly object _gate = new();
     private readonly Dictionary<Guid, StampResult> _results = [];
     private readonly List<SimulatedInvoice> _stamped = [];
+    private readonly List<SimulatedPayment> _stampedPayments = [];
     private readonly List<(string Email, string ProviderInvoiceId)> _sentEmails = [];
     private readonly Dictionary<string, SimulatedCancellation> _cancellations = [];
     private int _folio;
@@ -96,6 +97,59 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
             {
                 return Task.FromResult(Result<StampResult?>.Failure(
                     [new ValidationError("Timbrado", "Hay más de una factura con los mismos datos; no se puede verificar.")]));
+            }
+
+            return Task.FromResult(Result<StampResult?>.Success(candidates.SingleOrDefault()?.Result));
+        }
+    }
+
+    public Task<StampResult> StampPaymentAsync(
+        PaymentStampRequest request,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (_results.TryGetValue(idempotencyKey, out var existing))
+            {
+                return Task.FromResult(existing);
+            }
+
+            var uuid = Guid.NewGuid().ToString().ToUpperInvariant();
+            var folio = $"SIM-P-{Interlocked.Increment(ref _folio):D6}";
+            var result = StampResult.Stamped(uuid, folio, folio);
+            _results[idempotencyKey] = result;
+            _stampedPayments.Add(new SimulatedPayment(
+                request.EmisorRfc,
+                request.ReceptorRfc,
+                request.Total,
+                request.Documents.Select(document => document.InvoiceUuid).ToList(),
+                DateTime.Now,
+                result));
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<Result<StampResult?>> FindStampedPaymentAsync(
+        PaymentLookupCriteria criteria,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            var candidates = _stampedPayments
+                .Where(payment =>
+                    string.Equals(payment.EmisorRfc, criteria.EmisorRfc, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(payment.ReceptorRfc, criteria.ReceptorRfc, StringComparison.OrdinalIgnoreCase) &&
+                    Math.Abs(payment.Total - criteria.Total) < 0.01m &&
+                    payment.StampedAt >= criteria.From &&
+                    payment.StampedAt <= criteria.To &&
+                    criteria.PaidInvoiceUuids.All(uuid => payment.PaidInvoiceUuids.Contains(uuid, StringComparer.OrdinalIgnoreCase)))
+                .ToList();
+
+            if (candidates.Count > 1)
+            {
+                return Task.FromResult(Result<StampResult?>.Failure(
+                    [new ValidationError("Timbrado", "Hay más de un complemento de pago con los mismos datos; no se puede verificar.")]));
             }
 
             return Task.FromResult(Result<StampResult?>.Success(candidates.SingleOrDefault()?.Result));
@@ -218,6 +272,14 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
         string EmisorRfc,
         string ReceptorRfc,
         decimal Total,
+        DateTime StampedAt,
+        StampResult Result);
+
+    private sealed record SimulatedPayment(
+        string EmisorRfc,
+        string ReceptorRfc,
+        decimal Total,
+        IReadOnlyList<string> PaidInvoiceUuids,
         DateTime StampedAt,
         StampResult Result);
 }

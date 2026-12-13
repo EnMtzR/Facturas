@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Timbrado;
 
@@ -328,12 +329,47 @@ public class InvoiceCancellerTests
         Assert.Equal(InvoiceStatus.Vigente, scenario.Invoice.Status);
     }
 
+    [Fact]
+    public async Task A_factura_with_a_payment_cannot_be_cancelled_and_the_message_says_what_is_missing()
+    {
+        var scenario = new Scenario();
+        var cliente = Cliente.Create(new ClienteData(
+            Rfc: "XAXX010101000",
+            LegalName: "Comercializadora del Valle, S.A. de C.V.",
+            PostalCode: "64000",
+            RegimenFiscal: "601",
+            UsoCfdi: "G03",
+            Email: "cliente@example.com")).Value!;
+        var payment = Payment.Create(
+            cliente,
+            Now,
+            FormaPagoCatalog.Transferencia,
+            MonedaCatalog.Mxn,
+            116m,
+            "OP-1",
+            Now).Value!;
+        payment.AddDocument(scenario.Invoice, "F", 1, 116m, 116m, 0m, 100m);
+        payment.MarkComplementStamped("UUID-CP", "CP-1", "provider-cp", Now);
+
+        var canceller = new InvoiceCanceller(
+            scenario.Provider,
+            scenario.Repository,
+            new StubPaymentsRepository([payment]));
+
+        var outcome = await canceller.CancelAsync(scenario.Invoice, "02", null, Now);
+
+        Assert.Equal(CancellationOutcomeStatus.NotSent, outcome.Status);
+        Assert.Contains("complemento de pago vigente", outcome.Message);
+        Assert.Empty(scenario.Provider.Cancellations);
+    }
+
     private sealed class Scenario
     {
         public Scenario()
         {
             var draft = DraftInvoice.Create(IssuedAt);
-            draft.SetCliente(7, "G03");
+            draft.SetCliente(0, "G03");
+            draft.SetMetodoPago(MetodoPagoCatalog.Ppd);
             draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
             Invoice = IssuedInvoice.Create(
                 draft,
@@ -346,7 +382,7 @@ public class InvoiceCancellerTests
                     Email: "cliente@example.com")).Value!,
                 StampResult.Stamped("UUID-1", "F-1", "provider-1"),
                 IssuedAt).Value!;
-            Canceller = new InvoiceCanceller(Provider, Repository);
+            Canceller = new InvoiceCanceller(Provider, Repository, new NoPaymentsRepository());
         }
 
         public IssuedInvoice Invoice { get; }
@@ -388,6 +424,15 @@ public class InvoiceCancellerTests
 
         public Task<Result<StampResult?>> FindStampedAsync(
             StampLookupCriteria criteria,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<Result<StampFile>> DownloadXmlAsync(
@@ -448,5 +493,23 @@ public class InvoiceCancellerTests
             Saved = true;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class StubPaymentsRepository(IReadOnlyList<Payment> payments) : IPaymentRepository
+    {
+        public Task<IReadOnlyList<Payment>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(payments);
+
+        public Task<Payment?> GetAsync(int id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(payments.FirstOrDefault(payment => payment.Id == id));
+
+        public Task<int> AddAsync(Payment payment, CancellationToken cancellationToken = default) =>
+            Task.FromResult(payment.Id);
+
+        public Task SaveAsync(Payment payment, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task DeleteAsync(int id, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

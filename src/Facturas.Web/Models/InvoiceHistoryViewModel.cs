@@ -20,6 +20,8 @@ public sealed class InvoiceHistoryViewModel
 
     public bool HasFilters => Filter.HasFilters;
 
+    public InvoiceHistoryDocumentFilter Type => Filter.Type;
+
     public string FromText => Filter.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
 
     public string ToText => Filter.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;

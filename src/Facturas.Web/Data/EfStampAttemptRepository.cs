@@ -33,6 +33,34 @@ public sealed class EfStampAttemptRepository(FacturasDbContext context) : IStamp
         return record is null ? null : ToDomain(record);
     }
 
+    public async Task<StampAttempt?> GetUnresolvedForPaymentAsync(
+        int paymentId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await context.StampAttempts
+            .AsNoTracking()
+            .Where(attempt =>
+                attempt.PaymentRecordId == paymentId &&
+                StampAttempt.UnresolvedStatuses.Contains(attempt.Status))
+            .OrderByDescending(attempt => attempt.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return record is null ? null : ToDomain(record);
+    }
+
+    public async Task<StampAttempt?> GetLatestForPaymentAsync(
+        int paymentId,
+        CancellationToken cancellationToken = default)
+    {
+        var record = await context.StampAttempts
+            .AsNoTracking()
+            .Where(attempt => attempt.PaymentRecordId == paymentId)
+            .OrderByDescending(attempt => attempt.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return record is null ? null : ToDomain(record);
+    }
+
     public async Task AddAsync(StampAttempt attempt, CancellationToken cancellationToken = default)
     {
         context.StampAttempts.Add(ToRecord(attempt));
@@ -73,11 +101,13 @@ public sealed class EfStampAttemptRepository(FacturasDbContext context) : IStamp
         record.Uuid,
         record.Folio,
         record.ProviderInvoiceId,
-        record.Message);
+        record.Message,
+        record.PaymentRecordId);
 
     private static StampAttemptRecord ToRecord(StampAttempt attempt) => new()
     {
         DraftInvoiceRecordId = attempt.DraftInvoiceId,
+        PaymentRecordId = attempt.PaymentId,
         IdempotencyKey = attempt.IdempotencyKey,
         RequestBody = attempt.RequestBody,
         CreatedAt = attempt.CreatedAt,

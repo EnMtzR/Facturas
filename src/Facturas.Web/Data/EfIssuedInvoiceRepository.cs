@@ -8,6 +8,7 @@ public sealed class EfIssuedInvoiceRepository(FacturasDbContext context) : IIssu
     public async Task<IReadOnlyList<IssuedInvoice>> ListAsync(CancellationToken cancellationToken = default) =>
         await context.IssuedInvoices
             .AsNoTracking()
+            .Include(invoice => invoice.Concepts)
             .OrderByDescending(invoice => invoice.IssuedAt)
             .ThenByDescending(invoice => invoice.Id)
             .ToListAsync(cancellationToken);

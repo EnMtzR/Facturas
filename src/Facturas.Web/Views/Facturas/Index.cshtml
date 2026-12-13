@@ -55,15 +55,15 @@
     <div class="card-header">Filtros</div>
     <div class="card-body">
         <form asp-action="Index" method="get" class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label" for="from">Desde</label>
                 <input id="from" name="from" type="date" class="form-control" value="@Model.FromText" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label" for="to">Hasta</label>
                 <input id="to" name="to" type="date" class="form-control" value="@Model.ToText" />
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label" for="clienteId">Cliente</label>
                 <select id="clienteId" name="clienteId" class="form-select">
                     <option value="">— Todos los Clientes —</option>
@@ -73,6 +73,14 @@
                             @cliente.Rfc — @cliente.LegalName
                         </option>
                     }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="tipo">Tipo</label>
+                <select id="tipo" name="tipo" class="form-select">
+                    <option value="@InvoiceHistoryDocumentFilter.All" selected="@(Model.Type == InvoiceHistoryDocumentFilter.All)">Todos</option>
+                    <option value="@InvoiceHistoryDocumentFilter.Invoices" selected="@(Model.Type == InvoiceHistoryDocumentFilter.Invoices)">Facturas</option>
+                    <option value="@InvoiceHistoryDocumentFilter.Complements" selected="@(Model.Type == InvoiceHistoryDocumentFilter.Complements)">Complementos</option>
                 </select>
             </div>
             <div class="col-md-2 d-flex gap-2">
@@ -90,8 +98,8 @@
 {
     <div class="alert alert-info" role="alert">
         @(Model.HasFilters
-            ? "No hay facturas que coincidan con los filtros."
-            : "Todavía no hay facturas emitidas.")
+            ? "No hay documentos que coincidan con los filtros."
+            : "Todavía no hay facturas emitidas ni pagos registrados.")
     </div>
 }
 else
@@ -100,6 +108,7 @@ else
         <thead>
             <tr>
                 <th>Fecha</th>
+                <th>Tipo</th>
                 <th>Folio</th>
                 <th>Cliente</th>
                 <th class="text-end">Total</th>
@@ -112,6 +121,7 @@ else
             {
                 <tr>
                     <td>@entry.Date.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@entry.TypeLabel</td>
                     <td>@(string.IsNullOrEmpty(entry.Folio) ? "—" : entry.Folio)</td>
                     <td>
                         @entry.ClienteName
@@ -125,7 +135,18 @@ else
                         <span class="badge @InvoiceStatusPresentation.HistoryBadgeClass(entry)">@entry.StatusLabel</span>
                     </td>
                     <td class="text-end">
-                        @if (entry.IsIssued)
+                        @if (entry.IsPaymentComplement)
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" asp-controller="Pagos" asp-action="Detail" asp-route-id="@entry.Id">Ver</a>
+                            @if (entry.CanDownload)
+                            {
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Pagos" asp-action="DownloadXml"
+                                   asp-route-id="@entry.Id" asp-route-complementId="@entry.ComplementId">XML</a>
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Pagos" asp-action="DownloadPdf"
+                                   asp-route-id="@entry.Id" asp-route-complementId="@entry.ComplementId">PDF</a>
+                            }
+                        }
+                        else if (entry.IsIssued)
                         {
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Issued" asp-route-id="@entry.Id">Ver</a>
                             @if (entry.CanDownload)
@@ -150,7 +171,7 @@ else
         </tbody>
     </table>
 
-    @if (Model.Entries.Any(entry => entry.CanCancel))
+    @if (Model.Entries.Any(entry => entry.CanCancel && !entry.IsPaymentComplement))
     {
         <partial name="_CancelDialog" model="cancelDialog" />
     }

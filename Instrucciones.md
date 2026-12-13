@@ -99,8 +99,9 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
 | Usuarios, roles o auditoría | Un solo usuario, sin login. Todos los movimientos son "del sistema". |
 | Reintentar un timbrado a ciegas | Solo se reintenta con la misma llave de idempotencia y el mismo cuerpo; nunca se abre una llave nueva para una factura que pudo haberse timbrado. |
-| Notas de crédito, complemento de pago, nómina, retenciones, IEPS, monedas distintas de MXN, USD y EUR | Fuera de alcance. |
+| Notas de crédito, nómina, retenciones, IEPS, monedas distintas de MXN, USD y EUR | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
+| Pagos con moneda distinta de la de las Facturas, excedentes, anticipos o sustitución de Facturas | Fuera de alcance. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |
 
 ## Cancelar una factura
@@ -121,6 +122,20 @@ La aplicación envía la solicitud con el identificador de la Factura en Fiscala
 El estado final **no** se asume: se consulta al SAT al abrir el detalle o con **Consultar estado**. Solo esa consulta puede dejar la Factura **Cancelada**. El detalle muestra el motivo, la fecha de la solicitud, el mensaje del proveedor, la cancelabilidad y el acuse, que queda guardado para descargarlo. Una Factura cancelada sigue en el Historial con su XML y su PDF, pero ya no se puede cancelar ni enviar por correo.
 
 Cuando el estado queda en trámite, vuelve a abrir el detalle más tarde o pulsa **Consultar estado**. No es necesario repetir la cancelación: la solicitud ya está en el SAT.
+
+## Registrar un pago y emitir su complemento
+
+Cuando cobras una Factura `PPD`, entra a **Pagos** y pulsa **Registrar pago**. También puedes abrirlo desde el detalle de la Factura con **Registrar pago**, que ya trae el Cliente, la moneda y esa Factura.
+
+1. Elige el Cliente y la moneda. Solo aparecen sus Facturas `PPD` vigentes, con saldo insoluto y en esa moneda.
+2. Captura la fecha, la forma de pago real (nunca `99`), el total de la transferencia y el número de operación.
+3. Marca las Facturas que cubre la transferencia. El importe pagado, la parcialidad, el saldo anterior, el saldo insoluto y la base de IVA vienen calculados; puedes ajustarlos.
+4. La suma de los importes pagados debe igualar el total. Si no coincide, el Pago se guarda pero no se puede emitir; el mensaje dice cuánto falta.
+5. Pulsa **Guardar y emitir complemento**. El Pago queda *Con complemento* y el complemento aparece en el Historial etiquetado **Complemento de pago**.
+
+Un Pago sin complemento se puede editar o eliminar. Con complemento vigente, no: primero cancela el complemento. Al cancelarlo, el saldo insoluto vuelve a las Facturas y el Pago queda *Complemento cancelado* para reemitirlo. Una Factura con Pagos registrados no se puede cancelar; el mensaje dice qué Pagos faltan por resolver.
+
+El complemento se envía a Fiscalapi con el Receptor tomado de los datos vigentes del Cliente, uso `CP01`, moneda `XXX` y un documento relacionado por Factura. El envío y la verificación usan el mismo Intento de timbrado que una Factura.
 
 ## Cuando el timbrado queda en duda
 

@@ -17,6 +17,14 @@ public interface IStampAttemptRepository
     /// </summary>
     Task<StampAttempt?> GetLatestAsync(int draftInvoiceId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Devuelve el Intento de timbrado que aún no se resolvió para un Pago, si existe.
+    /// </summary>
+    Task<StampAttempt?> GetUnresolvedForPaymentAsync(int paymentId, CancellationToken cancellationToken = default);
+
+    /// <summary>Devuelve el último Intento de timbrado del Pago, resuelto o no.</summary>
+    Task<StampAttempt?> GetLatestForPaymentAsync(int paymentId, CancellationToken cancellationToken = default);
+
     Task AddAsync(StampAttempt attempt, CancellationToken cancellationToken = default);
 
     Task SaveAsync(StampAttempt attempt, CancellationToken cancellationToken = default);

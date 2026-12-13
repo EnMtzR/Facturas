@@ -6,7 +6,7 @@ namespace Facturas.Domain.Facturacion;
 /// <summary>
 /// La Factura ya timbrada: guarda el UUID, el folio y una copia de los importes al momento del Timbrado.
 /// </summary>
-public sealed class IssuedInvoice
+public sealed class IssuedInvoice : ICancellableCfdi
 {
     private readonly List<IssuedConcept> _concepts = [];
 
@@ -103,6 +103,29 @@ public sealed class IssuedInvoice
     public string? EmailFailureReason { get; private set; }
 
     public DateTime? EmailSentAt { get; private set; }
+
+    /// <summary>Tasa de IVA única de la Factura, o nula cuando no lleva impuestos o mezcla tasas.</summary>
+    public decimal? TaxRate
+    {
+        get
+        {
+            var rates = _concepts
+                .Where(concept => concept.TaxRate > 0m)
+                .Select(concept => concept.TaxRate)
+                .Distinct()
+                .ToList();
+
+            return rates.Count == 1 ? rates[0] : null;
+        }
+    }
+
+    public bool HasTaxes => Taxes > 0m;
+
+    /// <summary>
+    /// La Factura mezcla tasas de IVA distintas; el complemento de pago todavía no sabe
+    /// desglosarlas y no se puede emitir.
+    /// </summary>
+    public bool HasMixedTaxRates => HasTaxes && TaxRate is null;
 
     /// <summary>La Factura acepta una nueva solicitud de cancelación.</summary>
     public bool CanBeCancelled =>

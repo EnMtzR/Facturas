@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Timbrado;
 
@@ -141,6 +142,50 @@ public class InvoiceHistoryTests
         var entry = InvoiceHistoryEntry.FromIssued(behavior);
 
         Assert.Equal(behavior.Moneda, entry.Moneda);
+    }
+
+    [Fact]
+    public void A_payment_complement_is_a_typed_entry_and_the_filter_separates_it_from_invoices()
+    {
+        var cliente = ValidCliente();
+        var draft = DraftInvoice.Create(IssuedAt);
+        draft.SetCliente(cliente.Id, cliente.UsoCfdi);
+        draft.SetMetodoPago(MetodoPagoCatalog.Ppd);
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        var invoice = IssuedInvoice.Create(
+            draft,
+            cliente,
+            StampResult.Stamped("UUID-FACTURA", "F-1", "provider-f1"),
+            IssuedAt).Value!;
+
+        var payment = Payment.Create(
+            cliente,
+            IssuedAt,
+            FormaPagoCatalog.Transferencia,
+            MonedaCatalog.Mxn,
+            116m,
+            "OP-1",
+            IssuedAt).Value!;
+        payment.AddDocument(invoice, "F", 1, 116m, 116m, 0m, 100m);
+        payment.MarkComplementStamped("UUID-COMPLEMENTO", "CP-1", "provider-cp1", IssuedAt);
+
+        var entries = InvoiceHistoryEntry.FromPayment(payment);
+
+        var entry = Assert.Single(entries);
+        Assert.Equal(InvoiceHistoryDocumentType.PaymentComplement, entry.DocumentType);
+        Assert.Equal("Complemento de pago", entry.TypeLabel);
+        Assert.Equal("Timbrada", entry.StatusLabel);
+        Assert.Equal(116m, entry.Total);
+        Assert.Equal("MXN", entry.Moneda);
+        Assert.Equal(payment.Id, entry.PaymentId);
+        Assert.True(entry.CanDownload);
+        Assert.True(entry.CanCancel);
+
+        Assert.DoesNotContain(
+            new InvoiceHistoryFilter(null, null, null, InvoiceHistoryDocumentFilter.Invoices).Apply(entries),
+            candidate => candidate.IsPaymentComplement);
+        Assert.Single(
+            new InvoiceHistoryFilter(null, null, null, InvoiceHistoryDocumentFilter.Complements).Apply(entries));
     }
 
     private static IssuedInvoice IssuedInvoiceWithOrigin()

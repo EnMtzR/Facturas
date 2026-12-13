@@ -132,7 +132,7 @@ public class InvoiceEmailSenderTests
                 StampResult.Stamped("UUID-1", "F-1", providerInvoiceId),
                 Now).Value!;
 
-            Sender = new InvoiceEmailSender(Provider, Repository);
+            Sender = new InvoiceEmailSender(Provider, Repository, new NoPaymentsRepository());
         }
 
         public Cliente Cliente { get; }
@@ -165,6 +165,15 @@ public class InvoiceEmailSenderTests
 
         public Task<Result<StampResult?>> FindStampedAsync(
             StampLookupCriteria criteria,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<StampResult> StampPaymentAsync(
+            PaymentStampRequest request,
+            Guid idempotencyKey,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<StampResult?>> FindStampedPaymentAsync(
+            PaymentLookupCriteria criteria,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<Result<StampFile>> DownloadXmlAsync(

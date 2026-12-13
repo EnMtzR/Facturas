@@ -148,6 +148,126 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
     }
 
+    public async Task<StampResult> StampPaymentAsync(
+        PaymentStampRequest request,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return StampResult.Rejected(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.CreateAsync(ToPaymentInvoice(request), idempotencyKey.ToString());
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (response.Succeeded)
+            {
+                var invoice = response.Data;
+                if (invoice is not null &&
+                    !string.IsNullOrWhiteSpace(invoice.Uuid) &&
+                    !string.IsNullOrWhiteSpace(invoice.Number))
+                {
+                    return StampResult.Stamped(
+                        invoice.Uuid,
+                        invoice.Number,
+                        string.IsNullOrWhiteSpace(invoice.Id) ? null : invoice.Id);
+                }
+
+                return StampResult.Uncertain(
+                    "Fiscalapi respondió que el complemento de pago se timbró, pero no devolvió UUID y folio. " +
+                    "No vuelvas a timbrar hasta verificar el resultado con el Proveedor de timbrado.");
+            }
+
+            return IsUncertain(response.HttpStatusCode)
+                ? StampResult.Uncertain(PaymentUncertainMessage)
+                : StampResult.Rejected(DescribeFailure(
+                    response,
+                    PaymentFallbackMessage,
+                    StampNotFoundMessage));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return StampResult.Uncertain(
+                "No se recibió respuesta del Proveedor de timbrado: el complemento de pago pudo haberse timbrado. " +
+                "No vuelvas a timbrar hasta verificar el resultado.");
+        }
+    }
+
+    /// <summary>
+    /// Busca el Complemento de pago ya timbrado. Si la lista no trae el detalle del complemento,
+    /// solo resuelve cuando hay un único CFDI tipo P del Receptor en el rango de fechas.
+    /// </summary>
+    public async Task<Result<StampResult?>> FindStampedPaymentAsync(
+        PaymentLookupCriteria criteria,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return Failure<StampResult?>(configurationError);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.GetListAsync(new InvoiceListFilters
+            {
+                IssuerTin = criteria.EmisorRfc,
+                RecipientTin = criteria.ReceptorRfc,
+                From = criteria.From,
+                To = criteria.To,
+                PageNumber = 1,
+                PageSize = 50,
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!response.Succeeded)
+            {
+                return Failure<StampResult?>(DescribeFailure(
+                    response,
+                    "No se pudo buscar el complemento de pago en el Proveedor de timbrado.",
+                    "Fiscalapi no encontró complementos de pago con esos datos."));
+            }
+
+            var candidates = (response.Data?.Items ?? [])
+                .Where(invoice => MatchesPayment(invoice, criteria))
+                .ToList();
+
+            if (candidates.Count > 1)
+            {
+                return Failure<StampResult?>(
+                    "Se encontraron varios complementos de pago con los mismos datos y no se puede saber cuál corresponde. " +
+                    "No emitas otro complemento: contacta a soporte de tu Proveedor de timbrado.");
+            }
+
+            var match = candidates.SingleOrDefault();
+            return Result<StampResult?>.Success(match is null
+                ? null
+                : StampResult.Stamped(
+                    match.Uuid!,
+                    match.Number!,
+                    string.IsNullOrWhiteSpace(match.Id) ? null : match.Id));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return Failure<StampResult?>(
+                "No se pudo buscar el complemento de pago: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
     public Task<Result<StampFile>> DownloadXmlAsync(
         string providerInvoiceId,
         CancellationToken cancellationToken = default) =>
@@ -363,6 +483,13 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private const string StampNotFoundMessage =
         "Fiscalapi no encontró los datos configurados. Revisa el identificador del emisor y la API key.";
 
+    private const string PaymentFallbackMessage =
+        "El Proveedor de timbrado rechazó el complemento de pago. El Pago se conserva para corregirlo.";
+
+    private const string PaymentUncertainMessage =
+        "El Proveedor de timbrado no confirmó el resultado: el complemento de pago pudo haberse timbrado. " +
+        "No vuelvas a timbrar hasta verificar el resultado.";
+
     private const string UncertainMessage =
         "El Proveedor de timbrado no confirmó el resultado: la factura pudo haberse timbrado. " +
         "No vuelvas a timbrar hasta verificar el resultado.";
@@ -421,6 +548,76 @@ public sealed class FiscalapiStampProvider : IStampProvider
                 : null,
         };
     }
+
+    /// <summary>
+    /// El Complemento de pago se envía como CFDI tipo P: moneda XXX, tipo de cambio y
+    /// equivalencia en 1, Receptor con CP01 y un documento relacionado por Factura. Fiscalapi
+    /// genera el Concepto que exige el SAT.
+    /// </summary>
+    private Invoice ToPaymentInvoice(PaymentStampRequest request) => new()
+    {
+        VersionCode = "4.0",
+        Series = request.EmisorSerie,
+        Date = request.IssuedAt,
+        CurrencyCode = "XXX",
+        ExchangeRate = 1m,
+        TypeCode = "P",
+        PaymentFormCode = null!,
+        PaymentMethodCode = null!,
+        ExportCode = "01",
+        ExpeditionZipCode = request.EmisorExpeditionPostalCode,
+        Issuer = new InvoiceIssuer { Id = _options.IssuerPersonId },
+        Recipient = new InvoiceRecipient
+        {
+            Tin = request.ReceptorRfc,
+            LegalName = request.ReceptorLegalName,
+            ZipCode = request.ReceptorPostalCode,
+            TaxRegimeCode = request.ReceptorRegimenFiscal,
+            CfdiUseCode = "CP01",
+        },
+        Complement = new Complement
+        {
+            Payment = new InvoicePayment
+            {
+                PaymentDate = request.PaymentDate,
+                PaymentFormCode = request.FormaPago,
+                CurrencyCode = request.CurrencyCode,
+                ExchangeRate = 1m,
+                Amount = request.Total,
+                OperationNumber = request.OperationNumber,
+                PaidInvoices = request.Documents.Select(ToPaidInvoice).ToList(),
+            },
+        },
+    };
+
+    private static PaidInvoice ToPaidInvoice(PaymentStampRequestDocument document) => new()
+    {
+        Uuid = document.InvoiceUuid,
+        Series = document.InvoiceSeries,
+        Number = document.InvoiceFolio,
+        CurrencyCode = document.CurrencyCode,
+        PartialityNumber = document.Partiality,
+        SubTotal = document.TaxBase,
+        PreviousBalance = document.PreviousBalance,
+        PaymentAmount = document.PaidAmount,
+        RemainingBalance = document.RemainingBalance,
+        TaxObjectCode = document.TaxObjectCode,
+        Equivalence = 1m,
+        ExchangeRate = 1m,
+        PaidInvoiceTaxes = document.TaxRate > 0m
+            ?
+            [
+                new PaidInvoiceTax
+                {
+                    Base = document.TaxBase,
+                    TaxCode = "002",
+                    TaxTypeCode = "Tasa",
+                    TaxRate = document.TaxRate,
+                    TaxFlagCode = "T",
+                },
+            ]
+            : [],
+    };
 
     private static Result<StampFile> ToFile(
         ApiResponse<FileResponse> response,
@@ -529,6 +726,56 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Un Complemento de pago válido exige Receptor, UUID, folio y, cuando la lista trae el
+    /// detalle, el importe del Pago y las mismas Facturas relacionadas.
+    /// </summary>
+    private static bool MatchesPayment(Invoice invoice, PaymentLookupCriteria criteria)
+    {
+        if (invoice.Recipient is null ||
+            !string.Equals(invoice.Recipient.Tin, criteria.ReceptorRfc, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (invoice.Issuer is not null &&
+            !string.Equals(invoice.Issuer.Tin, criteria.EmisorRfc, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(invoice.Uuid) || string.IsNullOrWhiteSpace(invoice.Number))
+        {
+            return false;
+        }
+
+        var isPayment = string.Equals(invoice.TypeCode, "P", StringComparison.OrdinalIgnoreCase) ||
+                        invoice.Complement?.Payment is not null ||
+                        invoice.Total == 0m;
+        if (!isPayment)
+        {
+            return false;
+        }
+
+        var payment = invoice.Complement?.Payment;
+        if (payment is null)
+        {
+            return true;
+        }
+
+        if (Math.Abs(payment.Amount - criteria.Total) >= 0.01m)
+        {
+            return false;
+        }
+
+        var paidUuids = (payment.PaidInvoices ?? [])
+            .Select(paid => paid.Uuid)
+            .Where(uuid => !string.IsNullOrWhiteSpace(uuid))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return paidUuids.Count == 0 ||
+               criteria.PaidInvoiceUuids.All(uuid => paidUuids.Contains(uuid));
     }
 
     private static bool IsUncertain(int statusCode) =>

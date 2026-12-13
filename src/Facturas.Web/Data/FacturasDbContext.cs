@@ -1,4 +1,5 @@
 using Facturas.Domain.Clientes;
+using Facturas.Domain.Cobranza;
 using Facturas.Domain.Configuracion;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
@@ -24,6 +25,12 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
     public DbSet<StampAttemptRecord> StampAttempts => Set<StampAttemptRecord>();
 
     public DbSet<IssuedInvoice> IssuedInvoices => Set<IssuedInvoice>();
+
+    public DbSet<PaymentRecord> Payments => Set<PaymentRecord>();
+
+    public DbSet<PaymentDocumentRecord> PaymentDocuments => Set<PaymentDocumentRecord>();
+
+    public DbSet<PaymentComplementRecord> PaymentComplements => Set<PaymentComplementRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -114,6 +121,10 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         attempt.HasIndex(a => a.DraftInvoiceRecordId)
             .IsUnique()
             .HasFilter($"\"Status\" IN ({unresolved})");
+        // El mismo control para el Complemento de pago de un Pago.
+        attempt.HasIndex(a => a.PaymentRecordId)
+            .IsUnique()
+            .HasFilter($"\"Status\" IN ({unresolved})");
         attempt.Property(a => a.CreatedAt).IsRequired();
         attempt.Property(a => a.RequestBody).IsRequired();
         attempt.Property(a => a.Status).IsRequired();
@@ -124,6 +135,10 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         attempt.HasOne<DraftInvoiceRecord>()
             .WithMany()
             .HasForeignKey(a => a.DraftInvoiceRecordId)
+            .OnDelete(DeleteBehavior.SetNull);
+        attempt.HasOne<PaymentRecord>()
+            .WithMany()
+            .HasForeignKey(a => a.PaymentRecordId)
             .OnDelete(DeleteBehavior.SetNull);
 
         var issued = modelBuilder.Entity<IssuedInvoice>();
@@ -192,5 +207,65 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issuedConcept.Property(concept => concept.TaxRate).HasPrecision(5, 4);
         issuedConcept.Property(concept => concept.Amount).HasPrecision(18, 2);
         issuedConcept.Property(concept => concept.Tax).HasPrecision(18, 2);
+
+        var payment = modelBuilder.Entity<PaymentRecord>();
+        payment.ToTable("Pagos");
+        payment.HasKey(entity => entity.Id);
+        payment.HasIndex(entity => entity.PaymentDate);
+        payment.HasIndex(entity => entity.ClienteId);
+        payment.Property(entity => entity.ClienteRfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
+        payment.Property(entity => entity.ClienteLegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();
+        payment.Property(entity => entity.PaymentDate).IsRequired();
+        payment.Property(entity => entity.FormaPago).HasMaxLength(3).IsRequired();
+        payment.Property(entity => entity.Moneda).HasMaxLength(3).IsRequired();
+        payment.Property(entity => entity.Total).HasPrecision(18, 6);
+        payment.Property(entity => entity.OperationNumber)
+            .HasMaxLength(Payment.MaxOperationNumberLength)
+            .IsRequired();
+        payment.Property(entity => entity.IsStampUncertain).IsRequired();
+        payment.Property(entity => entity.CreatedAt).IsRequired();
+        payment.HasMany(entity => entity.Documents)
+            .WithOne()
+            .HasForeignKey(document => document.PaymentRecordId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        payment.HasMany(entity => entity.Complements)
+            .WithOne()
+            .HasForeignKey(complement => complement.PaymentRecordId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var paymentDocument = modelBuilder.Entity<PaymentDocumentRecord>();
+        paymentDocument.ToTable("DocumentosPago");
+        paymentDocument.HasKey(document => document.Id);
+        paymentDocument.HasIndex(document => document.IssuedInvoiceId);
+        paymentDocument.Property(document => document.InvoiceUuid).HasMaxLength(36).IsRequired();
+        paymentDocument.Property(document => document.InvoiceFolio).HasMaxLength(40).IsRequired();
+        paymentDocument.Property(document => document.InvoiceSeries).HasMaxLength(Emisor.MaxSerieLength).IsRequired();
+        paymentDocument.Property(document => document.InvoiceCurrency).HasMaxLength(3).IsRequired();
+        paymentDocument.Property(document => document.Position).IsRequired();
+        paymentDocument.Property(document => document.Partiality).IsRequired();
+        paymentDocument.Property(document => document.PreviousBalance).HasPrecision(18, 6);
+        paymentDocument.Property(document => document.PaidAmount).HasPrecision(18, 6);
+        paymentDocument.Property(document => document.RemainingBalance).HasPrecision(18, 6);
+        paymentDocument.Property(document => document.TaxBase).HasPrecision(18, 6);
+        paymentDocument.Property(document => document.TaxRate).HasPrecision(18, 6);
+
+        var complement = modelBuilder.Entity<PaymentComplementRecord>();
+        complement.ToTable("ComplementosPago");
+        complement.HasKey(entity => entity.Id);
+        complement.HasIndex(entity => entity.Uuid).IsUnique();
+        complement.Property(entity => entity.Uuid).HasMaxLength(36).IsRequired();
+        complement.Property(entity => entity.Folio).HasMaxLength(40).IsRequired();
+        complement.Property(entity => entity.ProviderInvoiceId).HasMaxLength(64).IsRequired();
+        complement.Property(entity => entity.StampedAt).IsRequired();
+        complement.Property(entity => entity.Status).IsRequired();
+        complement.Property(entity => entity.CancellationReason).HasMaxLength(2);
+        complement.Property(entity => entity.ReplacementUuid).HasMaxLength(36);
+        complement.Property(entity => entity.CancellationMessage).HasMaxLength(2000);
+        complement.Property(entity => entity.CancelableStatus).HasMaxLength(40);
+        complement.Property(entity => entity.EmailStatus).IsRequired();
+        complement.Property(entity => entity.EmailRecipient).HasMaxLength(Cliente.MaxEmailLength);
+        complement.Property(entity => entity.EmailFailureReason).HasMaxLength(2000);
     }
 }
