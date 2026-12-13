@@ -234,7 +234,7 @@ public sealed class IssuedInvoice
             case SatInvoiceStatus.Cancelled:
                 Status = InvoiceStatus.Cancelled;
                 CancellationMessage = FirstFilled(
-                    snapshot.CancellationStatus,
+                    snapshot.CancellationStatusText,
                     snapshot.Message,
                     CancellationMessages.Cancelled);
                 break;
@@ -242,25 +242,56 @@ public sealed class IssuedInvoice
             case SatInvoiceStatus.Cancelling:
                 Status = InvoiceStatus.CancellationInProgress;
                 CancellationMessage = FirstFilled(
-                    snapshot.CancellationStatus,
+                    snapshot.CancellationStatusText,
                     snapshot.Message,
                     CancellationMessages.InProgress);
                 break;
 
             case SatInvoiceStatus.Vigente:
-                if (IsRejection(snapshot.CancellationStatus))
+                switch (snapshot.CancellationState)
                 {
-                    Status = InvoiceStatus.CancellationRejected;
-                    CancellationMessage = snapshot.CancellationStatus;
-                }
-                else if (IsInProcess(snapshot.CancellationStatus))
-                {
-                    Status = InvoiceStatus.CancellationInProgress;
-                    CancellationMessage = snapshot.CancellationStatus;
-                }
-                else if (Status == InvoiceStatus.Vigente)
-                {
-                    CancellationMessage = snapshot.Message;
+                    case SatCancellationStatus.Rejected:
+                    case SatCancellationStatus.Expired:
+                        if (Status != InvoiceStatus.CancellationRejected ||
+                            string.IsNullOrWhiteSpace(CancellationMessage))
+                        {
+                            CancellationMessage = FirstFilled(
+                                snapshot.CancellationStatusText,
+                                snapshot.Message,
+                                CancellationMessages.Rejected);
+                        }
+
+                        Status = InvoiceStatus.CancellationRejected;
+                        break;
+
+                    case SatCancellationStatus.InProcess:
+                        Status = InvoiceStatus.CancellationInProgress;
+                        CancellationMessage = FirstFilled(
+                            snapshot.CancellationStatusText,
+                            snapshot.Message,
+                            CancellationMessages.InProgress);
+                        break;
+
+                    case SatCancellationStatus.None:
+                        if (Status == InvoiceStatus.CancellationInProgress)
+                        {
+                            Status = InvoiceStatus.Vigente;
+                            CancellationMessage = CancellationMessages.NotRequested;
+                        }
+                        else if (Status == InvoiceStatus.Vigente)
+                        {
+                            CancellationMessage = snapshot.Message;
+                        }
+
+                        break;
+
+                    case SatCancellationStatus.Unknown:
+                        if (Status == InvoiceStatus.Vigente)
+                        {
+                            CancellationMessage = snapshot.Message;
+                        }
+
+                        break;
                 }
 
                 break;
@@ -280,14 +311,6 @@ public sealed class IssuedInvoice
         CancellationAcknowledgement = acknowledgementBase64;
         CancellationMessage = message;
     }
-
-    private static bool IsRejection(string? cancellationStatus) =>
-        cancellationStatus is not null &&
-        (cancellationStatus.Contains("rechazada", StringComparison.OrdinalIgnoreCase) ||
-         cancellationStatus.Contains("vencido", StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsInProcess(string? cancellationStatus) =>
-        cancellationStatus?.Contains("proceso", StringComparison.OrdinalIgnoreCase) == true;
 
     private static string FirstFilled(string? first, string? second, string fallback) =>
         !string.IsNullOrWhiteSpace(first) ? first

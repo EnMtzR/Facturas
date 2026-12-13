@@ -86,9 +86,7 @@ public sealed class InvoiceCanceller(
 
         var result = await GuardAsync(
             () => stampProvider.CancelAsync(invoice.ProviderInvoiceId, reason, replacement, cancellationToken),
-            () => CancellationProviderResult.Failed(
-                "No se pudo confirmar la cancelación: no hubo respuesta del Proveedor de timbrado. " +
-                "Consulta el estado de la Factura antes de volver a intentar."),
+            () => CancellationProviderResult.Failed(CancellationMessages.CancellationTransportFailure),
             cancellationToken);
 
         switch (result.Status)
@@ -125,7 +123,7 @@ public sealed class InvoiceCanceller(
     {
         if (invoice.IsCancelled)
         {
-            return new StatusRefreshOutcome(false, CancellationMessages.CancelledFacturaCannotBeQueried);
+            return new StatusRefreshOutcome(false, CancellationMessages.AlreadyCancelled);
         }
 
         if (!stampProvider.Capabilities.CanQueryStatus)
@@ -141,7 +139,7 @@ public sealed class InvoiceCanceller(
         var result = await GuardAsync(
             () => stampProvider.GetStatusAsync(invoice.ProviderInvoiceId, cancellationToken),
             () => Result<InvoiceStatusSnapshot>.Failure(
-                [new("Cancelación", "No se pudo consultar el estado: no hubo respuesta del Proveedor de timbrado.")]),
+                [new("Cancelación", CancellationMessages.StatusTransportFailure)]),
             cancellationToken);
 
         if (!result.IsSuccess || result.Value is null)

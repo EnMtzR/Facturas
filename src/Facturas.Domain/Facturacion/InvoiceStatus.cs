@@ -32,6 +32,15 @@ public static class InvoiceStatusCatalog
         _ => "Vigente",
     };
 
+    /// <summary>Etiqueta corta que usa el Historial.</summary>
+    public static string DescribeShort(InvoiceStatus status) => status switch
+    {
+        InvoiceStatus.CancellationInProgress => "En trámite",
+        InvoiceStatus.Cancelled => "Cancelada",
+        InvoiceStatus.CancellationRejected => "Rechazada",
+        _ => "Timbrada",
+    };
+
     /// <summary>
     /// Una Factura cancelada o con cancelación en trámite no ofrece la acción de cancelar.
     /// Una rechazada sí, porque el SAT permite reintentar.

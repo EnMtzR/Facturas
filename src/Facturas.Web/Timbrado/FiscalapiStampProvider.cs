@@ -1,4 +1,5 @@
 using Facturas.Domain;
+using Facturas.Domain.Facturacion;
 using Facturas.Domain.Timbrado;
 using Fiscalapi.Common;
 using Fiscalapi.Models;
@@ -218,8 +219,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
         if (string.IsNullOrWhiteSpace(providerInvoiceId))
         {
-            return CancellationProviderResult.Failed(
-                "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede cancelar.");
+            return CancellationProviderResult.Failed(CancellationMessages.MissingProviderInvoiceId);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -262,9 +262,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return CancellationProviderResult.Failed(
-                "No se pudo confirmar la cancelación: no hubo respuesta del Proveedor de timbrado. " +
-                "Consulta el estado de la Factura antes de volver a intentar.");
+            return CancellationProviderResult.Failed(CancellationMessages.CancellationTransportFailure);
         }
     }
 
@@ -279,8 +277,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
         if (string.IsNullOrWhiteSpace(providerInvoiceId))
         {
-            return Failure<InvoiceStatusSnapshot>(
-                "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede consultar su estado.");
+            return Failure<InvoiceStatusSnapshot>(CancellationMessages.MissingProviderInvoiceIdForStatus);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -316,6 +313,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
             return Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                 status,
+                ToSatCancellationStatus(data.CancellationStatus),
                 data.CancellationStatus,
                 data.CancelableStatus,
                 message));
@@ -326,8 +324,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
         catch (Exception exception) when (IsTransportFailure(exception))
         {
-            return Failure<InvoiceStatusSnapshot>(
-                "No se pudo consultar el estado: no hubo respuesta del Proveedor de timbrado.");
+            return Failure<InvoiceStatusSnapshot>(CancellationMessages.StatusTransportFailure);
         }
     }
 
@@ -335,7 +332,8 @@ public sealed class FiscalapiStampProvider : IStampProvider
         string providerInvoiceId,
         Func<string, Task<ApiResponse<FileResponse>>> download,
         StampFileFormat format,
-        CancellationToken cancellationToken)    {
+        CancellationToken cancellationToken)
+    {
         if (_options.ConfigurationError is string configurationError)
         {
             return Failure<StampFile>(configurationError);
@@ -538,6 +536,42 @@ public sealed class FiscalapiStampProvider : IStampProvider
 
     private static bool IsTransportFailure(Exception exception) =>
         exception is HttpRequestException or TaskCanceledException or TimeoutException;
+
+    private static SatCancellationStatus ToSatCancellationStatus(string? status)
+    {
+        var value = status?.Trim();
+        if (string.IsNullOrEmpty(value))
+        {
+            return SatCancellationStatus.None;
+        }
+
+        if (value.Contains("rechazada", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatCancellationStatus.Rejected;
+        }
+
+        if (value.Contains("vencido", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatCancellationStatus.Expired;
+        }
+
+        if (value.Contains("proceso", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatCancellationStatus.InProcess;
+        }
+
+        if (value.Contains("con aceptación", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatCancellationStatus.CancelledWithAcceptance;
+        }
+
+        if (value.Contains("sin aceptación", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatCancellationStatus.CancelledWithoutAcceptance;
+        }
+
+        return SatCancellationStatus.Unknown;
+    }
 
     private static SatInvoiceStatus ToSatStatus(string? status, string? statusCode)
     {

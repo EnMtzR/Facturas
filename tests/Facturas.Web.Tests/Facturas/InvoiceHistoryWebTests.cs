@@ -36,18 +36,18 @@ public class InvoiceHistoryWebTests
         await using var factory = new FacturasWebFactory();
         using var client = factory.CreateClient();
         var (cliente, _) = await SeedEmisorAndClienteAsync(factory);
-        await SeedIssuedAsync(factory, cliente, "F-FIRST", new DateTime(2026, 11, 30, 18, 0, 0));
+        var first = await SeedIssuedAsync(factory, cliente, "F-FIRST", new DateTime(2026, 11, 30, 18, 0, 0));
         await SeedIssuedAsync(factory, cliente, "F-INSIDE", new DateTime(2026, 12, 1, 8, 30, 0));
         await SeedIssuedAsync(factory, cliente, "F-LAST", new DateTime(2026, 12, 7, 23, 59, 0));
-        await SeedIssuedAsync(factory, cliente, "F-AFTER", new DateTime(2026, 12, 8, 0, 0, 0));
+        var after = await SeedIssuedAsync(factory, cliente, "F-AFTER", new DateTime(2026, 12, 8, 0, 0, 0));
 
         var html = await HtmlTest.ReadHtmlAsync(
             await client.GetAsync("/Facturas?from=2026-12-01&to=2026-12-07"));
 
         Assert.Contains("F-INSIDE", html);
         Assert.Contains("F-LAST", html);
-        Assert.DoesNotContain("F-FIRST", html);
-        Assert.DoesNotContain("F-AFTER", html);
+        Assert.DoesNotContain($"/Facturas/Issued/{first.Id}", html);
+        Assert.DoesNotContain($"/Facturas/Issued/{after.Id}", html);
         Assert.DoesNotContain("Todavía no hay facturas emitidas.", html);
     }
 
@@ -58,13 +58,13 @@ public class InvoiceHistoryWebTests
         using var client = factory.CreateClient();
         var (cliente, otro) = await SeedEmisorAndClienteAsync(factory);
         await SeedIssuedAsync(factory, cliente, "F-MIO", DateTime.Now);
-        await SeedIssuedAsync(factory, otro, "F-AJENO", DateTime.Now);
+        var ajeno = await SeedIssuedAsync(factory, otro, "F-AJENO", DateTime.Now);
 
         var html = await HtmlTest.ReadHtmlAsync(
             await client.GetAsync($"/Facturas?clienteId={cliente.Id}"));
 
         Assert.Contains("F-MIO", html);
-        Assert.DoesNotContain("F-AJENO", html);
+        Assert.DoesNotContain($"/Facturas/Issued/{ajeno.Id}", html);
     }
 
     [Fact]

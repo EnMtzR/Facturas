@@ -32,6 +32,38 @@
 
     // El UUID de sustitución solo aplica al motivo 01 y se puede elegir del Historial o
     // escribir a mano. Un único diálogo sirve al detalle y al Historial.
+    function selectedCancellationReason(reason) {
+        return reason && reason.selectedIndex >= 0
+            ? reason.options[reason.selectedIndex]
+            : null;
+    }
+
+    function requiresCancellationReplacement(reason) {
+        var option = selectedCancellationReason(reason);
+        return option ? option.getAttribute("data-requires-replacement") === "true" : false;
+    }
+
+    function updateCancellationWarning() {
+        var reason = document.getElementById("cancelReason");
+        var input = document.getElementById("cancelReplacementUuid");
+        var warning = document.getElementById("cancelReplacementWarning");
+        if (!reason || !input || !warning) {
+            return;
+        }
+
+        var value = (input.value || "").trim().toUpperCase();
+        if (!requiresCancellationReplacement(reason) || !value) {
+            warning.classList.add("d-none");
+            return;
+        }
+
+        var options = document.querySelectorAll("#cancelReplacementOptions option");
+        var found = Array.prototype.some.call(options, function (option) {
+            return (option.value || "").trim().toUpperCase() === value;
+        });
+        warning.classList.toggle("d-none", found);
+    }
+
     function syncCancellationDialog() {
         var reason = document.getElementById("cancelReason");
         var group = document.getElementById("cancelReplacementGroup");
@@ -40,12 +72,13 @@
             return;
         }
 
-        var requiresReplacement = reason.value === "01";
+        var requiresReplacement = requiresCancellationReplacement(reason);
         group.hidden = !requiresReplacement;
         input.required = requiresReplacement;
         if (!requiresReplacement) {
             input.value = "";
         }
+        updateCancellationWarning();
     }
 
     document.addEventListener("DOMContentLoaded", function () {
@@ -55,8 +88,13 @@
         }
 
         var reason = document.getElementById("cancelReason");
+        var replacement = document.getElementById("cancelReplacementUuid");
         if (reason) {
             reason.addEventListener("change", syncCancellationDialog);
+        }
+        if (replacement) {
+            replacement.addEventListener("input", updateCancellationWarning);
+            replacement.addEventListener("blur", updateCancellationWarning);
         }
         syncCancellationDialog();
 
@@ -79,9 +117,8 @@
             }
 
             if (reason) {
-                reason.value = "02";
+                reason.value = reason.getAttribute("data-default-reason") || reason.value;
             }
-            var replacement = document.getElementById("cancelReplacementUuid");
             if (replacement) {
                 replacement.value = "";
             }

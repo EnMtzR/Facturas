@@ -25,10 +25,12 @@
 
                     <div class="mb-3">
                         <label class="form-label" for="cancelReason">Motivo de la cancelación</label>
-                        <select class="form-select" id="cancelReason" name="reason" required>
+                        <select class="form-select" id="cancelReason" name="reason" required
+                                data-default-reason="@CancellationReasonCatalog.ComprobanteConErroresSinSustitucion">
                             @foreach (var reason in Model.Reasons)
                             {
-                                <option value="@reason.Code" selected="@(reason.Code == selectedReason)">
+                                <option value="@reason.Code" selected="@(reason.Code == selectedReason)"
+                                        data-requires-replacement="@CancellationReasonCatalog.RequiresReplacementUuid(reason.Code).ToString().ToLowerInvariant()">
                                     @reason.Code — @reason.Description
                                 </option>
                             }
@@ -53,6 +55,10 @@
                         <div class="form-text">
                             Si la sustituta no está en el Historial, escribe su UUID a mano: solo se avisa,
                             no se bloquea la cancelación.
+                        </div>
+                        <div class="alert alert-warning d-none mt-2 mb-0" id="cancelReplacementWarning" role="alert">
+                            El UUID no está en el Historial. La cancelación se enviará igualmente;
+                            verifica que la Factura sustituta exista en el SAT.
                         </div>
                     </div>
 

@@ -1,5 +1,6 @@
 using System.Text;
 using Facturas.Domain;
+using Facturas.Domain.Facturacion;
 using Facturas.Domain.Timbrado;
 
 namespace Facturas.Web.Timbrado;
@@ -183,6 +184,7 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
                 {
                     return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                         SatInvoiceStatus.Cancelled,
+                        SatCancellationStatus.CancelledWithoutAcceptance,
                         "Cancelado sin aceptación",
                         "No cancelable")));
                 }
@@ -191,20 +193,24 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
                 {
                     return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                         SatInvoiceStatus.Cancelling,
+                        SatCancellationStatus.InProcess,
                         "En proceso",
                         "Cancelable con aceptación")));
                 }
 
                 return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                     SatInvoiceStatus.Vigente,
+                    SatCancellationStatus.Rejected,
                     "Solicitud rechazada",
-                    cancellation.ReasonCode == "01" ? "Cancelable con aceptación" : "Cancelable sin aceptación")));
+                    CancellationReasonCatalog.RequiresReplacementUuid(cancellation.ReasonCode)
+                        ? "Cancelable con aceptación"
+                        : "Cancelable sin aceptación")));
             }
 
             return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                 SatInvoiceStatus.Vigente,
-                null,
-                "Cancelable sin aceptación")));
+                SatCancellationStatus.None,
+                CancelableStatus: "Cancelable sin aceptación")));
         }
     }
 

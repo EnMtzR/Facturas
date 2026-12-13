@@ -27,6 +27,27 @@ public class InvoiceEmailSenderTests
     }
 
     [Fact]
+    public async Task A_cancelled_invoice_is_not_sent_and_the_message_says_why()
+    {
+        var scenario = new Scenario();
+        scenario.Provider.CanSendEmail = true;
+        scenario.Invoice.ApplyStatus(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Cancelled,
+                SatCancellationStatus.CancelledWithAcceptance,
+                "Cancelado con aceptación",
+                "No cancelable"),
+            Now);
+
+        var outcome = await scenario.SendAsync();
+
+        Assert.False(outcome.Sent);
+        Assert.Equal(EmailMessages.Cancelled, outcome.Message);
+        Assert.Empty(scenario.Provider.Sent);
+        Assert.False(scenario.Repository.Saved);
+    }
+
+    [Fact]
     public async Task A_client_without_email_cannot_be_sent_and_the_message_says_what_is_missing()
     {
         var scenario = new Scenario(email: string.Empty);

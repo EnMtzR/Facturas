@@ -49,19 +49,12 @@ public class FacturasController(
         }
 
         var filter = new InvoiceHistoryFilter(from, to, clienteId);
-        var visibleEntries = filter.Apply(entries);
-        var visibleIssuedIds = visibleEntries
-            .Where(entry => entry.IsIssued)
-            .Select(entry => entry.Id)
-            .ToHashSet();
         return View(new InvoiceHistoryViewModel
         {
-            Entries = visibleEntries,
+            Entries = filter.Apply(entries),
             Clientes = clientes,
             Filter = filter,
-            CancellationCandidates = issued
-                .Where(invoice => visibleIssuedIds.Contains(invoice.Id) && !invoice.IsCancelled)
-                .ToList(),
+            CancellationCandidates = CancellationCandidates(issued),
         });
     }
 
@@ -672,7 +665,11 @@ public class FacturasController(
         if (stampProvider.Capabilities.CanQueryStatus && !invoice.IsCancelled &&
             !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
         {
-            await invoiceCanceller.RefreshStatusAsync(invoice, DateTime.Now, cancellationToken);
+            var refresh = await invoiceCanceller.RefreshStatusAsync(invoice, DateTime.Now, cancellationToken);
+            if (!refresh.Succeeded)
+            {
+                TempData["Warning"] = refresh.Message;
+            }
         }
 
         var cliente = await clienteRepository.GetAsync(invoice.ClienteId, cancellationToken);
@@ -683,9 +680,7 @@ public class FacturasController(
             Cliente = cliente,
             ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
             ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
-            CancellationCandidates = issued
-                .Where(candidate => candidate.Id != invoice.Id && !candidate.IsCancelled)
-                .ToList(),
+            CancellationCandidates = CancellationCandidates(issued, invoice.Id),
         });
     }
 
@@ -742,12 +737,22 @@ public class FacturasController(
             return NotFound();
         }
 
+        var replacementWarning = await MissingReplacementWarningAsync(
+            reason,
+            replacementUuid,
+            cancellationToken);
+
         var outcome = await invoiceCanceller.CancelAsync(
             invoice,
             reason,
             replacementUuid,
             DateTime.Now,
             cancellationToken);
+
+        if (replacementWarning is not null)
+        {
+            TempData["Warning"] = replacementWarning;
+        }
 
         if (outcome.Requested)
         {
@@ -761,6 +766,30 @@ public class FacturasController(
         return string.Equals(returnTo, "history", StringComparison.Ordinal)
             ? RedirectToAction(nameof(Index))
             : RedirectToAction(nameof(Issued), new { id });
+    }
+
+    /// <summary>
+    /// Con el motivo 01 la sustituta puede no estar en el Historial: se avisa, no se bloquea.
+    /// </summary>
+    private async Task<string?> MissingReplacementWarningAsync(
+        string? reason,
+        string? replacementUuid,
+        CancellationToken cancellationToken)
+    {
+        if (!CancellationReasonCatalog.RequiresReplacementUuid(reason) ||
+            !Guid.TryParse(replacementUuid?.Trim(), out var replacement))
+        {
+            return null;
+        }
+
+        var issued = await issuedInvoiceRepository.ListAsync(cancellationToken);
+        if (issued.Any(invoice => Guid.TryParse(invoice.Uuid, out var uuid) && uuid == replacement))
+        {
+            return null;
+        }
+
+        return $"El UUID de sustitución {replacement.ToString().ToUpperInvariant()} no está en el Historial. " +
+               "La cancelación se envió igualmente; verifica que la Factura sustituta exista en el SAT.";
     }
 
     /// <summary>
@@ -806,7 +835,7 @@ public class FacturasController(
 
         if (!invoice.HasCancellationAcknowledgement)
         {
-            TempData["Error"] = "Esta Factura no tiene un acuse de cancelación guardado.";
+            TempData["Error"] = CancellationMessages.MissingAcknowledgement;
             return RedirectToAction(nameof(Issued), new { id });
         }
 
@@ -817,7 +846,7 @@ public class FacturasController(
         }
         catch (FormatException)
         {
-            TempData["Error"] = "El acuse de cancelación guardado no se pudo leer.";
+            TempData["Error"] = CancellationMessages.UnreadableAcknowledgement;
             return RedirectToAction(nameof(Issued), new { id });
         }
 
@@ -913,6 +942,17 @@ public class FacturasController(
 
     private static string FormatFactor(decimal? factor) =>
         factor?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    /// <summary>
+    /// Facturas que se pueden elegir como sustituta con el motivo 01. Se excluye la que se está
+    /// cancelando y las que ya están canceladas.
+    /// </summary>
+    private static IReadOnlyList<IssuedInvoice> CancellationCandidates(
+        IEnumerable<IssuedInvoice> issued,
+        int? excludeId = null) =>
+        issued
+            .Where(invoice => !invoice.IsCancelled && invoice.Id != excludeId)
+            .ToList();
 
     /// <summary>
     /// Informa cuántos Conceptos entraron al Borrador y, si hubo Lista negra, cuáles se

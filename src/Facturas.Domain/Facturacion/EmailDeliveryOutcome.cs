@@ -26,6 +26,9 @@ public static class EmailMessages
         "El Proveedor de timbrado no permite enviar correo desde el sistema. " +
         "Descarga el XML y el PDF para entregar la factura por tu cuenta.";
 
+    public const string Cancelled =
+        "Una Factura cancelada no se puede enviar por correo.";
+
     public static string Sent(string email) => $"La factura se envió por correo a {email}.";
 
     public static string Failed(string? reason) =>

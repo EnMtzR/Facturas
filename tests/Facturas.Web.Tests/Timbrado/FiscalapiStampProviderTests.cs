@@ -676,7 +676,8 @@ public class FiscalapiStampProviderTests
         Assert.True(result.IsSuccess);
         Assert.Equal("invoice-1", client.StatusRequest!.Id);
         Assert.Equal(SatInvoiceStatus.Cancelled, result.Value!.Status);
-        Assert.Equal("Cancelado con aceptación", result.Value.CancellationStatus);
+        Assert.Equal(SatCancellationStatus.CancelledWithAcceptance, result.Value.CancellationState);
+        Assert.Equal("Cancelado con aceptación", result.Value.CancellationStatusText);
         Assert.Equal("No cancelable", result.Value.CancelableStatus);
     }
 
@@ -702,7 +703,8 @@ public class FiscalapiStampProviderTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(SatInvoiceStatus.Vigente, result.Value!.Status);
-        Assert.Equal("Solicitud rechazada", result.Value.CancellationStatus);
+        Assert.Equal(SatCancellationStatus.Rejected, result.Value.CancellationState);
+        Assert.Equal("Solicitud rechazada", result.Value.CancellationStatusText);
     }
 
     [Fact]

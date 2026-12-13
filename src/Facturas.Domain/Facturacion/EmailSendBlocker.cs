@@ -7,6 +7,7 @@ namespace Facturas.Domain.Facturacion;
 public enum EmailSendBlocker
 {
     None,
+    Cancelled,
     ProviderCannotSendEmail,
     MissingClienteEmail,
     MissingProviderInvoiceId,

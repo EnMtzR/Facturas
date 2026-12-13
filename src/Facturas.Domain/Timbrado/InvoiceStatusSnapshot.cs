@@ -14,13 +14,30 @@ public enum SatInvoiceStatus
 }
 
 /// <summary>
+/// Estado de la solicitud de cancelación que reporta el SAT. Es un enum para que el dominio no
+/// dependa de la prosa en español del Proveedor de timbrado; el texto original queda aparte solo
+/// para mostrarlo al usuario.
+/// </summary>
+public enum SatCancellationStatus
+{
+    Unknown = 0,
+    None = 1,
+    InProcess = 2,
+    Rejected = 3,
+    Expired = 4,
+    CancelledWithoutAcceptance = 5,
+    CancelledWithAcceptance = 6,
+}
+
+/// <summary>
 /// Fotografía del estado de una Factura en el SAT. La cancelabilidad es un dato vivo que se
 /// muestra con la consulta, no parte del Estado de la Factura.
 /// </summary>
 public sealed record InvoiceStatusSnapshot(
     SatInvoiceStatus Status,
-    string? CancellationStatus,
-    string? CancelableStatus,
+    SatCancellationStatus CancellationState,
+    string? CancellationStatusText = null,
+    string? CancelableStatus = null,
     string? Message = null);
 
 /// <summary>

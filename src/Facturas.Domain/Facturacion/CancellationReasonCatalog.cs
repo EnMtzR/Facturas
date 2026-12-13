@@ -22,9 +22,6 @@ public static class CancellationReasonCatalog
         new("04", "Operación nominativa relacionada en una factura global"),
     ];
 
-    public static IReadOnlySet<string> Codes { get; } =
-        All.Select(item => item.Code).ToHashSet(StringComparer.Ordinal);
-
     public static SatCatalogItem? Find(string? code) =>
         All.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.Ordinal));
 

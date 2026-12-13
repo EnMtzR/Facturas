@@ -28,7 +28,7 @@ public class CancelacionWebTests
             invoice.MarkCancellationRequested("02", null, CancellationAt, "ACUSE", CancellationMessages.Requested));
         var cancelada = await SeedIssuedAsync(factory, cliente, "F-CANCELADA", invoice =>
             invoice.ApplyStatus(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado con aceptación", "No cancelable"),
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithAcceptance, "Cancelado con aceptación", "No cancelable"),
                 CancellationAt));
         await SeedIssuedAsync(factory, cliente, "F-RECHAZADA", invoice =>
             invoice.MarkCancellationRejected("02", null, CancellationAt, "ACUSE", "SAT 203: rechazada"));
@@ -56,7 +56,7 @@ public class CancelacionWebTests
         var vigente = await SeedIssuedAsync(factory, cliente, "F-VIGENTE");
         var cancelada = await SeedIssuedAsync(factory, cliente, "F-CANCELADA", invoice =>
             invoice.ApplyStatus(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado sin aceptación", "No cancelable"),
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithoutAcceptance, "Cancelado sin aceptación", "No cancelable"),
                 CancellationAt));
         var enTramite = await SeedIssuedAsync(factory, cliente, "F-TRAMITE", invoice =>
             invoice.MarkCancellationRequested("02", null, CancellationAt, "ACUSE", CancellationMessages.Requested));
@@ -65,7 +65,21 @@ public class CancelacionWebTests
 
         var vigenteHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{vigente.Id}"));
         var canceladaHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{cancelada.Id}"));
+
+        provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Vigente,
+                SatCancellationStatus.InProcess,
+                "En proceso",
+                "Cancelable con aceptación"));
         var enTramiteHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{enTramite.Id}"));
+
+        provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Vigente,
+                SatCancellationStatus.None,
+                null,
+                "Cancelable sin aceptación"));
         var rechazadaHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{rechazada.Id}"));
 
         Assert.Contains($"data-cancel-invoice=\"{vigente.Id}\"", vigenteHtml);
@@ -115,7 +129,7 @@ public class CancelacionWebTests
         {
             CancelResult = CancellationProviderResult.Requested("ACUSE-BASE64", "Recibida."),
             StatusResult = Result<InvoiceStatusSnapshot>.Success(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, null, "Cancelable sin aceptación")),
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.None, null, "Cancelable sin aceptación")),
         };
         await using var factory = WithProvider(provider);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -139,7 +153,7 @@ public class CancelacionWebTests
         Assert.Equal("02", requested.CancellationReason);
 
         provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelling, "En proceso", "Cancelable con aceptación"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelling, SatCancellationStatus.InProcess, "En proceso", "Cancelable con aceptación"));
 
         var inProgressHtml = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{invoice.Id}"));
         Assert.Contains("Cancelación en trámite", inProgressHtml);
@@ -149,7 +163,7 @@ public class CancelacionWebTests
 
         var token = await HtmlTest.TokenAsync(client, $"/Facturas/Issued/{invoice.Id}");
         provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado con aceptación", "No cancelable"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithAcceptance, "Cancelado con aceptación", "No cancelable"));
 
         var refresh = await client.PostAsync(
             $"/Facturas/RefreshStatus/{invoice.Id}",
@@ -173,7 +187,7 @@ public class CancelacionWebTests
         {
             CancelResult = CancellationProviderResult.Rejected(satMessage, "ACUSE-RECHAZO"),
             StatusResult = Result<InvoiceStatusSnapshot>.Success(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, null, "Cancelable sin aceptación")),
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.None, null, "Cancelable sin aceptación")),
         };
         await using var factory = WithProvider(provider);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -240,7 +254,7 @@ public class CancelacionWebTests
         {
             current.MarkCancellationRequested("02", null, CancellationAt, "ACUSE", CancellationMessages.Requested);
             current.ApplyStatus(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado con aceptación", "No cancelable"),
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithAcceptance, "Cancelado con aceptación", "No cancelable"),
                 CancellationAt);
         });
 
@@ -256,6 +270,94 @@ public class CancelacionWebTests
         Assert.DoesNotContain("Enviar por correo a", detail);
         Assert.DoesNotContain("Consultar estado", detail);
         Assert.DoesNotContain($"data-cancel-invoice=\"{invoice.Id}\"", detail);
+    }
+
+    [Fact]
+    public async Task A_replacement_uuid_outside_the_history_is_warned_but_not_blocked()
+    {
+        var provider = new RecordingProvider();
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-1");
+        var replacement = Guid.NewGuid().ToString();
+
+        var response = await PostFormAsync(
+            client,
+            $"/Facturas/Cancel/{invoice.Id}",
+            $"/Facturas/Issued/{invoice.Id}",
+            new()
+            {
+                ["reason"] = "01",
+                ["replacementUuid"] = replacement,
+            });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var call = Assert.Single(provider.Cancellations);
+        Assert.Equal(replacement.ToUpperInvariant(), call.ReplacementUuid);
+
+        provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Cancelling,
+                SatCancellationStatus.InProcess,
+                "En proceso",
+                "Cancelable con aceptación"));
+        var detail = await HtmlTest.ReadHtmlAsync(await client.GetAsync(response.Headers.Location));
+
+        Assert.Contains("no está en el Historial", detail);
+        Assert.Contains("Cancelación en trámite", detail);
+    }
+
+    [Fact]
+    public async Task A_cancelled_invoice_cannot_be_sent_by_posting_the_email_endpoint()
+    {
+        var provider = new RecordingProvider
+        {
+            Capabilities = new StampProviderCapabilities(CanSendEmail: true, CanQueryStatus: false),
+        };
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-CANCELADA", current =>
+            current.ApplyStatus(
+                new InvoiceStatusSnapshot(
+                    SatInvoiceStatus.Cancelled,
+                    SatCancellationStatus.CancelledWithAcceptance,
+                    "Cancelado con aceptación",
+                    "No cancelable"),
+                CancellationAt));
+
+        var token = await HtmlTest.TokenAsync(client, $"/Facturas/Issued/{invoice.Id}");
+        var response = await client.PostAsync(
+            $"/Facturas/SendEmail/{invoice.Id}",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+            }));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Empty(provider.SentEmails);
+
+        var detail = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{invoice.Id}"));
+        Assert.Contains(EmailMessages.Cancelled, detail);
+    }
+
+    [Fact]
+    public async Task The_detail_warns_when_the_automatic_status_query_fails()
+    {
+        var provider = new RecordingProvider
+        {
+            StatusResult = Result<InvoiceStatusSnapshot>.Failure(
+                [new("Cancelación", "No se pudo consultar el estado de la Factura.")]),
+        };
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient();
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-1");
+
+        var detail = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Facturas/Issued/{invoice.Id}"));
+
+        Assert.Contains("No se pudo consultar el estado", detail);
     }
 
     [Fact]
@@ -377,9 +479,11 @@ public class CancelacionWebTests
 
         public Result<InvoiceStatusSnapshot> StatusResult { get; set; } =
             Result<InvoiceStatusSnapshot>.Success(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, null, "Cancelable sin aceptación"));
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.None, null, "Cancelable sin aceptación"));
 
         public List<(string ProviderInvoiceId, string ReasonCode, string? ReplacementUuid)> Cancellations { get; } = [];
+
+        public List<(string ProviderInvoiceId, string Email)> SentEmails { get; } = [];
 
         public Task<StampResult> StampAsync(
             StampRequest request,
@@ -401,7 +505,11 @@ public class CancelacionWebTests
         public Task<Result> SendEmailAsync(
             string providerInvoiceId,
             string email,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            SentEmails.Add((providerInvoiceId, email));
+            return Task.FromResult(Result.Success());
+        }
 
         public Task<CancellationProviderResult> CancelAsync(
             string providerInvoiceId,

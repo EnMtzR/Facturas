@@ -21,6 +21,9 @@ public static class CancellationMessages
     public const string MissingProviderInvoiceId =
         "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede cancelar.";
 
+    public const string MissingProviderInvoiceIdForStatus =
+        "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede consultar su estado.";
+
     public const string MissingReason =
         "Selecciona el motivo de la cancelación.";
 
@@ -42,20 +45,27 @@ public static class CancellationMessages
     public const string StatusChecked =
         "Se consultó el estado de la Factura.";
 
+    public const string NotRequested =
+        "El SAT no reporta una solicitud de cancelación. La Factura vuelve a estar vigente y puedes intentarlo de nuevo.";
+
     public const string Cancelled =
         "El SAT confirmó la cancelación.";
 
     public const string InProgress =
         "El SAT tiene la solicitud de cancelación en proceso.";
 
-    public const string CancelledFacturaCannotBeQueried =
-        "Esta Factura ya está cancelada.";
+    public const string CancellationTransportFailure =
+        "No se pudo confirmar la cancelación: no hubo respuesta del Proveedor de timbrado. " +
+        "Consulta el estado de la Factura antes de volver a intentar.";
 
-    public static string RequestedWithDetail(string? providerDetail) =>
-        string.IsNullOrWhiteSpace(providerDetail) ? Requested : $"{Requested} Detalle del proveedor: {providerDetail}";
+    public const string StatusTransportFailure =
+        "No se pudo consultar el estado: no hubo respuesta del Proveedor de timbrado.";
 
-    public static string RejectedWithDetail(string? providerDetail) =>
-        string.IsNullOrWhiteSpace(providerDetail) ? Rejected : $"{Rejected} Detalle del SAT: {providerDetail}";
+    public const string MissingAcknowledgement =
+        "Esta Factura no tiene un acuse de cancelación guardado.";
+
+    public const string UnreadableAcknowledgement =
+        "El acuse de cancelación guardado no se pudo leer.";
 
     public static string StatusFailed(string? providerDetail) =>
         string.IsNullOrWhiteSpace(providerDetail)

@@ -145,7 +145,7 @@ public class InvoiceCancellerTests
     {
         var scenario = new Scenario();
         scenario.Invoice.ApplyStatus(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado con aceptación", "No cancelable"),
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithAcceptance, "Cancelado con aceptación", "No cancelable"),
             Now);
 
         var outcome = await scenario.CancelAsync("02", null);
@@ -173,7 +173,7 @@ public class InvoiceCancellerTests
     {
         var scenario = new Scenario();
         scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, "Cancelado con aceptación", "No cancelable"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Cancelled, SatCancellationStatus.CancelledWithAcceptance, "Cancelado con aceptación", "No cancelable"));
 
         Assert.Equal(InvoiceStatus.Vigente, scenario.Invoice.Status);
 
@@ -192,7 +192,7 @@ public class InvoiceCancellerTests
     {
         var scenario = new Scenario();
         scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, "Solicitud rechazada", "Cancelable con aceptación"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.Rejected, "Solicitud rechazada", "Cancelable con aceptación"));
 
         var outcome = await scenario.RefreshStatusAsync();
 
@@ -208,7 +208,7 @@ public class InvoiceCancellerTests
         var scenario = new Scenario();
         scenario.Invoice.MarkCancellationRejected("02", null, Now, "ACUSE", "SAT 203: rechazada");
         scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, null, "Cancelable sin aceptación"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.None, null, "Cancelable sin aceptación"));
 
         await scenario.RefreshStatusAsync();
 
@@ -218,12 +218,50 @@ public class InvoiceCancellerTests
     }
 
     [Fact]
+    public async Task A_status_rejection_does_not_overwrite_the_detailed_sat_message()
+    {
+        var scenario = new Scenario();
+        scenario.Invoice.MarkCancellationRejected("02", null, Now, "ACUSE", "SAT 203: detalle del rechazo");
+        scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Vigente,
+                SatCancellationStatus.Rejected,
+                "Solicitud rechazada",
+                "Cancelable con aceptación"));
+
+        await scenario.RefreshStatusAsync();
+
+        Assert.Equal(InvoiceStatus.CancellationRejected, scenario.Invoice.Status);
+        Assert.Equal("SAT 203: detalle del rechazo", scenario.Invoice.CancellationMessage);
+    }
+
+    [Fact]
+    public async Task A_status_without_a_request_returns_an_in_progress_invoice_to_vigente()
+    {
+        var scenario = new Scenario();
+        scenario.Invoice.MarkCancellationRequested("02", null, Now, "ACUSE", CancellationMessages.Requested);
+        scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Vigente,
+                SatCancellationStatus.None,
+                null,
+                "Cancelable sin aceptación"));
+
+        var outcome = await scenario.RefreshStatusAsync();
+
+        Assert.True(outcome.Succeeded);
+        Assert.Equal(InvoiceStatus.Vigente, scenario.Invoice.Status);
+        Assert.True(scenario.Invoice.CanBeCancelled);
+        Assert.Equal(CancellationMessages.NotRequested, scenario.Invoice.CancellationMessage);
+    }
+
+    [Fact]
     public async Task A_status_query_in_process_keeps_the_invoice_in_progress()
     {
         var scenario = new Scenario();
         scenario.Invoice.MarkCancellationRequested("02", null, Now, "ACUSE", CancellationMessages.Requested);
         scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
-            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, "En proceso", "Cancelable con aceptación"));
+            new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.InProcess, "En proceso", "Cancelable con aceptación"));
 
         await scenario.RefreshStatusAsync();
 
@@ -238,6 +276,7 @@ public class InvoiceCancellerTests
         scenario.Provider.StatusResult = Result<InvoiceStatusSnapshot>.Success(
             new InvoiceStatusSnapshot(
                 SatInvoiceStatus.NotFound,
+                SatCancellationStatus.None,
                 null,
                 null,
                 "El SAT no encontró la Factura. Una Factura recién timbrada puede tardar en aparecer."));
@@ -334,7 +373,7 @@ public class InvoiceCancellerTests
 
         public Result<InvoiceStatusSnapshot> StatusResult { get; set; } =
             Result<InvoiceStatusSnapshot>.Success(
-                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, null, "Cancelable sin aceptación"));
+                new InvoiceStatusSnapshot(SatInvoiceStatus.Vigente, SatCancellationStatus.None, null, "Cancelable sin aceptación"));
 
         public Exception? CancelException { get; set; }
 

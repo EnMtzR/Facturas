@@ -22,6 +22,11 @@ public sealed class InvoiceEmailSender(
         Cliente? cliente,
         bool providerCanSendEmail)
     {
+        if (invoice.IsCancelled)
+        {
+            return EmailSendBlocker.Cancelled;
+        }
+
         if (!providerCanSendEmail)
         {
             return EmailSendBlocker.ProviderCannotSendEmail;
@@ -48,6 +53,8 @@ public sealed class InvoiceEmailSender(
     {
         switch (BlockerFor(invoice, cliente, stampProvider.Capabilities.CanSendEmail))
         {
+            case EmailSendBlocker.Cancelled:
+                return EmailDeliveryOutcome.NotSent(EmailMessages.Cancelled);
             case EmailSendBlocker.ProviderCannotSendEmail:
                 return EmailDeliveryOutcome.NotSent(EmailMessages.NotSupported);
             case EmailSendBlocker.MissingClienteEmail:

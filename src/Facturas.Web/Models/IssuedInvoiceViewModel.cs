@@ -27,7 +27,7 @@ public sealed class IssuedInvoiceViewModel
     public EmailSendBlocker Blocker =>
         InvoiceEmailSender.BlockerFor(Invoice, Cliente, ProviderCanSendEmail);
 
-    public bool CanSendEmail => Blocker == EmailSendBlocker.None && !Invoice.IsCancelled;
+    public bool CanSendEmail => Blocker == EmailSendBlocker.None;
 
     public bool CanCancel => Invoice.CanBeCancelled;
 
@@ -35,14 +35,6 @@ public sealed class IssuedInvoiceViewModel
         ProviderCanQueryStatus && !Invoice.IsCancelled && !string.IsNullOrWhiteSpace(Invoice.ProviderInvoiceId);
 
     public string StatusLabel => InvoiceStatusCatalog.Describe(Invoice.Status);
-
-    public string StatusBadgeClass => Invoice.Status switch
-    {
-        InvoiceStatus.CancellationInProgress => "text-bg-info",
-        InvoiceStatus.Cancelled => "text-bg-secondary",
-        InvoiceStatus.CancellationRejected => "text-bg-danger",
-        _ => "text-bg-success",
-    };
 
     public string CancellationReasonLabel => CancellationReasonCatalog.Describe(Invoice.CancellationReason);
 }
