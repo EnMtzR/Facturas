@@ -86,6 +86,7 @@ La suite automatizada **nunca** llama a la API real. El humo se ejecuta a mano c
 5. Desde el detalle descarga el **XML** y el **PDF**. En el XML confirma `Version="4.0"` y el `TimbreFiscalDigital` con el UUID devuelto.
 6. Desde el mismo detalle, envía la factura al correo del **Cliente** y confirma que el resultado queda registrado. Si el proveedor no declara la capacidad de correo, la pantalla lo avisa y deja el XML y el PDF para entregarla a mano.
 7. Provoca un rechazo —por ejemplo, un Cliente con régimen fiscal incompatible con su RFC— y confirma que el mensaje aparece en español y que el **Borrador** sigue ahí para corregirlo.
+8. Cancela la Factura con el motivo `02`. Confirma que queda **Cancelación en trámite** y que el acuse queda guardado. Pulsa **Consultar estado**; en el sandbox la cancelación se confirma en la primera consulta. Si el SAT simulado la rechaza, confirma que el mensaje queda guardado y que el botón de cancelar sigue disponible para reintentar.
 
 Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la integración.
 
@@ -93,7 +94,6 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 
 | No hace | Cómo se cubre hoy |
 | --- | --- |
-| Cancelar facturas ante el SAT | Portal de Fiscalapi. Hay ticket pendiente. |
 | Descargar CFDIs emitidos o recibidos del SAT | Panel de Fiscalapi (Descarga Masiva, módulo aparte). |
 | Validar que el CFDI de origen sea auténtico | El sistema **confía en el archivo** que le cargas. Solo verifica su estructura. |
 | Guardar el CSD o su contraseña | Vive en Fiscalapi. Si alguien rota el certificado, se hace allá. |
@@ -102,6 +102,25 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Notas de crédito, complemento de pago, nómina, retenciones, IEPS, monedas distintas de MXN, USD y EUR | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |
+
+## Cancelar una factura
+
+Desde el **Historial** o desde el detalle de la Factura, el botón **Cancelar** abre el diálogo de cancelación. Elige el motivo del SAT:
+
+- `01` Comprobante emitido con errores con relación: exige el UUID de la Factura que la sustituye. Puedes elegirla de las Facturas del Historial o escribir el UUID a mano; si no está en el Historial, la aplicación solo lo avisa.
+- `02` Comprobante emitido con errores sin relación.
+- `03` No se llevó a cabo la operación.
+- `04` Operación nominativa relacionada en una factura global.
+
+La aplicación envía la solicitud con el identificador de la Factura en Fiscalapi; el CSD sigue viviendo en el panel. El resultado inmediato puede ser:
+
+- **Cancelación en trámite**: el SAT recibió la solicitud. Todavía puede requerir la aceptación del Receptor.
+- **Cancelación rechazada**: el SAT la rechazó; el mensaje queda guardado y puedes reintentar.
+- **Error de validación**: revisa los datos; la Factura no cambió de estado.
+
+El estado final **no** se asume: se consulta al SAT al abrir el detalle o con **Consultar estado**. Solo esa consulta puede dejar la Factura **Cancelada**. El detalle muestra el motivo, la fecha de la solicitud, el mensaje del proveedor, la cancelabilidad y el acuse, que queda guardado para descargarlo. Una Factura cancelada sigue en el Historial con su XML y su PDF, pero ya no se puede cancelar ni enviar por correo.
+
+Cuando el estado queda en trámite, vuelve a abrir el detalle más tarde o pulsa **Consultar estado**. No es necesario repetir la cancelación: la solicitud ya está en el SAT.
 
 ## Cuando el timbrado queda en duda
 

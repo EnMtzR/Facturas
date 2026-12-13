@@ -162,6 +162,16 @@ public class InvoiceEmailSenderTests
             Sent.Add((providerInvoiceId, email));
             return Task.FromResult(SendResult);
         }
+
+        public Task<CancellationProviderResult> CancelAsync(
+            string providerInvoiceId,
+            string reasonCode,
+            string? replacementUuid,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class InMemoryIssuedInvoiceRepository : IIssuedInvoiceRepository

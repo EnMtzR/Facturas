@@ -257,5 +257,17 @@ public class InvoiceEmailWebTests
             string email,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result.Failure([new ValidationError("Correo", reason)]));
+
+        public Task<CancellationProviderResult> CancelAsync(
+            string providerInvoiceId,
+            string reasonCode,
+            string? replacementUuid,
+            CancellationToken cancellationToken = default) =>
+            _inner.CancelAsync(providerInvoiceId, reasonCode, replacementUuid, cancellationToken);
+
+        public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            _inner.GetStatusAsync(providerInvoiceId, cancellationToken);
     }
 }

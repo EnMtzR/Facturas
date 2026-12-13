@@ -2,6 +2,11 @@
 @using System.Globalization
 @{
     ViewData["Title"] = "Historial de facturas";
+    var cancelDialog = new CancelInvoiceDialogViewModel
+    {
+        Candidates = Model.CancellationCandidates,
+        ReturnTo = "history",
+    };
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -112,23 +117,22 @@ else
                     </td>
                     <td class="text-end">@entry.Moneda @entry.Total.ToString("0.00", CultureInfo.InvariantCulture)</td>
                     <td>
-                        @if (entry.Status == InvoiceHistoryStatus.Issued)
-                        {
-                            <span class="badge text-bg-success">@entry.StatusLabel</span>
-                        }
-                        else
-                        {
-                            <span class="badge text-bg-warning">@entry.StatusLabel</span>
-                        }
+                        <span class="badge @entry.StatusBadgeClass">@entry.StatusLabel</span>
                     </td>
                     <td class="text-end">
-                        @if (entry.Status == InvoiceHistoryStatus.Issued)
+                        @if (entry.IsIssued)
                         {
                             <a class="btn btn-sm btn-outline-secondary" asp-action="Issued" asp-route-id="@entry.Id">Ver</a>
                             @if (entry.CanDownload)
                             {
                                 <a class="btn btn-sm btn-outline-primary" asp-action="DownloadXml" asp-route-id="@entry.Id">XML</a>
                                 <a class="btn btn-sm btn-outline-primary" asp-action="DownloadPdf" asp-route-id="@entry.Id">PDF</a>
+                            }
+                            @if (entry.CanCancel)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                        data-cancel-invoice="@entry.Id"
+                                        data-cancel-folio="@entry.Folio">Cancelar</button>
                             }
                         }
                         else
@@ -140,4 +144,9 @@ else
             }
         </tbody>
     </table>
+
+    @if (Model.Entries.Any(entry => entry.CanCancel))
+    {
+        <partial name="_CancelDialog" model="cancelDialog" />
+    }
 }

@@ -205,12 +205,137 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
     }
 
+    public async Task<CancellationProviderResult> CancelAsync(
+        string providerInvoiceId,
+        string reasonCode,
+        string? replacementUuid,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return CancellationProviderResult.Failed(configurationError);
+        }
+
+        if (string.IsNullOrWhiteSpace(providerInvoiceId))
+        {
+            return CancellationProviderResult.Failed(
+                "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede cancelar.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.CancelAsync(new CancelInvoiceRequest
+            {
+                Id = providerInvoiceId,
+                CancellationReasonCode = reasonCode,
+                ReplacementUuid = replacementUuid,
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var acknowledgement = response.Data?.Base64CancellationAcknowledgement;
+            if (response.Succeeded)
+            {
+                return CancellationProviderResult.Requested(
+                    acknowledgement,
+                    "El SAT recibió la solicitud de cancelación.");
+            }
+
+            if (response.HttpStatusCode == 422)
+            {
+                return CancellationProviderResult.Rejected(
+                    "El SAT rechazó la cancelación." +
+                    (ProviderDetail(response) is string detail ? $" Detalle del SAT: {detail}" : string.Empty),
+                    acknowledgement);
+            }
+
+            return CancellationProviderResult.Failed(DescribeFailure(
+                response,
+                "No se pudo cancelar la factura.",
+                "Fiscalapi no encontró la factura en su cuenta; no se puede cancelar.",
+                "Fiscalapi rechazó la cancelación. Revisa el estado de la cuenta."));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return CancellationProviderResult.Failed(
+                "No se pudo confirmar la cancelación: no hubo respuesta del Proveedor de timbrado. " +
+                "Consulta el estado de la Factura antes de volver a intentar.");
+        }
+    }
+
+    public async Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_options.ConfigurationError is string configurationError)
+        {
+            return Failure<InvoiceStatusSnapshot>(configurationError);
+        }
+
+        if (string.IsNullOrWhiteSpace(providerInvoiceId))
+        {
+            return Failure<InvoiceStatusSnapshot>(
+                "Esta Factura no tiene identificador del Proveedor de timbrado; no se puede consultar su estado.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            var response = await _invoices!.GetStatusAsync(new InvoiceStatusRequest
+            {
+                Id = providerInvoiceId,
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!response.Succeeded)
+            {
+                return Failure<InvoiceStatusSnapshot>(DescribeFailure(
+                    response,
+                    "No se pudo consultar el estado de la factura.",
+                    "Fiscalapi no encontró la factura en su cuenta; no se puede consultar su estado."));
+            }
+
+            var data = response.Data;
+            if (data is null)
+            {
+                return Failure<InvoiceStatusSnapshot>(
+                    "Fiscalapi no devolvió el estado de la factura.");
+            }
+
+            var status = ToSatStatus(data.Status, data.StatusCode);
+            var message = status == SatInvoiceStatus.NotFound
+                ? "El SAT no encontró la Factura con los datos de la consulta. " +
+                  "Una Factura recién timbrada puede tardar en aparecer."
+                : null;
+
+            return Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
+                status,
+                data.CancellationStatus,
+                data.CancelableStatus,
+                message));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (IsTransportFailure(exception))
+        {
+            return Failure<InvoiceStatusSnapshot>(
+                "No se pudo consultar el estado: no hubo respuesta del Proveedor de timbrado.");
+        }
+    }
+
     private async Task<Result<StampFile>> DownloadAsync(
         string providerInvoiceId,
         Func<string, Task<ApiResponse<FileResponse>>> download,
         StampFileFormat format,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken)    {
         if (_options.ConfigurationError is string configurationError)
         {
             return Failure<StampFile>(configurationError);
@@ -414,21 +539,56 @@ public sealed class FiscalapiStampProvider : IStampProvider
     private static bool IsTransportFailure(Exception exception) =>
         exception is HttpRequestException or TaskCanceledException or TimeoutException;
 
-    private static string DescribeFailure<T>(
-        ApiResponse<T> response,
-        string fallback,
-        string notFound,
-        string? paymentRequired = null)
+    private static SatInvoiceStatus ToSatStatus(string? status, string? statusCode)
+    {
+        var value = status?.Trim();
+        if (string.Equals(value, "Vigente", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatInvoiceStatus.Vigente;
+        }
+
+        if (string.Equals(value, "Cancelando", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatInvoiceStatus.Cancelling;
+        }
+
+        if (string.Equals(value, "Cancelado", StringComparison.OrdinalIgnoreCase))
+        {
+            return SatInvoiceStatus.Cancelled;
+        }
+
+        if (string.Equals(value, "No Encontrado", StringComparison.OrdinalIgnoreCase) ||
+            (string.IsNullOrWhiteSpace(value) && statusCode?.Contains("602", StringComparison.Ordinal) == true))
+        {
+            return SatInvoiceStatus.NotFound;
+        }
+
+        return SatInvoiceStatus.Unknown;
+    }
+
+    private static string? ProviderDetail<T>(ApiResponse<T> response)
     {
         var detail = string.IsNullOrWhiteSpace(response.Details)
             ? response.Message
             : response.Details;
 
         // El SDK usa este texto en inglés cuando no puede leer el cuerpo del error.
-        if (string.Equals(detail, "Error processing server response", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(detail, "Error processing server response", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(detail))
         {
-            detail = null;
+            return null;
         }
+
+        return detail;
+    }
+
+    private static string DescribeFailure<T>(
+        ApiResponse<T> response,
+        string fallback,
+        string notFound,
+        string? paymentRequired = null)
+    {
+        var detail = ProviderDetail(response);
 
         return response.HttpStatusCode switch
         {

@@ -54,4 +54,24 @@ public interface IStampProvider
         string providerInvoiceId,
         string email,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pide la cancelación de una Factura por su identificador en el Proveedor de timbrado. El
+    /// proveedor firma con el CSD de su panel. Un resultado <c>Requested</c> solo confirma que el
+    /// SAT recibió la solicitud; el estado final se conoce con <see cref="GetStatusAsync"/>.
+    /// </summary>
+    Task<CancellationProviderResult> CancelAsync(
+        string providerInvoiceId,
+        string reasonCode,
+        string? replacementUuid,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Consulta directamente al SAT el estado de una Factura. Es la única vía para confirmar una
+    /// cancelación. Solo se ofrece cuando <see cref="StampProviderCapabilities.CanQueryStatus"/>
+    /// es verdadero.
+    /// </summary>
+    Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default);
 }

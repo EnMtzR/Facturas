@@ -549,6 +549,230 @@ public class FiscalapiStampProviderTests
     }
 
     [Fact]
+    public async Task Cancel_sends_the_provider_invoice_id_reason_and_replacement_without_credentials()
+    {
+        var client = new FakeInvoiceClient
+        {
+            CancelResponse = new ApiResponse<CancelInvoiceResponse>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new CancelInvoiceResponse { Base64CancellationAcknowledgement = "ACUSE" },
+            },
+        };
+        var provider = Provider(client);
+
+        await provider.CancelAsync("invoice-1", "01", "11111111-2222-4333-8444-555555555555");
+
+        var request = client.CancelRequest!;
+        Assert.Equal("invoice-1", request.Id);
+        Assert.Null(request.InvoiceUuid);
+        Assert.Null(request.Rfc);
+        Assert.Equal("01", request.CancellationReasonCode);
+        Assert.Equal("11111111-2222-4333-8444-555555555555", request.ReplacementUuid);
+        Assert.Null(request.TaxCredentials);
+    }
+
+    [Fact]
+    public async Task A_200_returns_the_acknowledgement_and_marks_the_request_as_received()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CancelResponse = new ApiResponse<CancelInvoiceResponse>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new CancelInvoiceResponse { Base64CancellationAcknowledgement = "ACUSE-BASE64" },
+            },
+        });
+
+        var result = await provider.CancelAsync("invoice-1", "02", null);
+
+        Assert.Equal(CancellationProviderStatus.Requested, result.Status);
+        Assert.Equal("ACUSE-BASE64", result.AcknowledgementBase64);
+    }
+
+    [Fact]
+    public async Task A_422_is_a_rejection_with_the_sat_message_and_the_acknowledgement()
+    {
+        const string detail = "SAT 203: el folio fiscal no corresponde al emisor de la solicitud de cancelación.";
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CancelResponse = new ApiResponse<CancelInvoiceResponse>
+            {
+                Succeeded = false,
+                HttpStatusCode = 422,
+                Message = "Sorry, it's not me, it's you.",
+                Details = detail,
+                Data = new CancelInvoiceResponse { Base64CancellationAcknowledgement = "ACUSE-RECHAZO" },
+            },
+        });
+
+        var result = await provider.CancelAsync("invoice-1", "02", null);
+
+        Assert.Equal(CancellationProviderStatus.Rejected, result.Status);
+        Assert.Contains(detail, result.Message);
+        Assert.Equal("ACUSE-RECHAZO", result.AcknowledgementBase64);
+    }
+
+    [Fact]
+    public async Task A_400_is_a_validation_failure_that_does_not_claim_a_rejection()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CancelResponse = new ApiResponse<CancelInvoiceResponse>
+            {
+                Succeeded = false,
+                HttpStatusCode = 400,
+                Message = "ReplacementUuid: el UUID no existe.",
+                Details = "ReplacementUuid: el UUID no existe.",
+            },
+        });
+
+        var result = await provider.CancelAsync("invoice-1", "01", "UUID-X");
+
+        Assert.Equal(CancellationProviderStatus.Failed, result.Status);
+        Assert.Contains("No se pudo cancelar la factura.", result.Message);
+        Assert.Contains("ReplacementUuid: el UUID no existe.", result.Message);
+        Assert.DoesNotContain("rechazó", result.Message);
+    }
+
+    [Fact]
+    public async Task A_cancellation_without_response_is_not_reported_as_requested()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            CancelException = new HttpRequestException("La conexión se cortó."),
+        });
+
+        var result = await provider.CancelAsync("invoice-1", "02", null);
+
+        Assert.Equal(CancellationProviderStatus.Failed, result.Status);
+        Assert.Contains("no hubo respuesta", result.Message);
+    }
+
+    [Fact]
+    public async Task GetStatus_maps_a_cancelled_invoice_and_keeps_the_cancelable_status()
+    {
+        var client = new FakeInvoiceClient
+        {
+            StatusResponse = new ApiResponse<InvoiceStatusResponse>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new InvoiceStatusResponse
+                {
+                    StatusCode = "S - Comprobante obtenido satisfactoriamente.",
+                    Status = "Cancelado",
+                    CancellationStatus = "Cancelado con aceptación",
+                    CancelableStatus = "No cancelable",
+                },
+            },
+        };
+        var provider = Provider(client);
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("invoice-1", client.StatusRequest!.Id);
+        Assert.Equal(SatInvoiceStatus.Cancelled, result.Value!.Status);
+        Assert.Equal("Cancelado con aceptación", result.Value.CancellationStatus);
+        Assert.Equal("No cancelable", result.Value.CancelableStatus);
+    }
+
+    [Fact]
+    public async Task GetStatus_maps_a_rejected_request_and_a_vigente_invoice()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            StatusResponse = new ApiResponse<InvoiceStatusResponse>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new InvoiceStatusResponse
+                {
+                    Status = "Vigente",
+                    CancellationStatus = "Solicitud rechazada",
+                    CancelableStatus = "Cancelable con aceptación",
+                },
+            },
+        });
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SatInvoiceStatus.Vigente, result.Value!.Status);
+        Assert.Equal("Solicitud rechazada", result.Value.CancellationStatus);
+    }
+
+    [Fact]
+    public async Task GetStatus_maps_a_not_found_invoice_and_explains_the_delay()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            StatusResponse = new ApiResponse<InvoiceStatusResponse>
+            {
+                Succeeded = true,
+                HttpStatusCode = 200,
+                Data = new InvoiceStatusResponse
+                {
+                    StatusCode = "N - 602: Comprobante no encontrado.",
+                    Status = "No Encontrado",
+                },
+            },
+        });
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SatInvoiceStatus.NotFound, result.Value!.Status);
+        Assert.Contains("puede tardar en aparecer", result.Value.Message);
+    }
+
+    [Fact]
+    public async Task A_status_query_failure_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            StatusResponse = Failure<InvoiceStatusResponse>(503, "Service Unavailable"),
+        });
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("No se pudo consultar el estado", Assert.Single(result.Errors).Message);
+    }
+
+    [Fact]
+    public async Task A_status_query_without_response_is_explained_in_spanish()
+    {
+        var provider = Provider(new FakeInvoiceClient
+        {
+            StatusException = new HttpRequestException("La conexión se cortó."),
+        });
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("no hubo respuesta", Assert.Single(result.Errors).Message);
+    }
+
+    [Fact]
+    public async Task Missing_configuration_does_not_call_the_status_endpoint()
+    {
+        var client = new FakeInvoiceClient();
+        var provider = new FiscalapiStampProvider(
+            new FiscalapiOptions { Environment = "Test", ApiKey = string.Empty },
+            client);
+
+        var result = await provider.GetStatusAsync("invoice-1");
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("Falta configurar Fiscalapi", Assert.Single(result.Errors).Message);
+        Assert.Null(client.StatusRequest);
+    }
+
+    [Fact]
     public void The_adapter_declares_email_and_status_capabilities()
     {
         var provider = Provider(new FakeInvoiceClient());
@@ -648,6 +872,18 @@ public class FiscalapiStampProviderTests
 
         public Exception? SendException { get; set; }
 
+        public CancelInvoiceRequest? CancelRequest { get; private set; }
+
+        public ApiResponse<CancelInvoiceResponse> CancelResponse { get; set; } = new() { Succeeded = false };
+
+        public Exception? CancelException { get; set; }
+
+        public InvoiceStatusRequest? StatusRequest { get; private set; }
+
+        public ApiResponse<InvoiceStatusResponse> StatusResponse { get; set; } = new() { Succeeded = false };
+
+        public Exception? StatusException { get; set; }
+
         public Task<ApiResponse<Invoice>> CreateAsync(Invoice invoice, string idempotencyKey)
         {
             if (CreateException is not null)
@@ -687,6 +923,28 @@ public class FiscalapiStampProviderTests
 
             SentRequest = request;
             return Task.FromResult(SendResponse);
+        }
+
+        public Task<ApiResponse<CancelInvoiceResponse>> CancelAsync(CancelInvoiceRequest request)
+        {
+            if (CancelException is not null)
+            {
+                throw CancelException;
+            }
+
+            CancelRequest = request;
+            return Task.FromResult(CancelResponse);
+        }
+
+        public Task<ApiResponse<InvoiceStatusResponse>> GetStatusAsync(InvoiceStatusRequest request)
+        {
+            if (StatusException is not null)
+            {
+                throw StatusException;
+            }
+
+            StatusRequest = request;
+            return Task.FromResult(StatusResponse);
         }
     }
 }

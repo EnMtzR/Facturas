@@ -28,4 +28,14 @@ public interface IFiscalapiInvoiceClient
     /// Envía por correo una Factura ya timbrada.
     /// </summary>
     Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request);
+
+    /// <summary>
+    /// Pide la cancelación al SAT. Fiscalapi firma con el CSD de su panel.
+    /// </summary>
+    Task<ApiResponse<CancelInvoiceResponse>> CancelAsync(CancelInvoiceRequest request);
+
+    /// <summary>
+    /// Consulta directamente al SAT el estado de una Factura.
+    /// </summary>
+    Task<ApiResponse<InvoiceStatusResponse>> GetStatusAsync(InvoiceStatusRequest request);
 }

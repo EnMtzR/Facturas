@@ -467,6 +467,16 @@ public class InvoiceStamperTests
             string providerInvoiceId,
             string email,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<CancellationProviderResult> CancelAsync(
+            string providerInvoiceId,
+            string reasonCode,
+            string? replacementUuid,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class InMemoryAttemptRepository : IStampAttemptRepository

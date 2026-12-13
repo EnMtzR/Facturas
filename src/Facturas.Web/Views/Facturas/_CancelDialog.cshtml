@@ -1,0 +1,72 @@
+@model CancelInvoiceDialogViewModel
+@{
+    var selectedReason = CancellationReasonCatalog.ComprobanteConErroresSinSustitucion;
+}
+
+<div class="modal fade" id="cancelInvoiceDialog" tabindex="-1" aria-labelledby="cancelInvoiceDialogTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Cancel" method="post" id="cancelInvoiceForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="cancelInvoiceId" />
+                <input type="hidden" name="returnTo" value="@Model.ReturnTo" />
+
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="cancelInvoiceDialogTitle">Cancelar factura</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="text-muted">
+                        Vas a cancelar la factura <strong id="cancelInvoiceFolio"></strong> ante el SAT.
+                        La cancelación puede requerir la aceptación del Receptor y el estado final se
+                        confirma consultándolo.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="cancelReason">Motivo de la cancelación</label>
+                        <select class="form-select" id="cancelReason" name="reason" required>
+                            @foreach (var reason in Model.Reasons)
+                            {
+                                <option value="@reason.Code" selected="@(reason.Code == selectedReason)">
+                                    @reason.Code — @reason.Description
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3" id="cancelReplacementGroup">
+                        <label class="form-label" for="cancelReplacementUuid">
+                            UUID de la Factura que sustituye a esta
+                        </label>
+                        <input class="form-control" id="cancelReplacementUuid" name="replacementUuid"
+                               list="cancelReplacementOptions" autocomplete="off"
+                               placeholder="Elige una Factura del Historial o escribe el UUID" />
+                        <datalist id="cancelReplacementOptions">
+                            @foreach (var candidate in Model.Candidates)
+                            {
+                                <option value="@candidate.Uuid">
+                                    @candidate.Folio — @candidate.ClienteLegalName (@candidate.Uuid)
+                                </option>
+                            }
+                        </datalist>
+                        <div class="form-text">
+                            Si la sustituta no está en el Historial, escribe su UUID a mano: solo se avisa,
+                            no se bloquea la cancelación.
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning mb-0" role="alert">
+                        Una Factura cancelada ya no se puede enviar por correo, pero su XML, su PDF y
+                        su acuse siguen disponibles en el Historial.
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Volver</button>
+                    <button type="submit" class="btn btn-danger">Cancelar factura</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

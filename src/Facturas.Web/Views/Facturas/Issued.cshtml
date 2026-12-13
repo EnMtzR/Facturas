@@ -3,6 +3,11 @@
 @{
     ViewData["Title"] = "Factura timbrada";
     var invoice = Model.Invoice;
+    var cancelDialog = new CancelInvoiceDialogViewModel
+    {
+        Candidates = Model.CancellationCandidates,
+        ReturnTo = "detail",
+    };
 }
 
 @if (TempData["Success"] is string success)
@@ -51,6 +56,78 @@
             <dt class="col-sm-4 fw-bold">Total</dt>
             <dd class="col-sm-8 fw-bold">@invoice.Moneda @invoice.Total.ToString("0.00", CultureInfo.InvariantCulture)</dd>
         </dl>
+    </div>
+</div>
+
+<div class="card col-lg-8 mb-4">
+    <div class="card-header">Estado de la Factura</div>
+    <div class="card-body">
+        <p>
+            <span class="badge @Model.StatusBadgeClass fs-6">@Model.StatusLabel</span>
+            @if (invoice.StatusCheckedAt is DateTime statusCheckedAt)
+            {
+                <span class="text-muted small ms-2">Última consulta: @statusCheckedAt.ToString("yyyy-MM-dd HH:mm")</span>
+            }
+        </p>
+
+        @if (invoice.CancellationRequestedAt is DateTime requestedAt)
+        {
+            <dl class="row mb-3">
+                <dt class="col-sm-4">Motivo</dt>
+                <dd class="col-sm-8">@Model.CancellationReasonLabel</dd>
+
+                <dt class="col-sm-4">Fecha de la solicitud</dt>
+                <dd class="col-sm-8">@requestedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+
+                @if (!string.IsNullOrWhiteSpace(invoice.ReplacementUuid))
+                {
+                    <dt class="col-sm-4">Factura que la sustituye</dt>
+                    <dd class="col-sm-8"><code>@invoice.ReplacementUuid</code></dd>
+                }
+            </dl>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(invoice.CancellationMessage))
+        {
+            <div class="alert alert-info" role="alert">@invoice.CancellationMessage</div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(invoice.CancelableStatus))
+        {
+            <p class="mb-3">
+                Cancelabilidad en el SAT:
+                <strong>@invoice.CancelableStatus</strong>
+            </p>
+        }
+
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.CanCancel)
+            {
+                <button type="button" class="btn btn-outline-danger"
+                        data-cancel-invoice="@invoice.Id"
+                        data-cancel-folio="@invoice.Folio">Cancelar factura</button>
+            }
+            @if (Model.CanQueryStatus)
+            {
+                <form asp-action="RefreshStatus" asp-route-id="@invoice.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-secondary">Consultar estado</button>
+                </form>
+            }
+            @if (invoice.HasCancellationAcknowledgement)
+            {
+                <a class="btn btn-outline-primary" asp-action="DownloadCancellationAcknowledgement" asp-route-id="@invoice.Id">
+                    Descargar acuse
+                </a>
+            }
+        </div>
+
+        @if (invoice.IsCancelled)
+        {
+            <p class="text-muted mb-0 mt-3">
+                Una Factura cancelada conserva su XML, su PDF y su acuse, pero ya no se puede
+                volver a cancelar ni enviar por correo.
+            </p>
+        }
     </div>
 </div>
 
@@ -125,6 +202,13 @@
 <div class="card col-lg-8 mb-4">
     <div class="card-header">Envío por correo</div>
     <div class="card-body">
+        @if (invoice.IsCancelled)
+        {
+            <div class="alert alert-secondary mb-3" role="alert">
+                Una Factura cancelada no se puede enviar por correo.
+            </div>
+        }
+
         @if (invoice.EmailStatus == EmailStatus.Sent && invoice.EmailSentAt is DateTime sentAt)
         {
             <p class="mb-3">
@@ -183,3 +267,8 @@
     }
     <a class="btn btn-outline-secondary" asp-action="Index">Ver historial</a>
 </div>
+
+@if (Model.CanCancel)
+{
+    <partial name="_CancelDialog" model="cancelDialog" />
+}

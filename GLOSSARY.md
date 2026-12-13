@@ -32,6 +32,10 @@ _Avoid_: estatus, situación, status
 La solicitud al SAT, por medio del **Proveedor de timbrado**, de dejar sin efectos una **Factura** o un **Complemento de pago**, con un motivo del catálogo `c_MotivoCancelacion` y, con el motivo `01`, el UUID del CFDI que la sustituye. Solo aplica a documentos del **Historial**.
 _Avoid_: anulación, baja, borrado
 
+**Acuse de cancelación**:
+El XML que devuelve el SAT al recibir o rechazar una **Cancelación**, guardado en Base64 dentro de la **Factura** porque la consulta de estado no lo vuelve a entregar.
+_Avoid_: comprobante de cancelación, respuesta del SAT
+
 **Historial**:
 La lista de las **Facturas** emitidas, de los **Complementos de pago** y de los **Borradores de factura** con **Resultado incierto**. Muestra el tipo de documento, la fecha, el folio, el **Cliente**, el total y el estado; se filtra por rango de fechas, por **Cliente** y por tipo. Cada entrada lleva a su detalle, donde se ven sus **Conceptos** y el UUID del **CFDI de origen** cuando lo tuvo; su XML y su PDF se descargan desde el **Historial** o desde el detalle.
 _Avoid_: listado, registro, bandeja

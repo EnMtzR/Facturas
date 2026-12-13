@@ -30,13 +30,31 @@ public sealed record InvoiceHistoryEntry(
     decimal Total,
     string Moneda,
     string? OriginCfdiUuid,
-    bool CanDownload)
+    bool CanDownload,
+    InvoiceStatus IssuedStatus = InvoiceStatus.Vigente,
+    bool CanCancel = false)
 {
-    public string StatusLabel => Status switch
-    {
-        InvoiceHistoryStatus.Issued => "Timbrada",
-        _ => "En duda",
-    };
+    public bool IsIssued => Status == InvoiceHistoryStatus.Issued;
+
+    public string StatusLabel => IsIssued
+        ? IssuedStatus switch
+        {
+            InvoiceStatus.CancellationInProgress => "En trámite",
+            InvoiceStatus.Cancelled => "Cancelada",
+            InvoiceStatus.CancellationRejected => "Rechazada",
+            _ => "Timbrada",
+        }
+        : "En duda";
+
+    public string StatusBadgeClass => IsIssued
+        ? IssuedStatus switch
+        {
+            InvoiceStatus.CancellationInProgress => "text-bg-info",
+            InvoiceStatus.Cancelled => "text-bg-secondary",
+            InvoiceStatus.CancellationRejected => "text-bg-danger",
+            _ => "text-bg-success",
+        }
+        : "text-bg-warning";
 
     /// <summary>
     /// Fila de una Factura emitida. <c>Id</c> es el de la Factura y lleva a su detalle.
@@ -52,7 +70,9 @@ public sealed record InvoiceHistoryEntry(
         Total: invoice.Total,
         Moneda: invoice.Moneda,
         OriginCfdiUuid: invoice.OriginCfdiUuid,
-        CanDownload: !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId));
+        CanDownload: !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId),
+        IssuedStatus: invoice.Status,
+        CanCancel: invoice.CanBeCancelled);
 
     /// <summary>
     /// Fila de un Borrador de factura con Timbrado incierto. <c>Id</c> es el del borrador y lleva

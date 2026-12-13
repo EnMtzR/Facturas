@@ -60,6 +60,38 @@ public sealed class IssuedInvoice
     public IReadOnlyList<IssuedConcept> Concepts => _concepts;
 
     /// <summary>
+    /// Estado de la Factura frente al SAT. Solo una consulta de estado la deja Cancelada.
+    /// </summary>
+    public InvoiceStatus Status { get; private set; } = InvoiceStatus.Vigente;
+
+    /// <summary>Motivo de cancelación del catálogo c_MotivoCancelacion.</summary>
+    public string? CancellationReason { get; private set; }
+
+    /// <summary>UUID de la Factura que sustituye a esta. Solo se guarda con el motivo 01.</summary>
+    public string? ReplacementUuid { get; private set; }
+
+    /// <summary>Fecha de la última solicitud de cancelación.</summary>
+    public DateTime? CancellationRequestedAt { get; private set; }
+
+    /// <summary>Último mensaje del Proveedor de timbrado o del SAT sobre la cancelación.</summary>
+    public string? CancellationMessage { get; private set; }
+
+    /// <summary>
+    /// Acuse de cancelación del SAT en Base64. Se guarda porque la consulta de estado no lo
+    /// vuelve a entregar.
+    /// </summary>
+    public string? CancellationAcknowledgement { get; private set; }
+
+    /// <summary>
+    /// Cancelabilidad que reportó el SAT en la última consulta. No es parte del estado; una
+    /// Factura cancelada conserva el valor que tenía.
+    /// </summary>
+    public string? CancelableStatus { get; private set; }
+
+    /// <summary>Fecha de la última consulta de estado al SAT.</summary>
+    public DateTime? StatusCheckedAt { get; private set; }
+
+    /// <summary>
     /// Estado del último Envío por correo. No afecta la validez fiscal de la Factura.
     /// </summary>
     public EmailStatus EmailStatus { get; private set; } = EmailStatus.NotSent;
@@ -71,6 +103,15 @@ public sealed class IssuedInvoice
     public string? EmailFailureReason { get; private set; }
 
     public DateTime? EmailSentAt { get; private set; }
+
+    /// <summary>La Factura acepta una nueva solicitud de cancelación.</summary>
+    public bool CanBeCancelled =>
+        InvoiceStatusCatalog.CanBeCancelled(Status) && !string.IsNullOrWhiteSpace(ProviderInvoiceId);
+
+    public bool IsCancelled => Status == InvoiceStatus.Cancelled;
+
+    public bool HasCancellationAcknowledgement =>
+        !string.IsNullOrWhiteSpace(CancellationAcknowledgement);
 
     private IssuedInvoice()
     {
@@ -149,4 +190,107 @@ public sealed class IssuedInvoice
         EmailFailureReason = reason;
         EmailSentAt = null;
     }
+
+    /// <summary>
+    /// Registra que el SAT recibió la solicitud de cancelación. No la marca cancelada: eso solo
+    /// ocurre al consultar el estado.
+    /// </summary>
+    public void MarkCancellationRequested(
+        string reason,
+        string? replacementUuid,
+        DateTime requestedAt,
+        string? acknowledgementBase64,
+        string message)
+    {
+        Status = InvoiceStatus.CancellationInProgress;
+        SetCancellationRequest(reason, replacementUuid, requestedAt, acknowledgementBase64, message);
+    }
+
+    /// <summary>
+    /// Registra que el SAT rechazó la cancelación. La Factura sigue vigente y puede reintentarse.
+    /// </summary>
+    public void MarkCancellationRejected(
+        string reason,
+        string? replacementUuid,
+        DateTime requestedAt,
+        string? acknowledgementBase64,
+        string message)
+    {
+        Status = InvoiceStatus.CancellationRejected;
+        SetCancellationRequest(reason, replacementUuid, requestedAt, acknowledgementBase64, message);
+    }
+
+    /// <summary>
+    /// Aplica el estado que reportó el SAT. Solo esta vía deja la Factura Cancelada. Una consulta
+    /// sin una solicitud conocida no borra un rechazo previo ni su mensaje.
+    /// </summary>
+    public void ApplyStatus(InvoiceStatusSnapshot snapshot, DateTime checkedAt)
+    {
+        StatusCheckedAt = checkedAt;
+        CancelableStatus = snapshot.CancelableStatus;
+
+        switch (snapshot.Status)
+        {
+            case SatInvoiceStatus.Cancelled:
+                Status = InvoiceStatus.Cancelled;
+                CancellationMessage = FirstFilled(
+                    snapshot.CancellationStatus,
+                    snapshot.Message,
+                    CancellationMessages.Cancelled);
+                break;
+
+            case SatInvoiceStatus.Cancelling:
+                Status = InvoiceStatus.CancellationInProgress;
+                CancellationMessage = FirstFilled(
+                    snapshot.CancellationStatus,
+                    snapshot.Message,
+                    CancellationMessages.InProgress);
+                break;
+
+            case SatInvoiceStatus.Vigente:
+                if (IsRejection(snapshot.CancellationStatus))
+                {
+                    Status = InvoiceStatus.CancellationRejected;
+                    CancellationMessage = snapshot.CancellationStatus;
+                }
+                else if (IsInProcess(snapshot.CancellationStatus))
+                {
+                    Status = InvoiceStatus.CancellationInProgress;
+                    CancellationMessage = snapshot.CancellationStatus;
+                }
+                else if (Status == InvoiceStatus.Vigente)
+                {
+                    CancellationMessage = snapshot.Message;
+                }
+
+                break;
+        }
+    }
+
+    private void SetCancellationRequest(
+        string reason,
+        string? replacementUuid,
+        DateTime requestedAt,
+        string? acknowledgementBase64,
+        string message)
+    {
+        CancellationReason = reason;
+        ReplacementUuid = replacementUuid;
+        CancellationRequestedAt = requestedAt;
+        CancellationAcknowledgement = acknowledgementBase64;
+        CancellationMessage = message;
+    }
+
+    private static bool IsRejection(string? cancellationStatus) =>
+        cancellationStatus is not null &&
+        (cancellationStatus.Contains("rechazada", StringComparison.OrdinalIgnoreCase) ||
+         cancellationStatus.Contains("vencido", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsInProcess(string? cancellationStatus) =>
+        cancellationStatus?.Contains("proceso", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string FirstFilled(string? first, string? second, string fallback) =>
+        !string.IsNullOrWhiteSpace(first) ? first
+        : !string.IsNullOrWhiteSpace(second) ? second
+        : fallback;
 }

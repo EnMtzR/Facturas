@@ -163,6 +163,13 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         issued.Property(invoice => invoice.EmailRecipient).HasMaxLength(Cliente.MaxEmailLength);
         issued.Property(invoice => invoice.EmailFailureReason).HasMaxLength(2000);
         issued.Property(invoice => invoice.OriginCfdiUuid).HasMaxLength(36);
+        issued.Property(invoice => invoice.Status)
+            .IsRequired()
+            .HasDefaultValue(InvoiceStatus.Vigente);
+        issued.Property(invoice => invoice.CancellationReason).HasMaxLength(2);
+        issued.Property(invoice => invoice.ReplacementUuid).HasMaxLength(36);
+        issued.Property(invoice => invoice.CancellationMessage).HasMaxLength(2000);
+        issued.Property(invoice => invoice.CancelableStatus).HasMaxLength(40);
         issued.HasMany(invoice => invoice.Concepts)
             .WithOne()
             .HasForeignKey("IssuedInvoiceId")

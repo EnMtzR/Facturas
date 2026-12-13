@@ -614,6 +614,12 @@ public class FacturaWebTests
 
         public Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request) =>
             throw new NotSupportedException();
+
+        public Task<ApiResponse<CancelInvoiceResponse>> CancelAsync(CancelInvoiceRequest request) =>
+            throw new NotSupportedException();
+
+        public Task<ApiResponse<InvoiceStatusResponse>> GetStatusAsync(InvoiceStatusRequest request) =>
+            throw new NotSupportedException();
     }
 
     private sealed class ScriptedStampProvider : IStampProvider
@@ -684,6 +690,18 @@ public class FacturaWebTests
             string email,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<CancellationProviderResult> CancelAsync(
+            string providerInvoiceId,
+            string reasonCode,
+            string? replacementUuid,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+            string providerInvoiceId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FixedStampProvider(StampResult result) : IStampProvider
@@ -714,6 +732,18 @@ public class FacturaWebTests
         public Task<Result> SendEmailAsync(
             string providerInvoiceId,
             string email,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<CancellationProviderResult> CancelAsync(
+            string providerInvoiceId,
+            string reasonCode,
+            string? replacementUuid,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+            string providerInvoiceId,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

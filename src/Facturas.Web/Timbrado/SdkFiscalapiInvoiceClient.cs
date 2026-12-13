@@ -25,6 +25,12 @@ public sealed class SdkFiscalapiInvoiceClient(IInvoiceService invoices) : IFisca
 
     public Task<ApiResponse<bool>> SendAsync(SendInvoiceRequest request) => invoices.SendAsync(request);
 
+    public Task<ApiResponse<CancelInvoiceResponse>> CancelAsync(CancelInvoiceRequest request) =>
+        invoices.CancelAsync(request);
+
+    public Task<ApiResponse<InvoiceStatusResponse>> GetStatusAsync(InvoiceStatusRequest request) =>
+        invoices.GetStatusAsync(request);
+
     public static SdkFiscalapiInvoiceClient Create(FiscalapiOptions options)
     {
         if (options.ConfigurationError is string error)

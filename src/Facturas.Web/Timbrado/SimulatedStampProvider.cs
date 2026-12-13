@@ -8,8 +8,8 @@ namespace Facturas.Web.Timbrado;
 /// Proveedor de timbrado simulado: devuelve un UUID y un folio sin salir a la red.
 /// Se usa como doble explícito en las pruebas y en el humo local sin credenciales.
 /// Recuerda cada llave de idempotencia para devolver el mismo resultado en un reintento.
-/// Por omisión no declara correo ni consulta de estado; la variante con correo permite probar
-/// el flujo cuando el proveedor sí puede enviar.
+/// Por omisión no declara correo; la variante con correo permite probar el flujo cuando el
+/// proveedor sí puede enviar. La cancelación se acepta y la consulta de estado la confirma.
 /// </summary>
 public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampProvider
 {
@@ -17,9 +17,10 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
     private readonly Dictionary<Guid, StampResult> _results = [];
     private readonly List<SimulatedInvoice> _stamped = [];
     private readonly List<(string Email, string ProviderInvoiceId)> _sentEmails = [];
+    private readonly Dictionary<string, SimulatedCancellation> _cancellations = [];
     private int _folio;
 
-    public StampProviderCapabilities Capabilities => new(CanSendEmail: canSendEmail, CanQueryStatus: false);
+    public StampProviderCapabilities Capabilities => new(CanSendEmail: canSendEmail, CanQueryStatus: true);
 
     public IReadOnlyList<(string Email, string ProviderInvoiceId)> SentEmails
     {
@@ -31,6 +32,23 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
             }
         }
     }
+
+    public IReadOnlyList<SimulatedCancellation> Cancellations
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _cancellations.Values.ToList();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Estado que la consulta reporta después de una cancelación simulada. Por omisión se
+    /// confirma de inmediato, como en el ambiente de pruebas de Fiscalapi.
+    /// </summary>
+    public SatInvoiceStatus StatusAfterCancellation { get; set; } = SatInvoiceStatus.Cancelled;
 
     public Task<StampResult> StampAsync(
         StampRequest request,
@@ -128,6 +146,68 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
         return Task.FromResult(Result.Success());
     }
 
+    public Task<CancellationProviderResult> CancelAsync(
+        string providerInvoiceId,
+        string reasonCode,
+        string? replacementUuid,
+        CancellationToken cancellationToken = default)
+    {
+        var acknowledgement = Convert.ToBase64String(Encoding.UTF8.GetBytes($"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <AcuseCancelacion Uuid="{providerInvoiceId}" Motivo="{reasonCode}" />
+            """));
+
+        lock (_gate)
+        {
+            _cancellations[providerInvoiceId] = new SimulatedCancellation(
+                providerInvoiceId,
+                reasonCode,
+                replacementUuid);
+        }
+
+        return Task.FromResult(CancellationProviderResult.Requested(
+            acknowledgement,
+            "El SAT recibió la solicitud de cancelación simulada."));
+    }
+
+    public Task<Result<InvoiceStatusSnapshot>> GetStatusAsync(
+        string providerInvoiceId,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (_cancellations.TryGetValue(providerInvoiceId, out var cancellation))
+            {
+                var status = StatusAfterCancellation;
+                if (status == SatInvoiceStatus.Cancelled)
+                {
+                    return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
+                        SatInvoiceStatus.Cancelled,
+                        "Cancelado sin aceptación",
+                        "No cancelable")));
+                }
+
+                if (status == SatInvoiceStatus.Cancelling)
+                {
+                    return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
+                        SatInvoiceStatus.Cancelling,
+                        "En proceso",
+                        "Cancelable con aceptación")));
+                }
+
+                return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
+                    SatInvoiceStatus.Vigente,
+                    "Solicitud rechazada",
+                    cancellation.ReasonCode == "01" ? "Cancelable con aceptación" : "Cancelable sin aceptación")));
+            }
+
+            return Task.FromResult(Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Vigente,
+                null,
+                "Cancelable sin aceptación")));
+        }
+    }
+
     private sealed record SimulatedInvoice(
         string EmisorRfc,
         string ReceptorRfc,
@@ -135,3 +215,8 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
         DateTime StampedAt,
         StampResult Result);
 }
+
+public sealed record SimulatedCancellation(
+    string ProviderInvoiceId,
+    string ReasonCode,
+    string? ReplacementUuid);

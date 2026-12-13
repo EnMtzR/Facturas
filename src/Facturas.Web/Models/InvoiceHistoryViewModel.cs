@@ -15,6 +15,9 @@ public sealed class InvoiceHistoryViewModel
 
     public required InvoiceHistoryFilter Filter { get; init; }
 
+    /// <summary>Facturas que se pueden elegir como sustituta con el motivo 01.</summary>
+    public required IReadOnlyList<IssuedInvoice> CancellationCandidates { get; init; }
+
     public bool HasFilters => Filter.HasFilters;
 
     public string FromText => Filter.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;

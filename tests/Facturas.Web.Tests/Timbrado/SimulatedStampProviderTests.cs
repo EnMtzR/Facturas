@@ -77,12 +77,45 @@ public class SimulatedStampProviderTests
     }
 
     [Fact]
-    public void The_simulated_provider_does_not_claim_optional_capabilities()
+    public void The_simulated_provider_does_not_claim_email_but_does_support_status()
     {
         var provider = new SimulatedStampProvider();
 
         Assert.False(provider.Capabilities.CanSendEmail);
-        Assert.False(provider.Capabilities.CanQueryStatus);
+        Assert.True(provider.Capabilities.CanQueryStatus);
+    }
+
+    [Fact]
+    public async Task A_simulated_cancellation_is_confirmed_by_the_status_query()
+    {
+        var provider = new SimulatedStampProvider();
+        var stamped = await provider.StampAsync(Request(), Guid.NewGuid());
+
+        var cancellation = await provider.CancelAsync(
+            stamped.ProviderInvoiceId!,
+            "02",
+            replacementUuid: null);
+        var status = await provider.GetStatusAsync(stamped.ProviderInvoiceId!);
+
+        Assert.Equal(CancellationProviderStatus.Requested, cancellation.Status);
+        Assert.False(string.IsNullOrWhiteSpace(cancellation.AcknowledgementBase64));
+        Assert.True(status.IsSuccess);
+        Assert.Equal(SatInvoiceStatus.Cancelled, status.Value!.Status);
+        Assert.Equal("No cancelable", status.Value.CancelableStatus);
+        var recorded = Assert.Single(provider.Cancellations);
+        Assert.Equal("02", recorded.ReasonCode);
+    }
+
+    [Fact]
+    public async Task The_simulated_provider_reports_a_vigente_invoice_before_cancellation()
+    {
+        var provider = new SimulatedStampProvider();
+
+        var status = await provider.GetStatusAsync("SIM-000001");
+
+        Assert.True(status.IsSuccess);
+        Assert.Equal(SatInvoiceStatus.Vigente, status.Value!.Status);
+        Assert.Equal("Cancelable sin aceptación", status.Value.CancelableStatus);
     }
 
     [Fact]

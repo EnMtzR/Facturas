@@ -29,6 +29,8 @@ public class IssuedInvoiceTests
         Assert.Equal(100m, invoice.Subtotal);
         Assert.Equal(16m, invoice.Taxes);
         Assert.Equal(116m, invoice.Total);
+        Assert.Equal(InvoiceStatus.Vigente, invoice.Status);
+        Assert.True(invoice.CanBeCancelled);
     }
 
     [Fact]

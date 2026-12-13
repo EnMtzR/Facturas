@@ -21,6 +21,7 @@ public class FacturasController(
     IStampProvider stampProvider,
     InvoiceStamper invoiceStamper,
     InvoiceEmailSender invoiceEmailSender,
+    InvoiceCanceller invoiceCanceller,
     CfdiImportService cfdiImportService) : Controller
 {
     [HttpGet]
@@ -48,11 +49,19 @@ public class FacturasController(
         }
 
         var filter = new InvoiceHistoryFilter(from, to, clienteId);
+        var visibleEntries = filter.Apply(entries);
+        var visibleIssuedIds = visibleEntries
+            .Where(entry => entry.IsIssued)
+            .Select(entry => entry.Id)
+            .ToHashSet();
         return View(new InvoiceHistoryViewModel
         {
-            Entries = filter.Apply(entries),
+            Entries = visibleEntries,
             Clientes = clientes,
             Filter = filter,
+            CancellationCandidates = issued
+                .Where(invoice => visibleIssuedIds.Contains(invoice.Id) && !invoice.IsCancelled)
+                .ToList(),
         });
     }
 
@@ -658,12 +667,25 @@ public class FacturasController(
             return NotFound();
         }
 
+        // Abrir el detalle es una de las dos formas de consultar el estado: la otra es el
+        // botón explícito. Solo la consulta puede dejar la Factura Cancelada.
+        if (stampProvider.Capabilities.CanQueryStatus && !invoice.IsCancelled &&
+            !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
+        {
+            await invoiceCanceller.RefreshStatusAsync(invoice, DateTime.Now, cancellationToken);
+        }
+
         var cliente = await clienteRepository.GetAsync(invoice.ClienteId, cancellationToken);
+        var issued = await issuedInvoiceRepository.ListAsync(cancellationToken);
         return View(new IssuedInvoiceViewModel
         {
             Invoice = invoice,
             Cliente = cliente,
             ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
+            ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
+            CancellationCandidates = issued
+                .Where(candidate => candidate.Id != invoice.Id && !candidate.IsCancelled)
+                .ToList(),
         });
     }
 
@@ -699,6 +721,107 @@ public class FacturasController(
         }
 
         return RedirectToAction(nameof(Issued), new { id });
+    }
+
+    /// <summary>
+    /// Pide la cancelación de la Factura. El resultado inmediato solo deja la solicitud en
+    /// trámite o rechazada; el estado final se confirma consultando al SAT.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(
+        int id,
+        string? reason,
+        string? replacementUuid,
+        string? returnTo,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        var outcome = await invoiceCanceller.CancelAsync(
+            invoice,
+            reason,
+            replacementUuid,
+            DateTime.Now,
+            cancellationToken);
+
+        if (outcome.Requested)
+        {
+            TempData["Success"] = outcome.Message;
+        }
+        else
+        {
+            TempData["Error"] = outcome.Message;
+        }
+
+        return string.Equals(returnTo, "history", StringComparison.Ordinal)
+            ? RedirectToAction(nameof(Index))
+            : RedirectToAction(nameof(Issued), new { id });
+    }
+
+    /// <summary>
+    /// Consulta el estado directamente al SAT. Es la única acción que puede dejar la Factura
+    /// Cancelada y también actualiza la cancelabilidad que se muestra en el detalle.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RefreshStatus(int id, CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        var outcome = await invoiceCanceller.RefreshStatusAsync(invoice, DateTime.Now, cancellationToken);
+        if (outcome.Succeeded)
+        {
+            TempData["Success"] = outcome.Message;
+        }
+        else
+        {
+            TempData["Error"] = outcome.Message;
+        }
+
+        return RedirectToAction(nameof(Issued), new { id });
+    }
+
+    /// <summary>
+    /// Descarga el acuse de cancelación que el SAT devolvió al recibir o rechazar la solicitud.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> DownloadCancellationAcknowledgement(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
+        if (invoice is null)
+        {
+            return NotFound();
+        }
+
+        if (!invoice.HasCancellationAcknowledgement)
+        {
+            TempData["Error"] = "Esta Factura no tiene un acuse de cancelación guardado.";
+            return RedirectToAction(nameof(Issued), new { id });
+        }
+
+        byte[] content;
+        try
+        {
+            content = Convert.FromBase64String(invoice.CancellationAcknowledgement!);
+        }
+        catch (FormatException)
+        {
+            TempData["Error"] = "El acuse de cancelación guardado no se pudo leer.";
+            return RedirectToAction(nameof(Issued), new { id });
+        }
+
+        return File(content, "application/xml", $"{invoice.Uuid}-acuse-cancelacion.xml");
     }
 
     [HttpGet]
