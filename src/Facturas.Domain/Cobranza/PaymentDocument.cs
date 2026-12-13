@@ -94,8 +94,8 @@ public sealed class PaymentDocument
         {
             errors.Add(new(
                 nameof(IssuedInvoice),
-                $"La Factura {invoice.Folio} mezcla tasas de IVA distintas; el complemento de pago " +
-                "todavía no sabe desglosarlas."));
+                $"La Factura {invoice.Folio} mezcla tasas de IVA distintas o no conserva el detalle " +
+                "de sus Conceptos; el complemento de pago todavía no sabe desglosarlas."));
         }
 
         if (partiality < MinPartiality || partiality > MaxPartiality)
@@ -146,6 +146,13 @@ public sealed class PaymentDocument
         }
 
         var taxRate = invoice.TaxRate ?? 0m;
+        if (decimal.Round(taxRate, MaxDecimals) != taxRate)
+        {
+            errors.Add(new(
+                nameof(TaxRate),
+                $"La tasa de IVA de la Factura {invoice.Folio} no debe tener más de {MaxDecimals} decimales."));
+        }
+
         if (taxRate > 0m)
         {
             if (taxBase <= 0m)

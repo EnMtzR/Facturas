@@ -109,10 +109,9 @@ public static class PaymentMessages
     /// <summary>Mensaje que explica exactamente qué Pagos impiden cancelar la Factura.</summary>
     public static string CancellationBlockedByPayments(
         string folio,
-        int activeComplements,
-        int withoutComplement) =>
-        $"No se puede cancelar la Factura {folio}: " +
-        $"{activeComplements} de sus Pagos tienen complemento de pago vigente y " +
-        $"{withoutComplement} no lo tienen. " +
-        "Cancela primero esos complementos o elimina los Pagos que no los tengan.";
+        int payments,
+        int activeComplements) =>
+        $"No se puede cancelar la Factura {folio}: tiene {payments} Pago(s) registrado(s) y " +
+        $"{activeComplements} con complemento de pago vigente. " +
+        "Cancela primero los complementos vigentes y elimina los Pagos que ya no se vayan a usar.";
 }

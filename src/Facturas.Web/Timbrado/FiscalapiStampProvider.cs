@@ -752,8 +752,7 @@ public sealed class FiscalapiStampProvider : IStampProvider
         }
 
         var isPayment = string.Equals(invoice.TypeCode, "P", StringComparison.OrdinalIgnoreCase) ||
-                        invoice.Complement?.Payment is not null ||
-                        invoice.Total == 0m;
+                        invoice.Complement?.Payment is not null;
         if (!isPayment)
         {
             return false;

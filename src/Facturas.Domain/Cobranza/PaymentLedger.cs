@@ -40,6 +40,4 @@ public sealed class PaymentLedger
 
     /// <summary>Parcialidad que corresponde al siguiente Complemento vigente de la Factura.</summary>
     public int NextPartiality(int invoiceId) => ActiveDocumentCount(invoiceId) + 1;
-
-    public bool HasActiveDocuments(int invoiceId) => ActiveDocumentCount(invoiceId) > 0;
 }

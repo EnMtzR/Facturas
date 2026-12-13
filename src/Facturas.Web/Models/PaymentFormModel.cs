@@ -50,7 +50,7 @@ public sealed class PaymentDocumentFormModel
 
     public string InvoiceUuid { get; set; } = string.Empty;
 
-    public string InvoiceMoneda { get; set; } = string.Empty;
+    public string InvoiceCurrency { get; set; } = string.Empty;
 
     public decimal InvoiceTotal { get; set; }
 

@@ -104,13 +104,15 @@ public sealed class IssuedInvoice : ICancellableCfdi
 
     public DateTime? EmailSentAt { get; private set; }
 
-    /// <summary>Tasa de IVA única de la Factura, o nula cuando no lleva impuestos o mezcla tasas.</summary>
+    /// <summary>
+    /// Tasa de IVA única de la Factura, o nula cuando no lleva impuestos, mezcla tasas o no
+    /// conserva el detalle de sus Conceptos.
+    /// </summary>
     public decimal? TaxRate
     {
         get
         {
             var rates = _concepts
-                .Where(concept => concept.TaxRate > 0m)
                 .Select(concept => concept.TaxRate)
                 .Distinct()
                 .ToList();
@@ -120,6 +122,15 @@ public sealed class IssuedInvoice : ICancellableCfdi
     }
 
     public bool HasTaxes => Taxes > 0m;
+
+    /// <summary>
+    /// La Factura admite un Pago: es PPD, no está cancelada y no tiene una cancelación en
+    /// trámite. Un rechazo de cancelación la deja vigente y sí admite pago.
+    /// </summary>
+    public bool CanBePaid =>
+        !IsCancelled &&
+        MetodoPago == MetodoPagoCatalog.Ppd &&
+        Status is InvoiceStatus.Vigente or InvoiceStatus.CancellationRejected;
 
     /// <summary>
     /// La Factura mezcla tasas de IVA distintas; el complemento de pago todavía no sabe
@@ -252,73 +263,9 @@ public sealed class IssuedInvoice : ICancellableCfdi
         StatusCheckedAt = checkedAt;
         CancelableStatus = snapshot.CancelableStatus;
 
-        switch (snapshot.Status)
-        {
-            case SatInvoiceStatus.Cancelled:
-                Status = InvoiceStatus.Cancelled;
-                CancellationMessage = FirstFilled(
-                    snapshot.CancellationStatusText,
-                    snapshot.Message,
-                    CancellationMessages.Cancelled);
-                break;
-
-            case SatInvoiceStatus.Cancelling:
-                Status = InvoiceStatus.CancellationInProgress;
-                CancellationMessage = FirstFilled(
-                    snapshot.CancellationStatusText,
-                    snapshot.Message,
-                    CancellationMessages.InProgress);
-                break;
-
-            case SatInvoiceStatus.Vigente:
-                switch (snapshot.CancellationState)
-                {
-                    case SatCancellationStatus.Rejected:
-                    case SatCancellationStatus.Expired:
-                        if (Status != InvoiceStatus.CancellationRejected ||
-                            string.IsNullOrWhiteSpace(CancellationMessage))
-                        {
-                            CancellationMessage = FirstFilled(
-                                snapshot.CancellationStatusText,
-                                snapshot.Message,
-                                CancellationMessages.Rejected);
-                        }
-
-                        Status = InvoiceStatus.CancellationRejected;
-                        break;
-
-                    case SatCancellationStatus.InProcess:
-                        Status = InvoiceStatus.CancellationInProgress;
-                        CancellationMessage = FirstFilled(
-                            snapshot.CancellationStatusText,
-                            snapshot.Message,
-                            CancellationMessages.InProgress);
-                        break;
-
-                    case SatCancellationStatus.None:
-                        if (Status == InvoiceStatus.CancellationInProgress)
-                        {
-                            Status = InvoiceStatus.Vigente;
-                            CancellationMessage = CancellationMessages.NotRequested;
-                        }
-                        else if (Status == InvoiceStatus.Vigente)
-                        {
-                            CancellationMessage = snapshot.Message;
-                        }
-
-                        break;
-
-                    case SatCancellationStatus.Unknown:
-                        if (Status == InvoiceStatus.Vigente)
-                        {
-                            CancellationMessage = snapshot.Message;
-                        }
-
-                        break;
-                }
-
-                break;
-        }
+        var applied = CancellationStatus.Apply(Status, CancellationMessage, snapshot);
+        Status = applied.Status;
+        CancellationMessage = applied.Message;
     }
 
     private void SetCancellationRequest(
@@ -334,9 +281,4 @@ public sealed class IssuedInvoice : ICancellableCfdi
         CancellationAcknowledgement = acknowledgementBase64;
         CancellationMessage = message;
     }
-
-    private static string FirstFilled(string? first, string? second, string fallback) =>
-        !string.IsNullOrWhiteSpace(first) ? first
-        : !string.IsNullOrWhiteSpace(second) ? second
-        : fallback;
 }

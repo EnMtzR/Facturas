@@ -68,6 +68,10 @@ public sealed class Payment
 
     public bool CanStamp => CanEdit;
 
+    /// <summary>El Pago cubre la Factura indicada con al menos un documento relacionado.</summary>
+    public bool Covers(int issuedInvoiceId) =>
+        _documents.Any(document => document.IssuedInvoiceId == issuedInvoiceId);
+
     /// <summary>Asigna el identificador que generó la persistencia. Solo lo usa el adaptador de datos.</summary>
     public void AssignId(int id) => Id = id;
 

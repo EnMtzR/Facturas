@@ -148,20 +148,19 @@ public sealed class InvoiceCanceller(
     {
         var payments = await paymentRepository.ListAsync(cancellationToken);
         var related = payments
-            .Where(payment => payment.Documents.Any(document => document.IssuedInvoiceId == invoice.Id))
+            .Where(payment => payment.Covers(invoice.Id))
             .ToList();
 
-        var activeComplements = related.Count(payment => payment.ActiveComplement is not null);
-        var withoutComplement = related.Count(payment => payment.Status == PaymentStatus.WithoutComplement);
-        if (activeComplements == 0 && withoutComplement == 0)
+        if (related.Count == 0)
         {
             return null;
         }
 
+        var activeComplements = related.Count(payment => payment.ActiveComplement is not null);
         return PaymentMessages.CancellationBlockedByPayments(
             invoice.Folio,
-            activeComplements,
-            withoutComplement);
+            related.Count,
+            activeComplements);
     }
 
     private async Task<CancellationOutcome> CancelCoreAsync(

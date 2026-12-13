@@ -102,6 +102,7 @@ Los documentos del sandbox no tienen validez fiscal; sirven para comprobar la in
 | Notas de crédito, nómina, retenciones, IEPS, monedas distintas de MXN, USD y EUR | Fuera de alcance. |
 | Inventario, precios de lista, cuentas por cobrar, conciliación de pagos | Fuera de alcance. |
 | Pagos con moneda distinta de la de las Facturas, excedentes, anticipos o sustitución de Facturas | Fuera de alcance. |
+| Un Pago que cubra Facturas con tasas de IVA distintas entre sí | Fuera de alcance: el complemento todavía no desglosa varias tasas. |
 | Facturar sin conexión a internet | El timbrado es en línea. Sin red no hay factura. |
 
 ## Cancelar una factura

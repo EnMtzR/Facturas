@@ -693,10 +693,7 @@ public class FacturasController(
             ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
             ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
             CancellationCandidates = CancellationCandidates(issued, invoice.Id),
-            CanRegisterPayment =
-                invoice.MetodoPago == MetodoPagoCatalog.Ppd &&
-                invoice.Status is InvoiceStatus.Vigente or InvoiceStatus.CancellationRejected &&
-                saldo > 0m,
+            CanRegisterPayment = invoice.CanBePaid && saldo > 0m,
             SaldoInsoluto = saldo,
         });
     }

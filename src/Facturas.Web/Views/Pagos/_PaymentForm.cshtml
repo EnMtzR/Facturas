@@ -99,22 +99,8 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="moneda">Moneda</label>
-                    @if (Model.IsEdit)
-                    {
-                        <select id="moneda" name="Moneda" class="form-select" required>
-                            @foreach (var moneda in Model.Monedas)
-                            {
-                                <option value="@moneda.Code" selected="@(moneda.Code == form.Moneda)">
-                                    @moneda.Code — @moneda.Description
-                                </option>
-                            }
-                        </select>
-                    }
-                    else
-                    {
-                        <input type="hidden" name="Moneda" value="@form.Moneda" />
-                        <input class="form-control" value="@MonedaCatalog.Describe(form.Moneda)" readonly />
-                    }
+                    <input type="hidden" name="Moneda" value="@form.Moneda" />
+                    <input id="moneda" class="form-control" value="@MonedaCatalog.Describe(form.Moneda)" readonly />
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="total">Total de la transferencia</label>
@@ -173,7 +159,7 @@
                                     </td>
                                     <td>
                                         @row.InvoiceFolio
-                                        <div class="small text-muted">@row.InvoiceMoneda · @row.InvoiceUuid</div>
+                                        <div class="small text-muted">@row.InvoiceCurrency · @row.InvoiceUuid</div>
                                     </td>
                                     <td class="text-end">@row.InvoiceRemaining.ToString("0.00", CultureInfo.InvariantCulture)</td>
                                     <td>

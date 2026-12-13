@@ -229,10 +229,12 @@ public sealed class PaymentStamper(
                 string.Join(" ", complement.Errors.Select(error => error.Message)));
         }
 
-        await paymentRepository.SaveAsync(payment, cancellationToken);
-
+        // El intento se resuelve antes de guardar el Complemento: si el proceso muere en medio,
+        // la verificación recupera el desenlace desde el último intento guardado.
         attempt.MarkStamped(result.Uuid!, result.Folio!, result.ProviderInvoiceId, stampedAt);
         await attemptRepository.SaveAsync(attempt, cancellationToken);
+
+        await paymentRepository.SaveAsync(payment, cancellationToken);
 
         return new PaymentStampOutcome(PaymentStampOutcomeStatus.Stamped, complement.Value, message);
     }

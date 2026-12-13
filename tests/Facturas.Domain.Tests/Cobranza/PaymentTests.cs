@@ -161,6 +161,28 @@ public class PaymentTests
         Assert.Equal(0m, ledger.RemainingBalance(invoice));
     }
 
+    [Fact]
+    public void A_document_rejects_an_invoice_that_mixes_tax_rates()
+    {
+        var cliente = CreateCliente();
+        var draft = DraftInvoice.Create(Now);
+        draft.SetCliente(cliente.Id, cliente.UsoCfdi);
+        draft.SetMetodoPago(MetodoPagoCatalog.Ppd);
+        draft.AddConcept(new DraftConceptData("01010101", "H87", "Martillo", 1m, 100m, 0.16m));
+        draft.AddConcept(new DraftConceptData("01010102", "H87", "Clavo", 1m, 100m, 0m));
+        var invoice = IssuedInvoice.Create(
+            draft,
+            cliente,
+            StampResult.Stamped(Guid.NewGuid().ToString(), "F-MIXTA", "provider-mixta"),
+            Now).Value!;
+        var payment = PaymentTotal(cliente, 216m);
+
+        var result = payment.AddDocument(invoice, "F", 1, 216m, 216m, 0m, 0m);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Errors, error => error.Message.Contains("mezcla tasas de IVA"));
+    }
+
     private static Payment PaymentTotal(Cliente cliente, decimal total) =>
         Payment.Create(
             cliente,

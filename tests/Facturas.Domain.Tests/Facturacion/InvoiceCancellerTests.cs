@@ -363,6 +363,47 @@ public class InvoiceCancellerTests
         Assert.Empty(scenario.Provider.Cancellations);
     }
 
+    [Fact]
+    public async Task A_factura_with_a_payment_whose_complement_was_cancelled_still_cannot_be_cancelled()
+    {
+        var scenario = new Scenario();
+        var cliente = Cliente.Create(new ClienteData(
+            Rfc: "XAXX010101000",
+            LegalName: "Comercializadora del Valle, S.A. de C.V.",
+            PostalCode: "64000",
+            RegimenFiscal: "601",
+            UsoCfdi: "G03",
+            Email: "cliente@example.com")).Value!;
+        var payment = Payment.Create(
+            cliente,
+            Now,
+            FormaPagoCatalog.Transferencia,
+            MonedaCatalog.Mxn,
+            116m,
+            "OP-1",
+            Now).Value!;
+        payment.AddDocument(scenario.Invoice, "F", 1, 116m, 116m, 0m, 100m);
+        payment.MarkComplementStamped("UUID-CP", "CP-1", "provider-cp", Now);
+        payment.ApplyComplementStatus(
+            new InvoiceStatusSnapshot(
+                SatInvoiceStatus.Cancelled,
+                SatCancellationStatus.CancelledWithAcceptance,
+                "Cancelado con aceptación",
+                "No cancelable"),
+            Now);
+
+        var canceller = new InvoiceCanceller(
+            scenario.Provider,
+            scenario.Repository,
+            new StubPaymentsRepository([payment]));
+
+        var outcome = await canceller.CancelAsync(scenario.Invoice, "02", null, Now);
+
+        Assert.Equal(CancellationOutcomeStatus.NotSent, outcome.Status);
+        Assert.Contains("Pago(s) registrado(s)", outcome.Message);
+        Assert.Empty(scenario.Provider.Cancellations);
+    }
+
     private sealed class Scenario
     {
         public Scenario()

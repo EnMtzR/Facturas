@@ -149,7 +149,7 @@ public class PagosController(
 
         if (!payment.CanEdit)
         {
-            TempData["Error"] = PaymentMessages.ActiveComplementExists;
+            TempData["Error"] = PaymentLockedMessage(payment);
             return RedirectToAction(nameof(Detail), new { id });
         }
 
@@ -203,7 +203,7 @@ public class PagosController(
 
         if (!payment.CanEdit)
         {
-            TempData["Error"] = PaymentMessages.ActiveComplementExists;
+            TempData["Error"] = PaymentLockedMessage(payment);
             return RedirectToAction(nameof(Detail), new { id });
         }
 
@@ -305,14 +305,7 @@ public class PagosController(
         var invoices = await issuedInvoiceRepository.ListAsync(cancellationToken);
         var payments = await paymentRepository.ListAsync(cancellationToken);
         var ledger = new PaymentLedger(payments);
-        var blockers = payment.GetStampBlockers(cliente, invoices, ledger);
-        if (blockers.Count > 0)
-        {
-            TempData["Error"] = string.Join(" ", blockers.Select(blocker => blocker.Message));
-            return RedirectToAction(nameof(Detail), new { id });
-        }
-
-        var outcome = await paymentStamper.StampAsync(payment, cliente, emisor, DateTime.Now, cancellationToken);
+        var outcome = await TryStampAsync(payment, cliente, emisor, invoices, ledger, cancellationToken);
         return RedirectToStampOutcome(outcome, id);
     }
 
@@ -342,7 +335,7 @@ public class PagosController(
 
         if (!payment.CanDelete)
         {
-            TempData["Error"] = PaymentMessages.ActiveComplementExists;
+            TempData["Error"] = PaymentLockedMessage(payment);
             return RedirectToAction(nameof(Detail), new { id });
         }
 
@@ -357,7 +350,6 @@ public class PagosController(
         int id,
         string? reason,
         string? replacementUuid,
-        string? returnTo,
         CancellationToken cancellationToken)
     {
         var payment = await paymentRepository.GetAsync(id, cancellationToken);
@@ -374,9 +366,7 @@ public class PagosController(
             cancellationToken);
 
         TempData[outcome.Requested ? "Success" : "Error"] = outcome.Message;
-        return string.Equals(returnTo, "payments", StringComparison.Ordinal)
-            ? RedirectToAction(nameof(Index))
-            : RedirectToAction(nameof(Detail), new { id });
+        return RedirectToAction(nameof(Detail), new { id });
     }
 
     [HttpPost]
@@ -482,15 +472,28 @@ public class PagosController(
             return RedirectToAction(nameof(Detail), new { id });
         }
 
+        var outcome = await TryStampAsync(payment, cliente, emisor, invoices, ledger, cancellationToken);
+        return RedirectToStampOutcome(outcome, id);
+    }
+
+    private async Task<PaymentStampOutcome> TryStampAsync(
+        Payment payment,
+        Cliente cliente,
+        Emisor emisor,
+        IReadOnlyList<IssuedInvoice> invoices,
+        PaymentLedger ledger,
+        CancellationToken cancellationToken)
+    {
         var blockers = payment.GetStampBlockers(cliente, invoices, ledger);
         if (blockers.Count > 0)
         {
-            TempData["Error"] = string.Join(" ", blockers.Select(blocker => blocker.Message));
-            return RedirectToAction(nameof(Detail), new { id });
+            return new PaymentStampOutcome(
+                PaymentStampOutcomeStatus.Blocked,
+                null,
+                string.Join(" ", blockers.Select(blocker => blocker.Message)));
         }
 
-        var outcome = await paymentStamper.StampAsync(payment, cliente, emisor, DateTime.Now, cancellationToken);
-        return RedirectToStampOutcome(outcome, id);
+        return await paymentStamper.StampAsync(payment, cliente, emisor, DateTime.Now, cancellationToken);
     }
 
     private IActionResult RedirectToStampOutcome(PaymentStampOutcome outcome, int paymentId)
@@ -501,8 +504,7 @@ public class PagosController(
             return RedirectToAction(nameof(Detail), new { id = paymentId });
         }
 
-        if (outcome.Status == PaymentStampOutcomeStatus.Uncertain &&
-            outcome.Message == PaymentMessages.Uncertain)
+        if (outcome.Status == PaymentStampOutcomeStatus.Uncertain)
         {
             return RedirectToAction(nameof(Detail), new { id = paymentId });
         }
@@ -590,6 +592,14 @@ public class PagosController(
             var taxRate = invoice.TaxRate ?? 0m;
             var taxBase = row.TaxBase ?? PaymentDocument.DefaultTaxBase(paidAmount, taxRate);
             var partiality = row.Partiality ?? ledger.NextPartiality(invoice.Id);
+            var expectedPartiality = ledger.NextPartiality(invoice.Id);
+            if (partiality != expectedPartiality)
+            {
+                ModelState.AddModelError(
+                    nameof(PaymentFormModel.Documents),
+                    $"La parcialidad de la Factura {invoice.Folio} debe ser {expectedPartiality}.");
+                continue;
+            }
 
             var added = payment.AddDocument(
                 invoice,
@@ -663,9 +673,7 @@ public class PagosController(
                 string.Equals(invoice.Moneda, moneda, StringComparison.Ordinal) ||
                 postedByInvoice.ContainsKey(invoice.Id))
             .Where(invoice =>
-                (invoice.MetodoPago == MetodoPagoCatalog.Ppd &&
-                 invoice.Status is InvoiceStatus.Vigente or InvoiceStatus.CancellationRejected &&
-                 ledger.RemainingBalance(invoice) > 0m) ||
+                (invoice.CanBePaid && ledger.RemainingBalance(invoice) > 0m) ||
                 postedByInvoice.ContainsKey(invoice.Id) ||
                 invoice.Id == includeInvoiceId)
             .OrderBy(invoice => invoice.IssuedAt)
@@ -679,7 +687,7 @@ public class PagosController(
             var taxRate = invoice.TaxRate ?? 0m;
             postedByInvoice.TryGetValue(invoice.Id, out var posted);
             var previous = posted?.PreviousBalance ?? remaining;
-            var paid = posted?.PaidAmount ?? (invoice.Id == includeInvoiceId ? remaining : remaining);
+            var paid = posted?.PaidAmount ?? remaining;
             var row = new PaymentDocumentFormModel
             {
                 InvoiceId = invoice.Id,
@@ -691,7 +699,7 @@ public class PagosController(
                 TaxBase = posted?.TaxBase ?? PaymentDocument.DefaultTaxBase(paid, taxRate),
                 InvoiceFolio = invoice.Folio,
                 InvoiceUuid = invoice.Uuid,
-                InvoiceMoneda = invoice.Moneda,
+                InvoiceCurrency = invoice.Moneda,
                 InvoiceTotal = invoice.Total,
                 InvoiceRemaining = remaining,
             };
@@ -721,7 +729,7 @@ public class PagosController(
             TaxBase = document.TaxBase,
             InvoiceFolio = document.InvoiceFolio,
             InvoiceUuid = document.InvoiceUuid,
-            InvoiceMoneda = document.InvoiceCurrency,
+            InvoiceCurrency = document.InvoiceCurrency,
         }).ToList(),
     };
 
@@ -730,6 +738,9 @@ public class PagosController(
         var normalized = (moneda ?? string.Empty).Trim().ToUpperInvariant();
         return MonedaCatalog.Codes.Contains(normalized) ? normalized : MonedaCatalog.Mxn;
     }
+
+    private static string PaymentLockedMessage(Payment payment) =>
+        payment.IsStampUncertain ? PaymentMessages.Locked : PaymentMessages.ActiveComplementExists;
 
     private void AddErrors(IReadOnlyList<ValidationError> errors)
     {
