@@ -16,6 +16,9 @@ public sealed class IssuedInvoice : ICancellableCfdi
 
     public string Folio { get; private set; } = string.Empty;
 
+    /// <summary>Serie del Emisor con la que se timbró la Factura.</summary>
+    public string Series { get; private set; } = string.Empty;
+
     /// <summary>
     /// Identificador de la Factura en el Proveedor de timbrado. Se necesita para descargar su XML y PDF.
     /// </summary>
@@ -159,7 +162,8 @@ public sealed class IssuedInvoice : ICancellableCfdi
         DraftInvoice draft,
         Cliente cliente,
         StampResult stamp,
-        DateTime issuedAt)
+        DateTime issuedAt,
+        string? series = null)
     {
         var errors = draft.GetStampBlockers().ToList();
 
@@ -182,6 +186,7 @@ public sealed class IssuedInvoice : ICancellableCfdi
         {
             Uuid = stamp.Uuid!.Trim(),
             Folio = stamp.Folio!.Trim(),
+            Series = series?.Trim() ?? string.Empty,
             ProviderInvoiceId = stamp.ProviderInvoiceId?.Trim() ?? string.Empty,
             IssuedAt = issuedAt,
             ClienteId = draft.ClienteId!.Value,

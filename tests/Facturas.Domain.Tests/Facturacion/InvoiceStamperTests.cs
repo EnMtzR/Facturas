@@ -25,6 +25,7 @@ public class InvoiceStamperTests
 
         Assert.Equal(StampOutcomeStatus.Stamped, outcome.Status);
         Assert.Equal("UUID-1", outcome.Invoice!.Uuid);
+        Assert.Equal("F", outcome.Invoice.Series);
         Assert.Equal(2, scenario.Provider.Calls.Count);
         Assert.Equal(scenario.Provider.Calls[0].Key, scenario.Provider.Calls[1].Key);
         Assert.Equal(scenario.Provider.Calls[0].Request.ReceptorRfc, scenario.Provider.Calls[1].Request.ReceptorRfc);

@@ -34,6 +34,20 @@ public class IssuedInvoiceTests
     }
 
     [Fact]
+    public void Create_keeps_the_emitter_series_with_which_the_invoice_was_stamped()
+    {
+        var result = IssuedInvoice.Create(
+            StampableDraft(),
+            ValidCliente(),
+            StampResult.Stamped("UUID-1", "F-1"),
+            IssuedAt,
+            series: "F");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("F", result.Value!.Series);
+    }
+
+    [Fact]
     public void Create_leaves_the_provider_invoice_id_empty_when_the_provider_does_not_return_one()
     {
         var result = IssuedInvoice.Create(

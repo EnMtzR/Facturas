@@ -258,7 +258,8 @@ public sealed class InvoiceStamper(
         CancellationToken cancellationToken)
     {
         draft.ClearStampUncertain();
-        var issued = IssuedInvoice.Create(draft, cliente, result, stampedAt);
+        var request = Deserialize(attempt);
+        var issued = IssuedInvoice.Create(draft, cliente, result, stampedAt, request.EmisorSerie);
         if (!issued.IsSuccess)
         {
             draft.MarkStampUncertain();

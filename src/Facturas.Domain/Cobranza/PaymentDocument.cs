@@ -168,6 +168,15 @@ public sealed class PaymentDocument
                     nameof(TaxBase),
                     $"La base de IVA de la Factura {invoice.Folio} no puede ser mayor que el importe pagado."));
             }
+
+            var expectedTax = decimal.Round(taxBase * taxRate, MaxDecimals, MidpointRounding.AwayFromZero);
+            if (decimal.Round(taxBase + expectedTax, MaxDecimals) != decimal.Round(paidAmount, MaxDecimals))
+            {
+                errors.Add(new(
+                    nameof(TaxBase),
+                    $"La base de IVA de la Factura {invoice.Folio} no corresponde al importe pagado " +
+                    $"con la tasa de IVA {taxRate:0.######}."));
+            }
         }
         else if (taxBase != 0m)
         {

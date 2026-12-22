@@ -310,6 +310,103 @@ public class PagosWebTests
     }
 
     [Fact]
+    public async Task A_previous_balance_above_the_current_saldo_is_rejected_when_saving()
+    {
+        var provider = new CapturingPaymentProvider();
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-1");
+
+        var response = await PostFormAsync(
+            client,
+            "/Pagos/Create",
+            "/Pagos/Create",
+            new Dictionary<string, string>
+            {
+                ["ClienteId"] = cliente.Id.ToString(CultureInfo.InvariantCulture),
+                ["PaymentDate"] = "2026-12-12",
+                ["FormaPago"] = "03",
+                ["Moneda"] = "MXN",
+                ["Total"] = "116",
+                ["OperationNumber"] = "SPEI-0001",
+                ["emit"] = "false",
+                ["Documents[0].InvoiceId"] = invoice.Id.ToString(CultureInfo.InvariantCulture),
+                ["Documents[0].Included"] = "true",
+                ["Documents[0].Partiality"] = "1",
+                ["Documents[0].PreviousBalance"] = "200",
+                ["Documents[0].PaidAmount"] = "116",
+                ["Documents[0].RemainingBalance"] = "84",
+                ["Documents[0].TaxBase"] = "100",
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(
+            "no puede ser mayor que su saldo insoluto vigente",
+            await HtmlTest.ReadHtmlAsync(response));
+        Assert.Empty(await ListStoredPaymentsAsync(factory));
+        Assert.Empty(provider.PaymentRequests);
+    }
+
+    [Fact]
+    public async Task A_related_document_keeps_the_series_of_its_invoice_when_the_emitter_changes_it()
+    {
+        var provider = new CapturingPaymentProvider();
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-1");
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var emisorRepository = scope.ServiceProvider.GetRequiredService<IEmisorRepository>();
+            var emisor = await emisorRepository.GetAsync();
+            Assert.NotNull(emisor);
+            emisor!.Update(new EmisorData(
+                Rfc: "ABC120101AB1",
+                LegalName: "Distribuidora del Norte, S.A. de C.V.",
+                RegimenFiscal: "601",
+                ExpeditionPostalCode: "64000",
+                Serie: "G"));
+            await emisorRepository.SaveAsync(emisor);
+        }
+
+        await CreatePaymentAsync(client, cliente, [invoice], 116m, emit: true);
+
+        var request = Assert.Single(provider.PaymentRequests);
+        Assert.Equal("G", request.EmisorSerie);
+        var document = Assert.Single(request.Documents);
+        Assert.Equal("F", document.InvoiceSeries);
+        Assert.Equal("F", (await GetStoredInvoiceAsync(factory, invoice.Id)).Series);
+    }
+
+    [Fact]
+    public async Task Verifying_without_a_match_explains_why_the_payment_stays_blocked()
+    {
+        var provider = new CapturingPaymentProvider
+        {
+            PaymentStampResult = StampResult.Uncertain(PaymentMessages.Uncertain),
+        };
+        await using var factory = WithProvider(provider);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var cliente = await SeedEmisorAndClienteAsync(factory);
+        var invoice = await SeedIssuedAsync(factory, cliente, "F-1");
+        var redirect = await CreatePaymentAsync(client, cliente, [invoice], 116m, emit: true);
+        var paymentId = PaymentIdFrom(redirect);
+
+        await PostFormAsync(
+            client,
+            $"/Pagos/Verify/{paymentId}",
+            $"/Pagos/Detail/{paymentId}",
+            []);
+
+        var detail = await HtmlTest.ReadHtmlAsync(await client.GetAsync($"/Pagos/Detail/{paymentId}"));
+        Assert.Contains(PaymentMessages.VerificationNotFound, detail);
+        var stored = await GetStoredPaymentAsync(factory, paymentId);
+        Assert.True(stored.IsStampUncertain);
+    }
+
+    [Fact]
     public async Task The_history_filter_separates_complements_from_invoices()
     {
         var provider = new CapturingPaymentProvider();
@@ -370,7 +467,8 @@ public class PagosWebTests
             draft,
             cliente,
             StampResult.Stamped(Guid.NewGuid().ToString(), folio, $"provider-{folio}"),
-            IssuedAt).Value!;
+            IssuedAt,
+            series: "F").Value!;
 
         using var scope = factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IIssuedInvoiceRepository>().AddAsync(invoice);
@@ -475,6 +573,8 @@ public class PagosWebTests
 
         public List<PaymentStampRequest> PaymentRequests { get; } = [];
 
+        public StampResult? PaymentStampResult { get; set; }
+
         public List<(string ProviderInvoiceId, string ReasonCode, string? ReplacementUuid)> Cancellations =>
             _cancellations;
 
@@ -507,6 +607,11 @@ public class PagosWebTests
             CancellationToken cancellationToken = default)
         {
             PaymentRequests.Add(request);
+            if (PaymentStampResult is not null)
+            {
+                return Task.FromResult(PaymentStampResult);
+            }
+
             var folio = $"CP-{Interlocked.Increment(ref _stamped)}";
             return Task.FromResult(StampResult.Stamped(Guid.NewGuid().ToString(), folio, $"provider-{folio}"));
         }

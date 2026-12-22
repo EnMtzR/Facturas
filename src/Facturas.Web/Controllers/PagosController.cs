@@ -504,7 +504,10 @@ public class PagosController(
             return RedirectToAction(nameof(Detail), new { id = paymentId });
         }
 
-        if (outcome.Status == PaymentStampOutcomeStatus.Uncertain)
+        // El detalle ya explica el resultado incierto genérico; un motivo específico de la
+        // verificación (no encontrado, consulta fallida) sí debe mostrarse.
+        if (outcome.Status == PaymentStampOutcomeStatus.Uncertain &&
+            outcome.Message == PaymentMessages.Uncertain)
         {
             return RedirectToAction(nameof(Detail), new { id = paymentId });
         }
@@ -578,7 +581,8 @@ public class PagosController(
                 continue;
             }
 
-            if (ledger.RemainingBalance(invoice) <= 0m)
+            var remaining = ledger.RemainingBalance(invoice);
+            if (remaining <= 0m)
             {
                 ModelState.AddModelError(
                     nameof(PaymentFormModel.Documents),
@@ -586,7 +590,16 @@ public class PagosController(
                 continue;
             }
 
-            var previousBalance = row.PreviousBalance ?? ledger.RemainingBalance(invoice);
+            var previousBalance = row.PreviousBalance ?? remaining;
+            if (previousBalance > decimal.Round(remaining, PaymentDocument.MaxDecimals))
+            {
+                ModelState.AddModelError(
+                    nameof(PaymentFormModel.Documents),
+                    $"El saldo anterior de la Factura {invoice.Folio} no puede ser mayor que su saldo " +
+                    $"insoluto vigente ({remaining:0.######}).");
+                continue;
+            }
+
             var paidAmount = row.PaidAmount ?? previousBalance;
             var remainingBalance = row.RemainingBalance ?? (previousBalance - paidAmount);
             var taxRate = invoice.TaxRate ?? 0m;
@@ -601,9 +614,12 @@ public class PagosController(
                 continue;
             }
 
+            var invoiceSeries = !string.IsNullOrWhiteSpace(invoice.Series)
+                ? invoice.Series
+                : emisor?.Serie ?? string.Empty;
             var added = payment.AddDocument(
                 invoice,
-                string.IsNullOrWhiteSpace(emisor?.Serie) ? string.Empty : emisor.Serie,
+                invoiceSeries,
                 partiality,
                 previousBalance,
                 paidAmount,

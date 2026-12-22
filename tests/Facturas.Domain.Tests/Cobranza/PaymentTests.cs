@@ -64,17 +64,22 @@ public class PaymentTests
         var badPartiality = payment.AddDocument(invoice, "F", 0, 116m, 116m, 0m, 100m);
         var paidOverBalance = payment.AddDocument(invoice, "F", 1, 100m, 116m, 0m, 100m);
         var wrongRemaining = payment.AddDocument(invoice, "F", 1, 116m, 50m, 10m, 43.103448m);
+        var wrongTaxBase = payment.AddDocument(invoice, "F", 1, 116m, 116m, 0m, 50m);
         var tooManyDecimals = payment.AddDocument(invoice, "F", 1, 116m, 50.1234567m, 65.8765433m, 43.103448m);
 
         Assert.False(badPartiality.IsSuccess);
         Assert.False(paidOverBalance.IsSuccess);
         Assert.False(wrongRemaining.IsSuccess);
+        Assert.False(wrongTaxBase.IsSuccess);
         Assert.False(tooManyDecimals.IsSuccess);
         Assert.Contains("parcialidad", Assert.Single(badPartiality.Errors).Message);
         Assert.Contains(
             paidOverBalance.Errors,
             error => error.Message.Contains("mayor que su saldo anterior"));
         Assert.Contains("saldo anterior menos", Assert.Single(wrongRemaining.Errors).Message);
+        Assert.Contains(
+            wrongTaxBase.Errors,
+            error => error.Message.Contains("no corresponde al importe pagado"));
         Assert.Contains(
             tooManyDecimals.Errors,
             error => error.Message.Contains("6 decimales"));

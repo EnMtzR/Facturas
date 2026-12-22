@@ -16,5 +16,5 @@ Una sola transferencia puede liquidar varias **Facturas** `PPD` del mismo **Clie
 - La **Parcialidad** y el Saldo insoluto son por Factura, no por Pago.
 - Los datos del Receptor del complemento se toman del **Cliente vigente**, no de la copia con la que se timbró cada Factura, porque el SAT valida el Receptor contra su padrón (`CFDI40143`, `CFDI40145`, `CFDI40148`). Si el RFC de una Factura no coincide con el del Cliente, el complemento se bloquea: primero habría que sustituir la Factura.
 - El SAT no cruza el Receptor del complemento contra el de la factura relacionada, así que la regla del mismo RFC se valida en la aplicación; es el único control que existe.
-- Cancelar el complemento devuelve el Saldo insoluto a todas las Facturas relacionadas y deja el Pago en *Sin complemento* para reemitirlo.
+- Cancelar el complemento devuelve el Saldo insoluto a todas las Facturas relacionadas y deja el Pago en *Complemento cancelado* para reemitirlo.
 - No hay sustitución de Facturas (`TipoRelación 04`): corregir un RFC cambiado queda fuera de alcance.
