@@ -150,6 +150,15 @@ public sealed class PaymentStamper(
                 cancellationToken);
         }
 
+        if (string.IsNullOrWhiteSpace(attempt.Series) &&
+            string.IsNullOrWhiteSpace(attempt.Folio))
+        {
+            return await MarkUncertainAsync(
+                attempt,
+                PaymentMessages.UncertainWithoutFolio,
+                cancellationToken);
+        }
+
         var lookup = await FindAsync(attempt, request, now, cancellationToken);
         if (!lookup.IsSuccess)
         {
@@ -168,7 +177,8 @@ public sealed class PaymentStamper(
                 cancellationToken);
         }
 
-        if (string.IsNullOrWhiteSpace(attempt.Folio))
+        if (string.IsNullOrWhiteSpace(attempt.Series) ||
+            string.IsNullOrWhiteSpace(attempt.Folio))
         {
             return await MarkUncertainAsync(
                 attempt,

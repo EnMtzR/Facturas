@@ -106,8 +106,23 @@ public class FacturadigitalStampFlowTests
         Assert.Equal(StampOutcomeStatus.Uncertain, outcome.Status);
         Assert.Equal(StampMessages.UncertainWithoutFolio, outcome.Message);
         Assert.Single(scenario.Provider.Calls);
-        Assert.Single(scenario.Provider.Lookups);
+        Assert.Empty(scenario.Provider.Lookups);
         Assert.True(scenario.Draft.IsStampUncertain);
+    }
+
+    [Fact]
+    public async Task Verification_with_only_folio_blocks_without_resending()
+    {
+        var scenario = new InvoiceScenario();
+        scenario.Provider.Then(StampResult.Uncertain("5034", folio: "1001"));
+        await scenario.StampAsync();
+
+        var outcome = await scenario.VerifyAsync();
+
+        Assert.Equal(StampOutcomeStatus.Uncertain, outcome.Status);
+        Assert.Equal(StampMessages.UncertainWithoutFolio, outcome.Message);
+        Assert.Single(scenario.Provider.Calls);
+        Assert.Single(scenario.Provider.Lookups);
     }
 
     [Fact]

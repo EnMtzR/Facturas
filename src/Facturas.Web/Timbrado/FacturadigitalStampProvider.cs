@@ -263,7 +263,7 @@ public sealed class FacturadigitalStampProvider : IStampProvider
         string email,
         CancellationToken cancellationToken = default) =>
         await SendEmailCoreAsync(
-            string.IsNullOrWhiteSpace(reference.ProviderInvoiceId) ? reference.Uuid : reference.ProviderInvoiceId,
+            string.IsNullOrWhiteSpace(reference.Uuid) ? reference.ProviderInvoiceId : reference.Uuid,
             email,
             cancellationToken);
 
@@ -348,9 +348,9 @@ public sealed class FacturadigitalStampProvider : IStampProvider
             return CancellationProviderResult.Failed(configurationError);
         }
 
-        var uuid = string.IsNullOrWhiteSpace(reference.ProviderInvoiceId)
-            ? reference.Uuid
-            : reference.ProviderInvoiceId;
+        var uuid = string.IsNullOrWhiteSpace(reference.Uuid)
+            ? reference.ProviderInvoiceId
+            : reference.Uuid;
         if (string.IsNullOrWhiteSpace(uuid))
         {
             return CancellationProviderResult.Failed(CancellationMessages.MissingProviderInvoiceId);
@@ -516,10 +516,10 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                     "Factura Digital no devolvió el estado de la factura.");
             }
 
-            var estado = GetString(sat, "estado");
-            var estatusCancelacion = GetString(sat, "estatuscancelacion");
-            var escancelable = GetString(sat, "escancelable");
-            var status = ToSatStatus(estado);
+            var satStatus = GetString(sat, "estado");
+            var cancellationStatus = GetString(sat, "estatuscancelacion");
+            var cancelableStatus = GetString(sat, "escancelable");
+            var status = ToSatStatus(satStatus);
             var message = status == SatInvoiceStatus.NotFound
                 ? "El SAT no encontró la Factura con los datos de la consulta. " +
                   "Una Factura recién timbrada puede tardar en aparecer."
@@ -527,9 +527,9 @@ public sealed class FacturadigitalStampProvider : IStampProvider
 
             return Result<InvoiceStatusSnapshot>.Success(new InvoiceStatusSnapshot(
                 status,
-                ToSatCancellationStatus(estatusCancelacion),
-                estatusCancelacion,
-                escancelable,
+                ToSatCancellationStatus(cancellationStatus),
+                cancellationStatus,
+                cancelableStatus,
                 message));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -564,11 +564,11 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                         ?? response.String("Folio")
                         ?? explicitFolio
                         ?? uuid;
-            var serie = (cfdi.ValueKind == JsonValueKind.Object
-                            ? GetString(cfdi, "Serie") ?? GetString(cfdi, "serie")
-                            : null)
-                        ?? response.String("Serie")
-                        ?? requestSeries;
+            var responseSeries = (cfdi.ValueKind == JsonValueKind.Object
+                                     ? GetString(cfdi, "Serie") ?? GetString(cfdi, "serie")
+                                     : null)
+                                 ?? response.String("Serie")
+                                 ?? requestSeries;
 
             if (string.IsNullOrWhiteSpace(uuid))
             {
@@ -587,7 +587,7 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                 uuid,
                 string.IsNullOrWhiteSpace(folio) ? uuid : folio,
                 uuid,
-                serie,
+                responseSeries,
                 xmlFile,
                 pdfFile);
         }
@@ -603,7 +603,7 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                            : null)
                        ?? response.String("UUID")
                        ?? response.String("uuid");
-            var serie = response.String("Serie") ?? response.String("serie") ?? requestSeries;
+            var responseSeries = response.String("Serie") ?? response.String("serie") ?? requestSeries;
             var folio = response.String("Folio")
                         ?? response.String("folio")
                         ?? explicitFolio
@@ -613,11 +613,11 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                 return StampResult.Uncertain(
                     "Factura Digital indicó que el CFDI ya estaba timbrado (timbre_previo), pero no devolvió el UUID. " +
                     "No vuelvas a timbrar hasta verificar el resultado.",
-                    series: serie,
+                    series: responseSeries,
                     folio: folio);
             }
 
-            return StampResult.Stamped(uuid, folio!, uuid, serie);
+            return StampResult.Stamped(uuid, folio!, uuid, responseSeries);
         }
 
         if (code == 5034)
@@ -626,9 +626,9 @@ public sealed class FacturadigitalStampProvider : IStampProvider
             var uuid = context.ValueKind == JsonValueKind.Object
                 ? GetString(context, "uuid") ?? GetString(context, "UUID")
                 : null;
-            var serie = response.String("Serie")
-                        ?? response.String("serie")
-                        ?? (context.ValueKind == JsonValueKind.Object ? GetString(context, "Serie") ?? GetString(context, "serie") : null);
+            var responseSeries = response.String("Serie")
+                                 ?? response.String("serie")
+                                 ?? (context.ValueKind == JsonValueKind.Object ? GetString(context, "Serie") ?? GetString(context, "serie") : null);
             var folio = response.String("Folio")
                         ?? response.String("folio")
                         ?? (context.ValueKind == JsonValueKind.Object ? GetString(context, "Folio") ?? GetString(context, "folio") : null);
@@ -636,7 +636,7 @@ public sealed class FacturadigitalStampProvider : IStampProvider
                 ? "El Proveedor de timbrado no confirmó el resultado: el CFDI pudo haberse timbrado. " +
                   "No vuelvas a timbrar hasta verificar el resultado."
                 : message;
-            return StampResult.Uncertain(uncertainMessage, uuid, serie, folio, uuid);
+            return StampResult.Uncertain(uncertainMessage, uuid, responseSeries, folio, uuid);
         }
 
         if (code == 5037)
@@ -1283,8 +1283,7 @@ public sealed class FacturadigitalStampProvider : IStampProvider
     private static bool IsTimbrePrevious(string? errorType, string message) =>
         string.Equals(errorType, "timbre_previo", StringComparison.OrdinalIgnoreCase) ||
         message.Contains("timbre_previo", StringComparison.OrdinalIgnoreCase) ||
-        message.Contains("timbre previo", StringComparison.OrdinalIgnoreCase) ||
-        message.TrimStart().StartsWith("307", StringComparison.OrdinalIgnoreCase);
+        message.Contains("timbre previo", StringComparison.OrdinalIgnoreCase);
 
     private static string RateSuffix(decimal rate)
     {
