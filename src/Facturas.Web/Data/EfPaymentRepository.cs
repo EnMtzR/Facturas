@@ -166,6 +166,12 @@ public sealed class EfPaymentRepository(FacturasDbContext context) : IPaymentRep
         record.Uuid = complement.Uuid;
         record.Folio = complement.Folio;
         record.ProviderInvoiceId = complement.ProviderInvoiceId;
+        record.ProviderName = complement.ProviderName;
+        record.EmisorRfc = complement.EmisorRfc;
+        record.ReceptorRfc = complement.ReceptorRfc;
+        record.Total = complement.Total;
+        record.XmlContent = complement.XmlContent;
+        record.PdfContent = complement.PdfContent;
         record.StampedAt = complement.StampedAt;
         record.Status = complement.Status;
         record.CancellationReason = complement.CancellationReason;
@@ -229,7 +235,13 @@ public sealed class EfPaymentRepository(FacturasDbContext context) : IPaymentRep
                 complement.EmailStatus,
                 complement.EmailRecipient,
                 complement.EmailFailureReason,
-                complement.EmailSentAt)));
+                complement.EmailSentAt,
+                complement.ProviderName,
+                complement.EmisorRfc,
+                complement.ReceptorRfc,
+                complement.Total,
+                complement.XmlContent,
+                complement.PdfContent)));
 
     private static void AssignChildIds(Payment payment, PaymentRecord record)
     {

@@ -24,6 +24,18 @@ public sealed class IssuedInvoice : ICancellableCfdi
     /// </summary>
     public string ProviderInvoiceId { get; private set; } = string.Empty;
 
+    /// <summary>Nombre canónico del Proveedor de timbrado que emitió la Factura.</summary>
+    public string ProviderName { get; private set; } = StampProviderNames.Default;
+
+    /// <summary>Copia del RFC del Emisor con el que se timbró la Factura.</summary>
+    public string EmisorRfc { get; private set; } = string.Empty;
+
+    /// <summary>Copia del XML timbrado cuando el proveedor no permite descargarlo después.</summary>
+    public byte[]? XmlContent { get; private set; }
+
+    /// <summary>Copia del PDF cuando el proveedor no permite descargarlo después.</summary>
+    public byte[]? PdfContent { get; private set; }
+
     public DateTime IssuedAt { get; private set; }
 
     public int ClienteId { get; private set; }
@@ -150,6 +162,18 @@ public sealed class IssuedInvoice : ICancellableCfdi
     public bool HasCancellationAcknowledgement =>
         !string.IsNullOrWhiteSpace(CancellationAcknowledgement);
 
+    public string ReceptorRfc => ClienteRfc;
+
+    public StampDocumentReference ToStampReference() =>
+        new(ProviderName, ProviderInvoiceId, Uuid, EmisorRfc, ReceptorRfc, Total);
+
+    public bool HasStoredXml => XmlContent is { Length: > 0 };
+
+    public bool HasStoredPdf => PdfContent is { Length: > 0 };
+
+    /// <summary>Asigna el identificador que generó la persistencia. Solo lo usa el adaptador de datos.</summary>
+    public void AssignId(int id) => Id = id;
+
     private IssuedInvoice()
     {
     }
@@ -163,7 +187,9 @@ public sealed class IssuedInvoice : ICancellableCfdi
         Cliente cliente,
         StampResult stamp,
         DateTime issuedAt,
-        string? series = null)
+        string? series = null,
+        string? providerName = null,
+        string? emisorRfc = null)
     {
         var errors = draft.GetStampBlockers().ToList();
 
@@ -188,6 +214,10 @@ public sealed class IssuedInvoice : ICancellableCfdi
             Folio = stamp.Folio!.Trim(),
             Series = series?.Trim() ?? string.Empty,
             ProviderInvoiceId = stamp.ProviderInvoiceId?.Trim() ?? string.Empty,
+            ProviderName = StampProviderNames.Normalize(providerName) ?? StampProviderNames.Default,
+            EmisorRfc = emisorRfc?.Trim() ?? string.Empty,
+            XmlContent = stamp.XmlFile?.Content,
+            PdfContent = stamp.PdfFile?.Content,
             IssuedAt = issuedAt,
             ClienteId = draft.ClienteId!.Value,
             ClienteRfc = cliente.Rfc,

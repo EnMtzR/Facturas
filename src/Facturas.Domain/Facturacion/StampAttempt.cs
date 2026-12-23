@@ -1,3 +1,5 @@
+using Facturas.Domain.Timbrado;
+
 namespace Facturas.Domain.Facturacion;
 
 /// <summary>
@@ -52,6 +54,9 @@ public sealed class StampAttempt
     /// <summary>Llave UUID v4 del intento. Nunca cambia mientras el intento siga sin resolverse.</summary>
     public Guid IdempotencyKey { get; private set; }
 
+    /// <summary>Nombre canónico del Proveedor de timbrado que atiende el intento.</summary>
+    public string ProviderName { get; private set; } = StampProviderNames.Default;
+
     /// <summary>Cuerpo exacto de la petición, serializado. Se reenvía tal cual en cada reintento.</summary>
     public string RequestBody { get; private set; } = string.Empty;
 
@@ -62,6 +67,9 @@ public sealed class StampAttempt
     public DateTime? ResolvedAt { get; private set; }
 
     public string? Uuid { get; private set; }
+
+    /// <summary>Serie reportada por el Proveedor de timbrado en un resultado incierto (5034).</summary>
+    public string? Series { get; private set; }
 
     public string? Folio { get; private set; }
 
@@ -83,10 +91,12 @@ public sealed class StampAttempt
         int draftInvoiceId,
         Guid idempotencyKey,
         string requestBody,
-        DateTime createdAt) => new()
+        DateTime createdAt,
+        string? providerName = null) => new()
         {
             DraftInvoiceId = draftInvoiceId,
             IdempotencyKey = idempotencyKey,
+            ProviderName = StampProviderNames.Normalize(providerName) ?? StampProviderNames.Default,
             RequestBody = requestBody,
             CreatedAt = createdAt,
             Status = StampAttemptStatus.Pending,
@@ -100,10 +110,12 @@ public sealed class StampAttempt
         int paymentId,
         Guid idempotencyKey,
         string requestBody,
-        DateTime createdAt) => new()
+        DateTime createdAt,
+        string? providerName = null) => new()
         {
             PaymentId = paymentId,
             IdempotencyKey = idempotencyKey,
+            ProviderName = StampProviderNames.Normalize(providerName) ?? StampProviderNames.Default,
             RequestBody = requestBody,
             CreatedAt = createdAt,
             Status = StampAttemptStatus.Pending,
@@ -121,17 +133,21 @@ public sealed class StampAttempt
         string? folio,
         string? providerInvoiceId,
         string? message,
-        int? paymentId = null) => new()
+        int? paymentId = null,
+        string? providerName = null,
+        string? series = null) => new()
         {
             Id = id,
             DraftInvoiceId = draftInvoiceId,
             PaymentId = paymentId,
             IdempotencyKey = idempotencyKey,
+            ProviderName = StampProviderNames.Normalize(providerName) ?? StampProviderNames.Default,
             RequestBody = requestBody,
             CreatedAt = createdAt,
             Status = status,
             ResolvedAt = resolvedAt,
             Uuid = uuid,
+            Series = series,
             Folio = folio,
             ProviderInvoiceId = providerInvoiceId,
             Message = message,
@@ -156,11 +172,38 @@ public sealed class StampAttempt
 
     /// <summary>
     /// El intento sigue sin resolverse: la Factura queda bloqueada hasta que alguien verifique.
+    /// Conserva la serie, el folio y el UUID que el proveedor haya reportado (por ejemplo en un
+    /// 5034) para poder buscar o reintentar con folio explícito.
     /// </summary>
-    public void MarkUncertain(string message)
+    public void MarkUncertain(
+        string message,
+        string? uuid = null,
+        string? series = null,
+        string? folio = null,
+        string? providerInvoiceId = null)
     {
         Status = StampAttemptStatus.Uncertain;
         Message = message;
         ResolvedAt = null;
+
+        if (!string.IsNullOrWhiteSpace(uuid))
+        {
+            Uuid = uuid.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(series))
+        {
+            Series = series.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(folio))
+        {
+            Folio = folio.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(providerInvoiceId))
+        {
+            ProviderInvoiceId = providerInvoiceId.Trim();
+        }
     }
 }

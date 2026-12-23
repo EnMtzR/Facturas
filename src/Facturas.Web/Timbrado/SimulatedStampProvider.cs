@@ -22,7 +22,10 @@ public sealed class SimulatedStampProvider(bool canSendEmail = false) : IStampPr
     private readonly Dictionary<string, SimulatedCancellation> _cancellations = [];
     private int _folio;
 
-    public StampProviderCapabilities Capabilities => new(CanSendEmail: canSendEmail, CanQueryStatus: true);
+    public string CurrentProviderName => StampProviderNames.Simulated;
+
+    public StampProviderCapabilities Capabilities =>
+        new(CanSendEmail: canSendEmail, CanQueryStatus: true, SupportsIdempotentRetry: true);
 
     public IReadOnlyList<(string Email, string ProviderInvoiceId)> SentEmails
     {

@@ -26,11 +26,14 @@ public sealed class FiscalapiStampProvider : IStampProvider
         _invoices = invoices;
     }
 
+    public string CurrentProviderName => StampProviderNames.Fiscalapi;
+
     /// <summary>
     /// Fiscalapi puede enviar correo y consultar estado; el consumidor debe leer estas banderas
-    /// en vez de asumirlas.
+    /// en vez de asumirlas. Tiene llave de idempotencia, así que el reintento automático es seguro.
     /// </summary>
-    public StampProviderCapabilities Capabilities => new(CanSendEmail: true, CanQueryStatus: true);
+    public StampProviderCapabilities Capabilities =>
+        new(CanSendEmail: true, CanQueryStatus: true, SupportsIdempotentRetry: true);
 
     public async Task<StampResult> StampAsync(
         StampRequest request,

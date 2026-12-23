@@ -86,7 +86,10 @@ public sealed class InvoiceEmailSender(
         DateTime now,
         CancellationToken cancellationToken = default)
     {
-        switch (BlockerFor(invoice, cliente, stampProvider.Capabilities.CanSendEmail))
+        switch (BlockerFor(
+                    invoice,
+                    cliente,
+                    stampProvider.CapabilitiesFor(invoice.ProviderName).CanSendEmail))
         {
             case EmailSendBlocker.Cancelled:
                 return EmailDeliveryOutcome.NotSent(EmailMessages.Cancelled);
@@ -99,7 +102,10 @@ public sealed class InvoiceEmailSender(
         }
 
         var email = cliente.Email.Trim();
-        var result = await stampProvider.SendEmailAsync(invoice.ProviderInvoiceId, email, cancellationToken);
+        var result = await stampProvider.SendEmailAsync(
+            invoice.ToStampReference(),
+            email,
+            cancellationToken);
         if (result.IsSuccess)
         {
             invoice.MarkEmailSent(email, now);
@@ -124,7 +130,10 @@ public sealed class InvoiceEmailSender(
         CancellationToken cancellationToken = default)
     {
         var complement = payment.ActiveComplement;
-        var blocker = BlockerFor(complement, cliente, stampProvider.Capabilities.CanSendEmail);
+        var blocker = BlockerFor(
+            complement,
+            cliente,
+            stampProvider.CapabilitiesFor(complement?.ProviderName ?? stampProvider.CurrentProviderName).CanSendEmail);
         switch (blocker)
         {
             case EmailSendBlocker.Cancelled:
@@ -141,7 +150,7 @@ public sealed class InvoiceEmailSender(
 
         var email = cliente.Email.Trim();
         var result = await stampProvider.SendEmailAsync(
-            complement!.ProviderInvoiceId,
+            complement!.ToStampReference(),
             email,
             cancellationToken);
         if (result.IsSuccess)

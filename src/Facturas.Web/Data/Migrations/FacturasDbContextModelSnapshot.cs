@@ -219,6 +219,13 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<int>("EmailStatus")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("EmisorRfc")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
                     b.Property<string>("Folio")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -252,10 +259,20 @@ namespace Facturas.Web.Data.Migrations
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
 
+                    b.Property<byte[]>("PdfContent")
+                        .HasColumnType("BLOB");
+
                     b.Property<string>("ProviderInvoiceId")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Fiscalapi");
 
                     b.Property<string>("ReplacementUuid")
                         .HasMaxLength(36)
@@ -305,6 +322,9 @@ namespace Facturas.Web.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("XmlContent")
+                        .HasColumnType("BLOB");
 
                     b.HasKey("Id");
 
@@ -512,6 +532,13 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<int>("EmailStatus")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("EmisorRfc")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
                     b.Property<string>("Folio")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -520,10 +547,27 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<int>("PaymentRecordId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("PdfContent")
+                        .HasColumnType("BLOB");
+
                     b.Property<string>("ProviderInvoiceId")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Fiscalapi");
+
+                    b.Property<string>("ReceptorRfc")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
 
                     b.Property<string>("ReplacementUuid")
                         .HasMaxLength(36)
@@ -538,10 +582,19 @@ namespace Facturas.Web.Data.Migrations
                     b.Property<DateTime?>("StatusCheckedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("Total")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("Uuid")
                         .IsRequired()
                         .HasMaxLength(36)
                         .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("XmlContent")
+                        .HasColumnType("BLOB");
 
                     b.HasKey("Id");
 
@@ -706,11 +759,22 @@ namespace Facturas.Web.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProviderName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Fiscalapi");
+
                     b.Property<string>("RequestBody")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Series")
+                        .HasMaxLength(25)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")

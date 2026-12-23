@@ -261,7 +261,12 @@ public sealed class Payment
         string uuid,
         string folio,
         string? providerInvoiceId,
-        DateTime stampedAt)
+        DateTime stampedAt,
+        string? providerName = null,
+        string? emisorRfc = null,
+        string? receptorRfc = null,
+        byte[]? xmlContent = null,
+        byte[]? pdfContent = null)
     {
         var existing = _complements.FirstOrDefault(complement =>
             string.Equals(complement.Uuid, uuid, StringComparison.OrdinalIgnoreCase));
@@ -276,9 +281,22 @@ public sealed class Payment
                 [new(nameof(ActiveComplement), PaymentMessages.ActiveComplementExists)]);
         }
 
+        var stamp = StampResult.Stamped(uuid, folio, providerInvoiceId);
+        stamp = stamp with
+        {
+            XmlFile = xmlContent is { Length: > 0 }
+                ? new StampFile(xmlContent, $"{uuid}.xml", "application/xml")
+                : null,
+            PdfFile = pdfContent is { Length: > 0 }
+                ? new StampFile(pdfContent, $"{uuid}.pdf", "application/pdf")
+                : null,
+        };
         var complement = PaymentComplement.Create(
-            StampResult.Stamped(uuid, folio, providerInvoiceId),
-            stampedAt);
+            stamp,
+            stampedAt,
+            providerName,
+            emisorRfc,
+            receptorRfc);
         _complements.Add(complement);
         IsStampUncertain = false;
         return Result<PaymentComplement>.Success(complement);

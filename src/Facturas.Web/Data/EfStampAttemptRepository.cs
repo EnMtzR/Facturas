@@ -83,6 +83,7 @@ public sealed class EfStampAttemptRepository(FacturasDbContext context) : IStamp
         record.Status = attempt.Status;
         record.ResolvedAt = attempt.ResolvedAt;
         record.Uuid = attempt.Uuid;
+        record.Series = attempt.Series;
         record.Folio = attempt.Folio;
         record.ProviderInvoiceId = attempt.ProviderInvoiceId;
         record.Message = attempt.Message;
@@ -102,18 +103,22 @@ public sealed class EfStampAttemptRepository(FacturasDbContext context) : IStamp
         record.Folio,
         record.ProviderInvoiceId,
         record.Message,
-        record.PaymentRecordId);
+        record.PaymentRecordId,
+        record.ProviderName,
+        record.Series);
 
     private static StampAttemptRecord ToRecord(StampAttempt attempt) => new()
     {
         DraftInvoiceRecordId = attempt.DraftInvoiceId,
         PaymentRecordId = attempt.PaymentId,
         IdempotencyKey = attempt.IdempotencyKey,
+        ProviderName = attempt.ProviderName,
         RequestBody = attempt.RequestBody,
         CreatedAt = attempt.CreatedAt,
         Status = attempt.Status,
         ResolvedAt = attempt.ResolvedAt,
         Uuid = attempt.Uuid,
+        Series = attempt.Series,
         Folio = attempt.Folio,
         ProviderInvoiceId = attempt.ProviderInvoiceId,
         Message = attempt.Message,

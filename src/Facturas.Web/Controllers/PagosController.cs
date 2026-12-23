@@ -260,8 +260,10 @@ public class PagosController(
         }
 
         var complement = payment.ActiveComplement;
+        var providerCapabilities = stampProvider.CapabilitiesFor(
+            complement?.ProviderName ?? stampProvider.CurrentProviderName);
         if (complement is not null &&
-            stampProvider.Capabilities.CanQueryStatus &&
+            providerCapabilities.CanQueryStatus &&
             !complement.IsCancelled &&
             !string.IsNullOrWhiteSpace(complement.ProviderInvoiceId))
         {
@@ -277,8 +279,8 @@ public class PagosController(
         {
             Payment = payment,
             Cliente = cliente,
-            ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
-            ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
+            ProviderCanSendEmail = providerCapabilities.CanSendEmail,
+            ProviderCanQueryStatus = providerCapabilities.CanQueryStatus,
         });
     }
 
@@ -386,13 +388,29 @@ public class PagosController(
 
     [HttpGet]
     public Task<IActionResult> DownloadXml(int id, int? complementId, CancellationToken cancellationToken) =>
-        DownloadAsync(id, complementId, (provider, providerInvoiceId) =>
-            provider.DownloadXmlAsync(providerInvoiceId, cancellationToken), cancellationToken);
+        DownloadAsync(
+            id,
+            complementId,
+            (provider, complement) => provider.DownloadXmlAsync(
+                complement.ToStampReference(),
+                cancellationToken),
+            complement => complement.XmlContent,
+            complement => $"{(string.IsNullOrWhiteSpace(complement.Uuid) ? complement.ProviderInvoiceId : complement.Uuid)}.xml",
+            "application/xml",
+            cancellationToken);
 
     [HttpGet]
     public Task<IActionResult> DownloadPdf(int id, int? complementId, CancellationToken cancellationToken) =>
-        DownloadAsync(id, complementId, (provider, providerInvoiceId) =>
-            provider.DownloadPdfAsync(providerInvoiceId, cancellationToken), cancellationToken);
+        DownloadAsync(
+            id,
+            complementId,
+            (provider, complement) => provider.DownloadPdfAsync(
+                complement.ToStampReference(),
+                cancellationToken),
+            complement => complement.PdfContent,
+            complement => $"{(string.IsNullOrWhiteSpace(complement.Uuid) ? complement.ProviderInvoiceId : complement.Uuid)}.pdf",
+            "application/pdf",
+            cancellationToken);
 
     [HttpGet]
     public async Task<IActionResult> DownloadCancellationAcknowledgement(
@@ -519,7 +537,10 @@ public class PagosController(
     private async Task<IActionResult> DownloadAsync(
         int id,
         int? complementId,
-        Func<IStampProvider, string, Task<Result<StampFile>>> download,
+        Func<IStampProvider, PaymentComplement, Task<Result<StampFile>>> download,
+        Func<PaymentComplement, byte[]?> storedContent,
+        Func<PaymentComplement, string> storedFileName,
+        string storedContentType,
         CancellationToken cancellationToken)
     {
         var payment = await paymentRepository.GetAsync(id, cancellationToken);
@@ -529,20 +550,31 @@ public class PagosController(
         }
 
         var complement = PickComplement(payment, complementId);
-        if (complement is null || string.IsNullOrWhiteSpace(complement.ProviderInvoiceId))
+        if (complement is null)
         {
             TempData["Error"] = PaymentMessages.MissingComplement;
             return RedirectToAction(nameof(Detail), new { id });
         }
 
-        var file = await download(stampProvider, complement.ProviderInvoiceId);
+        if (storedContent(complement) is { Length: > 0 } content)
+        {
+            return File(content, storedContentType, storedFileName(complement));
+        }
+
+        if (string.IsNullOrWhiteSpace(complement.ProviderInvoiceId))
+        {
+            TempData["Error"] = PaymentMessages.MissingComplement;
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+
+        var file = await download(stampProvider, complement);
         if (!file.IsSuccess)
         {
             TempData["Error"] = string.Join(" ", file.Errors.Select(error => error.Message));
             return RedirectToAction(nameof(Detail), new { id });
         }
 
-        return File(file.Value!.Content, file.Value.ContentType, file.Value.FileName);
+        return File(file.Value!.Content, file.Value!.ContentType, file.Value.FileName);
     }
 
     /// <summary>

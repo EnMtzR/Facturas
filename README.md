@@ -91,7 +91,7 @@ Al emitir, el complemento va como CFDI tipo `P` con moneda `XXX`, tipo de cambio
 
 El complemento timbrado aparece en el **Historial** etiquetado como Complemento de pago, con su XML y su PDF descargables y el mismo Envío por correo que una Factura. Cancelarlo devuelve el saldo insoluto a todas las Facturas relacionadas y deja el Pago reemisible; el Historial conserva el complemento cancelado y el nuevo si se reemite.
 
-El Proveedor de timbrado se elige en `Timbrado:Provider`. El valor por omisión es `Fiscalapi`; `Simulado` existe solo como doble para pruebas y humo sin red. La API key, el tenant, el identificador de la persona emisora y el ambiente (`Test` o `Live`) se leen de la configuración de la máquina —variables de entorno o user-secrets—, nunca de la base de datos ni del repositorio. Sin esa configuración la aplicación sigue abriendo, pero al timbrar explica en español qué falta.
+El Proveedor de timbrado se elige en `Timbrado:Provider`. El valor por omisión es `Fiscalapi`; `Facturadigital` usa la API REST v5 de Factura Digital y `Simulado` existe solo como doble para pruebas y humo sin red. La selección decide quién timbra documentos nuevos: cada Factura emitida, Complemento de pago e Intento de timbrado guarda el proveedor que lo emitió y las operaciones posteriores (descargas, correo, cancelación, consulta de estado y verificación) se enrutan a ese proveedor aunque la máquina cambie de configuración (ver ADR-0008). La API key, el tenant, el identificador de la persona emisora y el ambiente (`Test` o `Live`) de Fiscalapi, así como la API key y el ambiente (`Sandbox` o `Produccion`) de Factura Digital, se leen de la configuración de la máquina —variables de entorno o user-secrets—, nunca de la base de datos ni del repositorio. Sin esa configuración la aplicación sigue abriendo, pero al timbrar explica en español qué falta.
 
 ## Timbrado con Fiscalapi
 
@@ -112,15 +112,29 @@ $env:Fiscalapi__Environment = "Live"
 
 En la PC instalada no hay SDK: ahí las mismas credenciales se configuran como variables de entorno del usuario con `setx` (ver `Instrucciones.md`).
 
+## Timbrado con Factura Digital
+
+1. En Factura Digital, carga el CSD de la cuenta dueña de la `X-Api-Key` y configura los rangos de folios de la `Serie` del Emisor para los tipos `I` y `P`. El adaptador no envía `Emisor.Rfc` ni `Emisor.Nombre`: la API los toma de la cuenta.
+2. Configura la llave y el ambiente (por omisión `Sandbox`; `Produccion` es una decisión explícita):
+
+```powershell
+$env:Timbrado__Provider = "Facturadigital"
+$env:Facturadigital__ApiKey = "<api-key-del-ambiente>"
+$env:Facturadigital__Environment = "Sandbox"
+```
+
+3. `Facturadigital:TimeoutSeconds` vale 180 por omisión y nunca menos de 150, porque la API puede esperar hasta 120 segundos al proveedor de timbrado.
+4. Al timbrar se guardan localmente el XML y el PDF devueltos por la respuesta. Ante un `5034` no se reintenta automáticamente: la verificación resuelve por el UUID reportado, busca por serie y folio y solo si no aparece reenvía con la fecha fija y el folio explícito (ver ADR-0009). Esta recuperación queda provisional hasta validarla contra Factura Digital Sandbox.
+
 El humo contra el sandbox se ejecuta a mano; la suite automatizada nunca llama a la API real. Los pasos están en `Instrucciones.md`.
 
 ## Idempotencia y resultado incierto
 
 Antes de enviar una factura a timbrar, la aplicación guarda el **Intento de timbrado** con una llave UUID v4 y el cuerpo exacto de la petición. La llave viaja al Proveedor de timbrado y permite recuperar el resultado original sin timbrar otra vez.
 
-Si el Proveedor responde con un timeout o un error 5xx, la aplicación reintenta **una vez** con la misma llave y el mismo cuerpo. Si el reintento también deja el resultado en duda, el borrador queda **bloqueado en estado incierto**: no se puede editar, recargar ni volver a timbrar. La pantalla explica que la factura pudo haberse timbrado y ofrece **Verificar resultado**.
+Si el Proveedor responde con un timeout o un error 5xx, la aplicación reintenta **una vez** con la misma llave y el mismo cuerpo cuando el proveedor declara que tiene llave de idempotencia (Fiscalapi y el simulado). Si el reintento también deja el resultado en duda, el borrador queda **bloqueado en estado incierto**: no se puede editar, recargar ni volver a timbrar. La pantalla explica que la factura pudo haberse timbrado y ofrece **Verificar resultado**. Factura Digital no tiene llave de idempotencia, así que no se reintenta automáticamente y su verificación sigue la estrategia de ADR-0009.
 
-La verificación reintenta el intento con su llave original y, si la llave ya expiró, busca la factura por RFC del emisor y del receptor, total, conceptos y rango de fechas. Solo resuelve si hay exactamente una coincidencia; si hay varias, no adivina. Si la encuentra, la registra en el historial y libera el borrador; si no, el borrador sigue bloqueado y la aplicación pide no emitir otra factura. En ningún caso se genera una llave nueva de forma automática para una factura que ya tuvo un intento sin resolver. Si el Borrador es anterior a que el Uso de CFDI fuera propio de la factura, la verificación lo recupera del cuerpo del Intento original para que la Factura conserve el dato que se envió.
+Con Fiscalapi o el simulado, la verificación reintenta el intento con su llave original y, si la llave ya expiró, busca la factura por RFC del emisor y del receptor, total, conceptos y rango de fechas. Con Factura Digital resuelve por el `context.uuid` del `5034`, si no busca por serie y folio y solo si no aparece reenvía con la fecha fija y el folio explícito. En todos los casos solo resuelve si hay exactamente una coincidencia; si hay varias, no adivina. Si la encuentra, la registra en el historial y libera el borrador; si no, el borrador sigue bloqueado y la aplicación pide no emitir otra factura. En ningún caso se genera una llave nueva de forma automática para una factura que ya tuvo un intento sin resolver. Si el Borrador es anterior a que el Uso de CFDI fuera propio de la factura, la verificación lo recupera del cuerpo del Intento original para que la Factura conserve el dato que se envió.
 
 ## Pruebas
 

@@ -25,7 +25,8 @@ public sealed record StampRequest(
     string PaymentFormCode = FormaPagoCatalog.Efectivo,
     string PaymentMethodCode = MetodoPagoCatalog.Pue,
     string CurrencyCode = MonedaCatalog.Mxn,
-    decimal ExchangeRate = 1m)
+    decimal ExchangeRate = 1m,
+    string? Folio = null)
 {
     /// <summary>
     /// Nombre con el que el Proveedor de timbrado recibe el uso de CFDI. Se mantiene fuera de

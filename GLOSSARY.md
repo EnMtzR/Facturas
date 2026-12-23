@@ -59,7 +59,7 @@ Los datos que describen cómo se paga y en qué moneda se emite una **Factura** 
 _Avoid_: datos del cliente, configuración de la factura
 
 **Proveedor de timbrado**:
-El servicio externo que sella y timbra una **Factura** ante el SAT y devuelve su UUID. Fiscalapi es la implementación actual; la aplicación depende de una interfaz propia, no de él.
+El servicio externo que sella y timbra una **Factura** ante el SAT y devuelve su UUID. Fiscalapi y Factura Digital son implementaciones reales; el proveedor simulado es un doble de pruebas. La aplicación depende de una interfaz propia y cada documento queda ligado al proveedor que lo emitió.
 _Avoid_: PAC, timbrador, Fiscalapi
 
 **Timbrado**:
@@ -79,7 +79,7 @@ El estado de un **Borrador de factura** cuando el **Timbrado** pudo haber ocurri
 _Avoid_: error de red, fallo, timeout
 
 **Verificación**:
-La acción humana que reintenta el **Intento de timbrado** con su misma llave y, si la llave expiró, busca la **Factura** ya timbrada por RFC del **Emisor** y del **Receptor**, total, conceptos y rango de fechas. Solo resuelve si hay una única coincidencia. Si la encuentra, la registra en el historial; si no, el **Borrador de factura** sigue bloqueado.
+La acción humana que aclara un **Resultado incierto** según las capacidades del **Proveedor de timbrado**. Con llave de idempotencia reintenta el **Intento de timbrado** con su misma llave y, si la llave expiró, busca la **Factura** ya timbrada por RFC del **Emisor** y del **Receptor**, total, conceptos y rango de fechas. Sin llave de idempotencia (Factura Digital) resuelve por el UUID reportado, busca por serie y folio y, si no aparece, reenvía con la fecha fija y el folio explícito. En ambos casos solo resuelve si hay una única coincidencia; si la encuentra, la registra en el historial; si no, el **Borrador de factura** sigue bloqueado.
 _Avoid_: reintento ciego, reemisión, consulta de estado
 
 ## Cobranza

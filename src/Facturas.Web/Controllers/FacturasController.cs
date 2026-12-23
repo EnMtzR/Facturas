@@ -669,9 +669,11 @@ public class FacturasController(
             return NotFound();
         }
 
+        var providerCapabilities = stampProvider.CapabilitiesFor(invoice.ProviderName);
+
         // Abrir el detalle es una de las dos formas de consultar el estado: la otra es el
         // botón explícito. Solo la consulta puede dejar la Factura Cancelada.
-        if (stampProvider.Capabilities.CanQueryStatus && !invoice.IsCancelled &&
+        if (providerCapabilities.CanQueryStatus && !invoice.IsCancelled &&
             !string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
         {
             var refresh = await invoiceCanceller.RefreshStatusAsync(invoice, DateTime.Now, cancellationToken);
@@ -690,8 +692,8 @@ public class FacturasController(
         {
             Invoice = invoice,
             Cliente = cliente,
-            ProviderCanSendEmail = stampProvider.Capabilities.CanSendEmail,
-            ProviderCanQueryStatus = stampProvider.Capabilities.CanQueryStatus,
+            ProviderCanSendEmail = providerCapabilities.CanSendEmail,
+            ProviderCanQueryStatus = providerCapabilities.CanQueryStatus,
             CancellationCandidates = CancellationCandidates(issued, invoice.Id),
             CanRegisterPayment = invoice.CanBePaid && saldo > 0m,
             SaldoInsoluto = saldo,
@@ -869,15 +871,30 @@ public class FacturasController(
 
     [HttpGet]
     public Task<IActionResult> DownloadXml(int id, CancellationToken cancellationToken) =>
-        DownloadAsync(id, (provider, providerInvoiceId) => provider.DownloadXmlAsync(providerInvoiceId, cancellationToken), cancellationToken);
+        DownloadAsync(
+            id,
+            (provider, invoice) => provider.DownloadXmlAsync(invoice.ToStampReference(), cancellationToken),
+            invoice => invoice.XmlContent,
+            invoice => $"{(string.IsNullOrWhiteSpace(invoice.Uuid) ? invoice.ProviderInvoiceId : invoice.Uuid)}.xml",
+            "application/xml",
+            cancellationToken);
 
     [HttpGet]
     public Task<IActionResult> DownloadPdf(int id, CancellationToken cancellationToken) =>
-        DownloadAsync(id, (provider, providerInvoiceId) => provider.DownloadPdfAsync(providerInvoiceId, cancellationToken), cancellationToken);
+        DownloadAsync(
+            id,
+            (provider, invoice) => provider.DownloadPdfAsync(invoice.ToStampReference(), cancellationToken),
+            invoice => invoice.PdfContent,
+            invoice => $"{(string.IsNullOrWhiteSpace(invoice.Uuid) ? invoice.ProviderInvoiceId : invoice.Uuid)}.pdf",
+            "application/pdf",
+            cancellationToken);
 
     private async Task<IActionResult> DownloadAsync(
         int id,
-        Func<IStampProvider, string, Task<Result<StampFile>>> download,
+        Func<IStampProvider, IssuedInvoice, Task<Result<StampFile>>> download,
+        Func<IssuedInvoice, byte[]?> storedContent,
+        Func<IssuedInvoice, string> storedFileName,
+        string storedContentType,
         CancellationToken cancellationToken)
     {
         var invoice = await issuedInvoiceRepository.GetAsync(id, cancellationToken);
@@ -886,20 +903,25 @@ public class FacturasController(
             return NotFound();
         }
 
+        if (storedContent(invoice) is { Length: > 0 } content)
+        {
+            return File(content, storedContentType, storedFileName(invoice));
+        }
+
         if (string.IsNullOrWhiteSpace(invoice.ProviderInvoiceId))
         {
             TempData["Error"] = "Esta factura no tiene identificador del Proveedor de timbrado; no se puede descargar.";
             return RedirectToAction(nameof(Issued), new { id });
         }
 
-        var file = await download(stampProvider, invoice.ProviderInvoiceId);
+        var file = await download(stampProvider, invoice);
         if (!file.IsSuccess)
         {
             TempData["Error"] = string.Join(" ", file.Errors.Select(error => error.Message));
             return RedirectToAction(nameof(Issued), new { id });
         }
 
-        return File(file.Value!.Content, file.Value.ContentType, file.Value.FileName);
+        return File(file.Value!.Content, file.Value!.ContentType, file.Value.FileName);
     }
 
     private async Task<Result<CfdiImportResult>> ImportCfdiAsync(

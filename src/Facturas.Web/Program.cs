@@ -71,23 +71,32 @@ builder.Services.AddScoped<InvoiceEmailSender>();
 builder.Services.AddScoped<InvoiceCanceller>();
 builder.Services.AddScoped<CfdiImportService>();
 
-// El Proveedor de timbrado se elige en configuración. El simulado es un doble explícito para
-// pruebas y humo sin red; el valor por omisión es el adaptador real de Fiscalapi.
+// Los Proveedores de timbrado disponibles se registran todos; el enrutador decide cuál atiende
+// los documentos nuevos (Timbrado:Provider) y cuál guardó cada documento para las operaciones
+// posteriores. El simulado es un doble explícito para pruebas y humo sin red; el valor por
+// omisión es Fiscalapi.
 var fiscalapiOptions = builder.Configuration
     .GetSection(FiscalapiOptions.SectionName)
     .Get<FiscalapiOptions>() ?? new FiscalapiOptions();
 builder.Services.AddSingleton(fiscalapiOptions);
 
-var stampProvider = builder.Configuration[StampProviderNames.ConfigurationKey] ?? StampProviderNames.Fiscalapi;
-if (string.Equals(stampProvider, StampProviderNames.Simulated, StringComparison.OrdinalIgnoreCase))
-{
-    builder.Services.AddSingleton<IStampProvider, SimulatedStampProvider>();
-}
-else
-{
-    builder.Services.AddSingleton<IStampProvider>(services =>
-        new FiscalapiStampProvider(services.GetRequiredService<FiscalapiOptions>()));
-}
+var facturadigitalOptions = builder.Configuration
+    .GetSection(FacturadigitalOptions.SectionName)
+    .Get<FacturadigitalOptions>() ?? new FacturadigitalOptions();
+builder.Services.AddSingleton(facturadigitalOptions);
+
+builder.Services.AddSingleton<FiscalapiStampProvider>();
+builder.Services.AddSingleton<FacturadigitalStampProvider>();
+builder.Services.AddSingleton<SimulatedStampProvider>();
+
+var configuredProvider = Facturas.Domain.Timbrado.StampProviderNames.Normalize(
+    builder.Configuration[Facturas.Web.Timbrado.StampProviderNames.ConfigurationKey])
+    ?? Facturas.Domain.Timbrado.StampProviderNames.Default;
+builder.Services.AddSingleton<IStampProvider>(services => new StampProviderRouter(
+    configuredProvider,
+    (Facturas.Web.Timbrado.StampProviderNames.Fiscalapi, services.GetRequiredService<FiscalapiStampProvider>()),
+    (Facturas.Web.Timbrado.StampProviderNames.Facturadigital, services.GetRequiredService<FacturadigitalStampProvider>()),
+    (Facturas.Web.Timbrado.StampProviderNames.Simulated, services.GetRequiredService<SimulatedStampProvider>())));
 
 var app = builder.Build();
 

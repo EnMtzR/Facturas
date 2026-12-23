@@ -1,4 +1,5 @@
 using Facturas.Domain.Facturacion;
+using Facturas.Domain.Timbrado;
 
 namespace Facturas.Web.Data;
 
@@ -16,6 +17,8 @@ public sealed class StampAttemptRecord
 
     public Guid IdempotencyKey { get; set; }
 
+    public string ProviderName { get; set; } = StampProviderNames.Default;
+
     public string RequestBody { get; set; } = string.Empty;
 
     public DateTime CreatedAt { get; set; }
@@ -25,6 +28,8 @@ public sealed class StampAttemptRecord
     public DateTime? ResolvedAt { get; set; }
 
     public string? Uuid { get; set; }
+
+    public string? Series { get; set; }
 
     public string? Folio { get; set; }
 

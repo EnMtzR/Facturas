@@ -32,6 +32,11 @@ public static class PaymentMessages
         "El intento anterior fue rechazado: no hay un complemento emitido. " +
         "Ya puedes corregir el Pago y volver a timbrar.";
 
+    public const string UncertainWithoutFolio =
+        "El Proveedor de timbrado reportó un resultado incierto sin serie ni folio, así que no se " +
+        "puede buscar ni reenviar con seguridad. El Pago sigue bloqueado: no emitas otro complemento. " +
+        "Anota la fecha y la hora y contacta a soporte de tu Proveedor de timbrado.";
+
     public const string VerificationNotFound =
         "No se pudo confirmar el timbrado y no se encontró un complemento de pago con los datos de este Pago. " +
         "El Pago sigue bloqueado: no emitas otro complemento. Anota la fecha y la hora y contacta a soporte de tu Proveedor de timbrado.";

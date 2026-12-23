@@ -11,4 +11,7 @@ public sealed record PaymentLookupCriteria(
     decimal Total,
     IReadOnlyList<string> PaidInvoiceUuids,
     DateTime From,
-    DateTime To);
+    DateTime To,
+    string? Series = null,
+    string? Folio = null,
+    string? ProviderName = null);

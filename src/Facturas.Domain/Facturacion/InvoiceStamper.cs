@@ -51,7 +51,8 @@ public sealed class InvoiceStamper(
             draft.Id,
             Guid.NewGuid(),
             JsonSerializer.Serialize(request, JsonOptions),
-            now);
+            now,
+            stampProvider.CurrentProviderName);
 
         // El intento se persiste antes de enviar. Si el proceso muere de aquí en adelante,
         // el borrador queda bloqueado y el intento se puede verificar al reiniciar.
@@ -59,10 +60,12 @@ public sealed class InvoiceStamper(
         await LockAsync(draft, cancellationToken);
 
         var result = await SendAsync(attempt, cancellationToken);
-        if (result.Status == StampStatus.Uncertain)
+        if (result.Status == StampStatus.Uncertain &&
+            stampProvider.CapabilitiesFor(attempt.ProviderName).SupportsIdempotentRetry)
         {
             // Un reintento, siempre con la misma llave y el mismo cuerpo. El proveedor
-            // devuelve el resultado original si ya se timbró.
+            // devuelve el resultado original si ya se timbró. Con Factura Digital no hay
+            // llave de idempotencia: reintentar a ciegas puede emitir otro CFDI.
             result = await SendAsync(attempt, cancellationToken);
         }
 
@@ -92,6 +95,11 @@ public sealed class InvoiceStamper(
             await LockAsync(draft, cancellationToken);
         }
 
+        if (!stampProvider.CapabilitiesFor(attempt.ProviderName).SupportsIdempotentRetry)
+        {
+            return await VerifyWithoutIdempotencyAsync(draft, cliente, attempt, now, cancellationToken);
+        }
+
         var result = await SendAsync(attempt, cancellationToken);
         if (result.Status != StampStatus.Uncertain)
         {
@@ -117,6 +125,78 @@ public sealed class InvoiceStamper(
             ? StampMessages.VerificationNotFound
             : lookup.Errors.FirstOrDefault()?.Message ?? StampMessages.VerificationLookupFailed;
         return await MarkUncertainAsync(attempt, message, cancellationToken);
+    }
+
+    /// <summary>
+    /// Verificación de un proveedor sin llave de idempotencia (Factura Digital): no se reenvía
+    /// el mismo cuerpo a ciegas. Si el 5034 trajo el UUID, se resuelve como timbrada; si no, se
+    /// busca por serie y folio en los listados y, solo si no aparece, se reenvía una vez con la
+    /// fecha fija original y el folio explícito reportado. Sin serie o folio queda bloqueado.
+    /// </summary>
+    private async Task<StampOutcome> VerifyWithoutIdempotencyAsync(
+        DraftInvoice draft,
+        Cliente cliente,
+        StampAttempt attempt,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var request = Deserialize(attempt);
+        if (!string.IsNullOrWhiteSpace(attempt.Uuid))
+        {
+            var folio = string.IsNullOrWhiteSpace(attempt.Folio) ? attempt.Uuid! : attempt.Folio!;
+            var resolved = StampResult.Stamped(
+                attempt.Uuid!,
+                folio,
+                attempt.ProviderInvoiceId ?? attempt.Uuid!,
+                attempt.Series ?? request.EmisorSerie);
+            return await ResolveStampedAsync(
+                draft,
+                cliente,
+                attempt,
+                resolved,
+                attempt.CreatedAt,
+                StampMessages.ResolvedFromLookup,
+                cancellationToken);
+        }
+
+        var lookup = await FindAsync(attempt, request, now, cancellationToken);
+        if (!lookup.IsSuccess)
+        {
+            var failure = lookup.Errors.FirstOrDefault()?.Message ?? StampMessages.VerificationLookupFailed;
+            return await MarkUncertainAsync(attempt, failure, cancellationToken);
+        }
+
+        if (lookup.Value is not null)
+        {
+            return await ResolveStampedAsync(
+                draft,
+                cliente,
+                attempt,
+                lookup.Value,
+                attempt.CreatedAt,
+                StampMessages.ResolvedFromLookup,
+                cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(attempt.Folio))
+        {
+            return await MarkUncertainAsync(
+                attempt,
+                StampMessages.UncertainWithoutFolio,
+                cancellationToken);
+        }
+
+        // No aparece en los listados: se reenvía una sola vez con la misma Fecha fija y el
+        // Folio explícito reportado por el 5034. Si ya se había timbrado, el proveedor debe
+        // responder timbre_previo con su UUID y no se emite otro CFDI.
+        var resend = request with { Folio = attempt.Folio };
+        var result = await SendAsync(attempt, resend, cancellationToken);
+        if (result.Status == StampStatus.Uncertain)
+        {
+            return await MarkUncertainAsync(attempt, result, cancellationToken);
+        }
+
+        return await ApplyAsync(draft, cliente, attempt, result, now, StampOperation.Verify, cancellationToken);
     }
 
     /// <summary>
@@ -199,7 +279,11 @@ public sealed class InvoiceStamper(
             request.Total,
             request.Concepts,
             attempt.CreatedAt.AddHours(-1),
-            now);
+            now,
+            attempt.Series,
+            attempt.Folio,
+            attempt.Uuid,
+            attempt.ProviderName);
 
         return GuardAsync(
             () => stampProvider.FindStampedAsync(criteria, cancellationToken),
@@ -235,18 +319,24 @@ public sealed class InvoiceStamper(
                     : StampMessages.RejectionDetail(result.Message),
                 resolvedAt,
                 cancellationToken),
-            _ => await MarkUncertainAsync(attempt, StampMessages.Uncertain, cancellationToken),
+            _ => await MarkUncertainAsync(attempt, result, cancellationToken),
         };
 
-    private Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken)
-    {
-        var request = Deserialize(attempt);
+    private Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken) =>
+        SendAsync(attempt, Deserialize(attempt), cancellationToken);
 
-        return GuardAsync(
-            () => stampProvider.StampAsync(request, attempt.IdempotencyKey, cancellationToken),
+    private Task<StampResult> SendAsync(
+        StampAttempt attempt,
+        StampRequest request,
+        CancellationToken cancellationToken) =>
+        GuardAsync(
+            () => stampProvider.StampAsync(
+                request,
+                attempt.IdempotencyKey,
+                attempt.ProviderName,
+                cancellationToken),
             () => StampResult.Uncertain(StampMessages.Uncertain),
             cancellationToken);
-    }
 
     private async Task<StampOutcome> ResolveStampedAsync(
         DraftInvoice draft,
@@ -259,7 +349,14 @@ public sealed class InvoiceStamper(
     {
         draft.ClearStampUncertain();
         var request = Deserialize(attempt);
-        var issued = IssuedInvoice.Create(draft, cliente, result, stampedAt, request.EmisorSerie);
+        var issued = IssuedInvoice.Create(
+            draft,
+            cliente,
+            result,
+            stampedAt,
+            string.IsNullOrWhiteSpace(result.Series) ? request.EmisorSerie : result.Series,
+            attempt.ProviderName,
+            request.EmisorRfc);
         if (!issued.IsSuccess)
         {
             draft.MarkStampUncertain();
@@ -302,12 +399,24 @@ public sealed class InvoiceStamper(
         return new StampOutcome(StampOutcomeStatus.Rejected, null, message);
     }
 
-    private async Task<StampOutcome> MarkUncertainAsync(
+    private Task<StampOutcome> MarkUncertainAsync(
         StampAttempt attempt,
         string message,
+        CancellationToken cancellationToken) =>
+        MarkUncertainAsync(attempt, StampResult.Uncertain(message), cancellationToken);
+
+    private async Task<StampOutcome> MarkUncertainAsync(
+        StampAttempt attempt,
+        StampResult result,
         CancellationToken cancellationToken)
     {
-        attempt.MarkUncertain(message);
+        var message = string.IsNullOrWhiteSpace(result.Message) ? StampMessages.Uncertain : result.Message;
+        attempt.MarkUncertain(
+            message,
+            result.Uuid,
+            result.Series,
+            result.Folio,
+            result.ProviderInvoiceId);
         await attemptRepository.SaveAsync(attempt, cancellationToken);
         return new StampOutcome(StampOutcomeStatus.Uncertain, null, message);
     }

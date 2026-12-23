@@ -53,7 +53,8 @@ public sealed class PaymentStamper(
             payment.Id,
             Guid.NewGuid(),
             JsonSerializer.Serialize(request, JsonOptions),
-            now);
+            now,
+            stampProvider.CurrentProviderName);
 
         // El intento se persiste antes de enviar. Si el proceso muere de aquí en adelante,
         // el Pago queda bloqueado y el intento se puede verificar al reiniciar.
@@ -61,7 +62,8 @@ public sealed class PaymentStamper(
         await LockAsync(payment, cancellationToken);
 
         var result = await SendAsync(attempt, cancellationToken);
-        if (result.Status == StampStatus.Uncertain)
+        if (result.Status == StampStatus.Uncertain &&
+            stampProvider.CapabilitiesFor(attempt.ProviderName).SupportsIdempotentRetry)
         {
             result = await SendAsync(attempt, cancellationToken);
         }
@@ -89,6 +91,11 @@ public sealed class PaymentStamper(
             await LockAsync(payment, cancellationToken);
         }
 
+        if (!stampProvider.CapabilitiesFor(attempt.ProviderName).SupportsIdempotentRetry)
+        {
+            return await VerifyWithoutIdempotencyAsync(payment, attempt, now, cancellationToken);
+        }
+
         var result = await SendAsync(attempt, cancellationToken);
         if (result.Status != StampStatus.Uncertain)
         {
@@ -112,6 +119,71 @@ public sealed class PaymentStamper(
             ? PaymentMessages.VerificationNotFound
             : lookup.Errors.FirstOrDefault()?.Message ?? PaymentMessages.VerificationLookupFailed;
         return await MarkUncertainAsync(attempt, message, cancellationToken);
+    }
+
+    /// <summary>
+    /// Verificación de un Complemento en un proveedor sin llave de idempotencia: resuelve por el
+    /// UUID del 5034, luego busca por serie/folio y solo al final reenvía con el folio explícito
+    /// y la fecha fija original. Sin folio queda bloqueado sin reenvío.
+    /// </summary>
+    private async Task<PaymentStampOutcome> VerifyWithoutIdempotencyAsync(
+        Payment payment,
+        StampAttempt attempt,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var request = Deserialize(attempt);
+        if (!string.IsNullOrWhiteSpace(attempt.Uuid))
+        {
+            var folio = string.IsNullOrWhiteSpace(attempt.Folio) ? attempt.Uuid! : attempt.Folio!;
+            var resolved = StampResult.Stamped(
+                attempt.Uuid!,
+                folio,
+                attempt.ProviderInvoiceId ?? attempt.Uuid!,
+                attempt.Series ?? request.EmisorSerie);
+            return await ResolveStampedAsync(
+                payment,
+                attempt,
+                resolved,
+                attempt.CreatedAt,
+                PaymentMessages.ResolvedFromLookup,
+                cancellationToken);
+        }
+
+        var lookup = await FindAsync(attempt, request, now, cancellationToken);
+        if (!lookup.IsSuccess)
+        {
+            var failure = lookup.Errors.FirstOrDefault()?.Message ?? PaymentMessages.VerificationLookupFailed;
+            return await MarkUncertainAsync(attempt, failure, cancellationToken);
+        }
+
+        if (lookup.Value is not null)
+        {
+            return await ResolveStampedAsync(
+                payment,
+                attempt,
+                lookup.Value,
+                attempt.CreatedAt,
+                PaymentMessages.ResolvedFromLookup,
+                cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(attempt.Folio))
+        {
+            return await MarkUncertainAsync(
+                attempt,
+                PaymentMessages.UncertainWithoutFolio,
+                cancellationToken);
+        }
+
+        var resend = request with { Folio = attempt.Folio };
+        var result = await SendAsync(attempt, resend, cancellationToken);
+        if (result.Status == StampStatus.Uncertain)
+        {
+            return await MarkUncertainAsync(attempt, result, cancellationToken);
+        }
+
+        return await ApplyAsync(payment, attempt, result, now, StampOperation.Verify, cancellationToken);
     }
 
     private async Task<PaymentStampOutcome> RecoverResolvedStateAsync(
@@ -157,7 +229,10 @@ public sealed class PaymentStamper(
             request.Total,
             request.Documents.Select(document => document.InvoiceUuid).ToList(),
             attempt.CreatedAt.AddHours(-1),
-            now);
+            now,
+            attempt.Series,
+            attempt.Folio,
+            attempt.ProviderName);
 
         return GuardAsync(
             () => stampProvider.FindStampedPaymentAsync(criteria, cancellationToken),
@@ -192,18 +267,24 @@ public sealed class PaymentStamper(
                     : PaymentMessages.RejectionDetail(result.Message),
                 resolvedAt,
                 cancellationToken),
-            _ => await MarkUncertainAsync(attempt, PaymentMessages.Uncertain, cancellationToken),
+            _ => await MarkUncertainAsync(attempt, result, cancellationToken),
         };
 
-    private Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken)
-    {
-        var request = Deserialize(attempt);
+    private Task<StampResult> SendAsync(StampAttempt attempt, CancellationToken cancellationToken) =>
+        SendAsync(attempt, Deserialize(attempt), cancellationToken);
 
-        return GuardAsync(
-            () => stampProvider.StampPaymentAsync(request, attempt.IdempotencyKey, cancellationToken),
+    private Task<StampResult> SendAsync(
+        StampAttempt attempt,
+        PaymentStampRequest request,
+        CancellationToken cancellationToken) =>
+        GuardAsync(
+            () => stampProvider.StampPaymentAsync(
+                request,
+                attempt.IdempotencyKey,
+                attempt.ProviderName,
+                cancellationToken),
             () => StampResult.Uncertain(PaymentMessages.Uncertain),
             cancellationToken);
-    }
 
     private async Task<PaymentStampOutcome> ResolveStampedAsync(
         Payment payment,
@@ -214,11 +295,17 @@ public sealed class PaymentStamper(
         CancellationToken cancellationToken)
     {
         payment.ClearStampUncertain();
+        var request = Deserialize(attempt);
         var complement = payment.MarkComplementStamped(
             result.Uuid!,
             result.Folio!,
             result.ProviderInvoiceId,
-            stampedAt);
+            stampedAt,
+            attempt.ProviderName,
+            request.EmisorRfc,
+            request.ReceptorRfc,
+            result.XmlFile?.Content,
+            result.PdfFile?.Content);
         if (!complement.IsSuccess)
         {
             payment.MarkStampUncertain();
@@ -255,12 +342,24 @@ public sealed class PaymentStamper(
         return new PaymentStampOutcome(PaymentStampOutcomeStatus.Rejected, null, message);
     }
 
-    private async Task<PaymentStampOutcome> MarkUncertainAsync(
+    private Task<PaymentStampOutcome> MarkUncertainAsync(
         StampAttempt attempt,
         string message,
+        CancellationToken cancellationToken) =>
+        MarkUncertainAsync(attempt, StampResult.Uncertain(message), cancellationToken);
+
+    private async Task<PaymentStampOutcome> MarkUncertainAsync(
+        StampAttempt attempt,
+        StampResult result,
         CancellationToken cancellationToken)
     {
-        attempt.MarkUncertain(message);
+        var message = string.IsNullOrWhiteSpace(result.Message) ? PaymentMessages.Uncertain : result.Message;
+        attempt.MarkUncertain(
+            message,
+            result.Uuid,
+            result.Series,
+            result.Folio,
+            result.ProviderInvoiceId);
         await attemptRepository.SaveAsync(attempt, cancellationToken);
         return new PaymentStampOutcome(PaymentStampOutcomeStatus.Uncertain, null, message);
     }

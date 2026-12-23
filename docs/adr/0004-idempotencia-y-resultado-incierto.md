@@ -24,3 +24,7 @@ Un timeout o un 5xx al timbrar **no** significa que la factura no se emitió: Fi
 - La resolución es idempotente: si el registro de la factura ya existe por su UUID, no se duplica; si la aplicación se reinició a medias, el último intento guardado permite reconstruir el desenlace.
 - El cuerpo persistido incluye la fecha de emisión para que el reintento envíe exactamente la misma factura.
 - El **Complemento de pago** hereda este mismo mecanismo: el intento persistido distingue si pertenece a un Borrador de factura o a un Pago, y la llave, el reintento y la verificación se comportan igual para ambos.
+
+## Actualización: la recuperación depende del proveedor
+
+La llave de idempotencia no es universal: Factura Digital no la tiene. El dominio consulta las capacidades del **Proveedor de timbrado** guardado en el **Intento de timbrado**. Fiscalapi y el simulado conservan el reintento automático con la misma llave y la búsqueda de respaldo por RFC, total, conceptos y fechas. Factura Digital no reintenta a ciegas ante un resultado incierto: guarda la serie, el folio y el `context.uuid` de un `5034`, resuelve por el UUID si vino, busca por serie y folio en los listados y, solo si no aparece, reenvía una vez con la fecha fija original y el folio explícito. La estrategia completa está en ADR-0009.

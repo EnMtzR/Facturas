@@ -4,6 +4,7 @@ using Facturas.Domain.Configuracion;
 using Facturas.Domain.Emisores;
 using Facturas.Domain.Facturacion;
 using Facturas.Domain.Productos;
+using Facturas.Domain.Timbrado;
 using Microsoft.EntityFrameworkCore;
 
 namespace Facturas.Web.Data;
@@ -125,10 +126,15 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         attempt.HasIndex(a => a.PaymentRecordId)
             .IsUnique()
             .HasFilter($"\"Status\" IN ({unresolved})");
+        attempt.Property(a => a.ProviderName)
+            .HasMaxLength(30)
+            .IsRequired()
+            .HasDefaultValue(StampProviderNames.Default);
         attempt.Property(a => a.CreatedAt).IsRequired();
         attempt.Property(a => a.RequestBody).IsRequired();
         attempt.Property(a => a.Status).IsRequired();
         attempt.Property(a => a.Uuid).HasMaxLength(36);
+        attempt.Property(a => a.Series).HasMaxLength(Emisor.MaxSerieLength);
         attempt.Property(a => a.Folio).HasMaxLength(40);
         attempt.Property(a => a.ProviderInvoiceId).HasMaxLength(64);
         attempt.Property(a => a.Message).HasMaxLength(2000);
@@ -152,6 +158,16 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
             .IsRequired()
             .HasDefaultValue(string.Empty);
         issued.Property(invoice => invoice.ProviderInvoiceId).HasMaxLength(64).IsRequired();
+        issued.Property(invoice => invoice.ProviderName)
+            .HasMaxLength(30)
+            .IsRequired()
+            .HasDefaultValue(StampProviderNames.Default);
+        issued.Property(invoice => invoice.EmisorRfc)
+            .HasMaxLength(Emisor.MaxRfcLength)
+            .IsRequired()
+            .HasDefaultValue(string.Empty);
+        issued.Property(invoice => invoice.XmlContent);
+        issued.Property(invoice => invoice.PdfContent);
         issued.Property(invoice => invoice.IssuedAt).IsRequired();
         issued.Property(invoice => invoice.ClienteRfc).HasMaxLength(Cliente.MaxRfcLength).IsRequired();
         issued.Property(invoice => invoice.ClienteLegalName).HasMaxLength(Cliente.MaxLegalNameLength).IsRequired();
@@ -262,6 +278,24 @@ public sealed class FacturasDbContext(DbContextOptions<FacturasDbContext> option
         complement.Property(entity => entity.Uuid).HasMaxLength(36).IsRequired();
         complement.Property(entity => entity.Folio).HasMaxLength(40).IsRequired();
         complement.Property(entity => entity.ProviderInvoiceId).HasMaxLength(64).IsRequired();
+        complement.Property(entity => entity.ProviderName)
+            .HasMaxLength(30)
+            .IsRequired()
+            .HasDefaultValue(StampProviderNames.Default);
+        complement.Property(entity => entity.EmisorRfc)
+            .HasMaxLength(Emisor.MaxRfcLength)
+            .IsRequired()
+            .HasDefaultValue(string.Empty);
+        complement.Property(entity => entity.ReceptorRfc)
+            .HasMaxLength(Cliente.MaxRfcLength)
+            .IsRequired()
+            .HasDefaultValue(string.Empty);
+        complement.Property(entity => entity.Total)
+            .HasPrecision(18, 2)
+            .IsRequired()
+            .HasDefaultValue(0m);
+        complement.Property(entity => entity.XmlContent);
+        complement.Property(entity => entity.PdfContent);
         complement.Property(entity => entity.StampedAt).IsRequired();
         complement.Property(entity => entity.Status).IsRequired();
         complement.Property(entity => entity.CancellationReason).HasMaxLength(2);

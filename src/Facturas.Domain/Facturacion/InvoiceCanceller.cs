@@ -216,7 +216,11 @@ public sealed class InvoiceCanceller(
         }
 
         var result = await GuardAsync(
-            () => stampProvider.CancelAsync(document.ProviderInvoiceId, reason, replacement, cancellationToken),
+            () => stampProvider.CancelAsync(
+                document.ToStampReference(),
+                reason,
+                replacement,
+                cancellationToken),
             () => CancellationProviderResult.Failed(wording.TransportFailure),
             cancellationToken);
 
@@ -254,7 +258,7 @@ public sealed class InvoiceCanceller(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        if (!stampProvider.Capabilities.CanQueryStatus)
+        if (!stampProvider.CapabilitiesFor(document.ProviderName).CanQueryStatus)
         {
             return new StatusRefreshOutcome(false, wording.ProviderCannotQueryStatus);
         }
@@ -265,7 +269,7 @@ public sealed class InvoiceCanceller(
         }
 
         var result = await GuardAsync(
-            () => stampProvider.GetStatusAsync(document.ProviderInvoiceId, cancellationToken),
+            () => stampProvider.GetStatusAsync(document.ToStampReference(), cancellationToken),
             () => Result<InvoiceStatusSnapshot>.Failure(
                 [new("Cancelación", wording.StatusTransportFailure)]),
             cancellationToken);

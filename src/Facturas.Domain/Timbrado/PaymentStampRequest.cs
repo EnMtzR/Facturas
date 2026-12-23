@@ -20,7 +20,8 @@ public sealed record PaymentStampRequest(
     string FormaPago,
     string OperationNumber,
     DateTime IssuedAt,
-    IReadOnlyList<PaymentStampRequestDocument> Documents);
+    IReadOnlyList<PaymentStampRequestDocument> Documents,
+    string? Folio = null);
 
 /// <summary>
 /// Un documento relacionado del Complemento de pago: la Factura pagada, su parcialidad, saldos,

@@ -8,11 +8,24 @@ namespace Facturas.Domain.Facturacion;
 /// </summary>
 public interface ICancellableCfdi
 {
+    string ProviderName { get; }
+
     string ProviderInvoiceId { get; }
+
+    string Uuid { get; }
+
+    string EmisorRfc { get; }
+
+    string ReceptorRfc { get; }
+
+    decimal Total { get; }
 
     InvoiceStatus Status { get; }
 
     bool IsCancelled { get; }
+
+    StampDocumentReference ToStampReference() =>
+        new(ProviderName, ProviderInvoiceId, Uuid, EmisorRfc, ReceptorRfc, Total);
 
     void MarkCancellationRequested(
         string reason,

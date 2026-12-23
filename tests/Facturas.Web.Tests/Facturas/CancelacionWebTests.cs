@@ -441,7 +441,8 @@ public class CancelacionWebTests
             draft,
             cliente,
             StampResult.Stamped(Guid.NewGuid().ToString(), folio, $"provider-{folio}"),
-            IssuedAt).Value!;
+            IssuedAt,
+            providerName: StampProviderNames.Simulated).Value!;
         configure?.Invoke(invoice);
 
         using var scope = factory.Services.CreateScope();

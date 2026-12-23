@@ -28,6 +28,11 @@ public static class StampMessages
     public const string PreviousRejectionRecovered =
         "El intento anterior fue rechazado: no hay una factura emitida. Ya puedes corregir el borrador y volver a timbrar.";
 
+    public const string UncertainWithoutFolio =
+        "El Proveedor de timbrado reportó un resultado incierto sin serie ni folio, así que no se " +
+        "puede buscar ni reenviar con seguridad. El borrador sigue bloqueado: no emitas otra factura. " +
+        "Anota la fecha y la hora y contacta a soporte de tu Proveedor de timbrado.";
+
     public const string VerificationNotFound =
         "No se pudo confirmar el timbrado y no se encontró una factura timbrada con los datos de este borrador. " +
         "El borrador sigue bloqueado: no emitas otra factura. Anota la fecha y la hora y contacta a soporte de tu Proveedor de timbrado.";

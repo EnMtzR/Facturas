@@ -80,6 +80,18 @@ public sealed class PaymentComplementRecord
 
     public string ProviderInvoiceId { get; set; } = string.Empty;
 
+    public string ProviderName { get; set; } = string.Empty;
+
+    public string EmisorRfc { get; set; } = string.Empty;
+
+    public string ReceptorRfc { get; set; } = string.Empty;
+
+    public decimal Total { get; set; }
+
+    public byte[]? XmlContent { get; set; }
+
+    public byte[]? PdfContent { get; set; }
+
     public DateTime StampedAt { get; set; }
 
     public InvoiceStatus Status { get; set; }
